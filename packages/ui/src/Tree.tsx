@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Icon } from './Icon'
 import { useRovingItems, type OpenProps } from './useRovingItems'
 
@@ -8,6 +8,11 @@ export type TreeNode = {
   /** At the end of the row: a count, a lead. */
   detail?: ReactNode
   children?: TreeNode[]
+}
+
+export type TreeHandle = {
+  /** As focusRow() of a Table. Unfolds what the item is in. */
+  focusItem: (id?: string) => void
 }
 
 type Item = { node: TreeNode; parent: string | null; level: number; position: number; size: number }
@@ -28,20 +33,40 @@ function pathTo(id: string, nodes: TreeNode[]): string[] | null {
   return null
 }
 
+export type TreeProps = OpenProps & {
+  ref?: Ref<TreeHandle>
+  label: string
+  nodes: TreeNode[]
+  /** An EmptyState for when there are no nodes. As for a Table. */
+  empty?: ReactNode
+}
+
 /** A tree that starts unfolded. Right and Left unfold, fold and move between levels. */
-export function Tree({ label, nodes, ...open }: OpenProps & { label: string; nodes: TreeNode[] }) {
+export function Tree({ ref, label, nodes, empty, ...open }: TreeProps) {
   const [folded, setFolded] = useState<Set<string>>(() => new Set())
   const { openId = null } = open
-  const [lastOpen, setLastOpen] = useState(openId)
-  if (openId !== lastOpen) {
-    setLastOpen(openId)
-    const above = openId === null ? null : pathTo(openId, nodes)
+  const unfold = (above: string[] | null) => {
     if (above?.some((id) => folded.has(id))) setFolded(new Set([...folded].filter((id) => !above.includes(id))))
   }
+  // Shows the open item when it opens, arrives or moves. In between it can be folded away.
+  const openPath = useMemo(() => (openId === null ? null : pathTo(openId, nodes)), [openId, nodes])
+  const place = JSON.stringify([openId, openPath])
+  const [lastPlace, setLastPlace] = useState(place)
+  if (place !== lastPlace) {
+    setLastPlace(place)
+    unfold(openPath)
+  }
 
+  const container = useRef<HTMLDivElement>(null)
   const items = useMemo(() => flatten(nodes, folded), [nodes, folded])
   const ids = useMemo(() => items.map((item) => item.node.id), [items])
-  const roving = useRovingItems<HTMLDivElement>(ids, open)
+  const roving = useRovingItems(ids, open, container, container)
+  useImperativeHandle(ref, () => ({
+    focusItem(id) {
+      if (id !== undefined) unfold(pathTo(id, nodes))
+      roving.focusItem(id)
+    },
+  }))
 
   function fold(id: string, on: boolean) {
     const next = new Set(folded)
@@ -67,7 +92,17 @@ export function Tree({ label, nodes, ...open }: OpenProps & { label: string; nod
   }
 
   return (
-    <div role="tree" aria-label={label} className="ui-tree" {...roving.props} onKeyDown={onKeyDown}>
+    <div
+      ref={container}
+      role={items.length > 0 ? 'tree' : 'group'}
+      aria-label={label}
+      tabIndex={items.length > 0 ? undefined : -1}
+      className="ui-tree"
+      {...roving.props}
+      onKeyDown={onKeyDown}
+    >
+      {roving.watcher}
+      {items.length === 0 && empty}
       {items.map(({ node, level, position, size }) => {
         const branch = Boolean(node.children?.length)
         const isFolded = folded.has(node.id)

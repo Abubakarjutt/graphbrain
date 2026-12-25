@@ -30,6 +30,16 @@ it('is not invalid and describes nothing without help or an error', () => {
   expect(control.hasAttribute('aria-describedby')).toBe(false)
 })
 
+it('keeps a description the caller adds', () => {
+  render(
+    <>
+      <p id="rule">Admins only.</p>
+      <Input label="Name" help="Help." aria-describedby="rule" />
+    </>,
+  )
+  expect(description(screen.getByLabelText('Name'))).toBe('Admins only.|Help.')
+})
+
 it('passes through what the browser needs, and the ref', async () => {
   const ref = { current: null as HTMLInputElement | null }
   const change = vi.fn()

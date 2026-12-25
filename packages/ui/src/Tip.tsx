@@ -62,11 +62,15 @@ function Tip({ id, text, anchor, onStay, onHide }: TipProps) {
     tip.style.top = `${at.bottom + h + 10 > innerHeight ? at.top - h - 6 : at.bottom + 6}px`
   }, [anchor, text])
   useEffect(() => {
+    // Before anything else sees it: this Escape closes the tip and not the dialog or panel below.
     const hideOnEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onHide()
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      onHide()
     }
-    document.addEventListener('keydown', hideOnEscape)
-    return () => document.removeEventListener('keydown', hideOnEscape)
+    document.addEventListener('keydown', hideOnEscape, true)
+    return () => document.removeEventListener('keydown', hideOnEscape, true)
   })
   return (
     <div

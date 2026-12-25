@@ -1,4 +1,4 @@
-import { StrictMode, useMemo, useRef, useState } from 'react'
+import { StrictMode, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Button,
@@ -6,6 +6,7 @@ import {
   EmptyState,
   IconButton,
   Input,
+  ListHints,
   Select,
   SidePanel,
   Table,
@@ -36,9 +37,9 @@ const PEOPLE: Person[] = Array.from({ length: 300 }, (_, i) => ({
 }))
 const COLUMNS: Column<Person>[] = [
   { key: 'name', header: 'Name', sortable: true, cell: (p) => <b style={{ fontWeight: 550, color: 'var(--text)' }}>{p.name}</b> },
-  { key: 'title', header: 'Title', sortable: true, width: '20%', hideBelow: 640, cell: (p) => p.title },
-  { key: 'department', header: 'Department', sortable: true, width: '16%', hideBelow: 480, cell: (p) => p.department },
-  { key: 'manager', header: 'Reports to', sortable: true, width: '16%', hideBelow: 800, cell: (p) => p.manager },
+  { key: 'title', header: 'Title', sortable: true, width: { base: '20%', 980: '23%', 800: '26%' }, hideBelow: 640, cell: (p) => p.title },
+  { key: 'department', header: 'Department', sortable: true, width: { base: '16%', 980: '18%', 800: '21%', 640: '34%' }, hideBelow: 480, cell: (p) => p.department },
+  { key: 'manager', header: 'Reports to', sortable: true, width: { base: '16%', 980: '18%' }, hideBelow: 800, cell: (p) => p.manager },
   { key: 'role', header: 'Role', sortable: true, width: '84px', cell: (p) => p.role },
 ]
 const DEPARTMENTS: TreeNode[] = [
@@ -47,11 +48,24 @@ const DEPARTMENTS: TreeNode[] = [
 ]
 const rowKey = (p: Person) => p.id
 
+declare global {
+  interface Window {
+    /** Stand for changes that sync brings while the person does something else. */
+    setPeople: (change: (all: Person[]) => Person[]) => void
+    toast: (text: string) => void
+  }
+}
+
 function People() {
   const toast = useToast()
   const table = useRef<TableHandle>(null)
   const panel = useRef<SidePanelHandle>(null)
   const [people, setPeople] = useState(PEOPLE)
+  const [filtered, setFiltered] = useState(false)
+  useEffect(() => {
+    window.setPeople = setPeople
+    window.toast = toast
+  }, [toast])
   const [sort, setSort] = useState<Sort>({ key: 'name', direction: 'ascending' })
   const [openId, setOpenId] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'invite' | 'deactivate' | null>(null)
@@ -68,11 +82,12 @@ function People() {
     <>
       <div className="bar">
         <h1 style={{ fontSize: 15 }}>People</h1>
-        <Button icon="filter" tip="Filter people (F)">Filter</Button>
+        <Button icon="filter" tip="Filter people (F)" active={filtered} onClick={() => setFiltered(!filtered)}>Filter</Button>
         <Button variant="primary" icon="plus" onClick={() => setDialog('invite')}>Invite</Button>
         <Button icon="offline" unavailable="You're offline. Changing a role needs a connection.">Change role</Button>
       </div>
       <div className="main">
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <Table
           ref={table}
           label="People"
@@ -82,10 +97,13 @@ function People() {
           sort={sort}
           onSort={setSort}
           openId={openId}
+          empty={<EmptyState title="No active people">Invite someone to start.</EmptyState>}
           onOpen={setOpenId}
           onEnterOpen={() => panel.current?.focusHeading()}
           onMove={(id) => openId && setOpenId(id)}
         />
+        <ListHints>{rows.length} people</ListHints>
+        </div>
         {open && (
           <SidePanel
             ref={panel}

@@ -1,4 +1,15 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import {
+  Component,
+  createElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+} from 'react'
 
 export type OpenProps = {
   /** The item whose details are open. */
@@ -10,20 +21,49 @@ export type OpenProps = {
   onMove?: (id: string) => void
 }
 
+/** The closest item to `id` that is still there: the one after it, or else the one before. */
+function neighbour(id: string, before: string[], ids: string[]): string | null {
+  const at = before.indexOf(id)
+  if (at < 0) return null
+  const left = new Set(ids)
+  return before.slice(at).find((other) => left.has(other)) ?? before.slice(0, at).findLast((other) => left.has(other)) ?? null
+}
+
+/** Calls `run` when the page still shows what it did before this update. Hooks cannot. */
+class BeforeUpdate extends Component<{ run: () => void }> {
+  getSnapshotBeforeUpdate() {
+    this.props.run()
+    return null
+  }
+  componentDidUpdate() {}
+  render() {
+    return null
+  }
+}
+
 /**
  * A list with one Tab stop, moved by the arrow keys. The items are the container's direct
- * children and carry their id in data-id.
+ * children and carry their id in data-id. `scroller` scrolls them, and takes focus when
+ * the last item goes while it has focus. Render `watcher` anywhere in the component.
  */
 export function useRovingItems<E extends HTMLElement>(
   ids: string[],
   { openId = null, onOpen, onEnterOpen, onMove }: OpenProps,
+  container: RefObject<E | null>,
+  scroller: RefObject<HTMLElement | null>,
 ) {
-  const container = useRef<E>(null)
+  /** May name an item that is not here yet. */
   const [wanted, setWanted] = useState(openId)
   const [lastOpen, setLastOpen] = useState(openId)
   if (openId !== lastOpen) {
     setLastOpen(openId)
     if (openId !== null) setWanted(openId)
+  }
+  const [lastIds, setLastIds] = useState(ids)
+  // Not for an empty list, so that a place is kept while everything loads again.
+  if (ids !== lastIds && ids.length > 0) {
+    setLastIds(ids)
+    if (wanted !== null && !ids.includes(wanted)) setWanted(neighbour(wanted, lastIds, ids) ?? wanted)
   }
   const current = wanted !== null && ids.includes(wanted) ? wanted : (ids[0] ?? null)
 
@@ -31,27 +71,64 @@ export function useRovingItems<E extends HTMLElement>(
     ([...(container.current?.children ?? [])] as HTMLElement[]).find((el) => el.dataset.id === id)
   const idOf = (el: Element) => el.closest<HTMLElement>('[data-id]')?.dataset.id ?? null
 
-  function focusItem(id = current) {
-    const el = id === null ? undefined : find(id)
+  /** Asked for, but not here yet or behind a dialog. Dropped when the person does something. */
+  const request = useRef<string | null>(null)
+  useEffect(() => {
+    const drop = () => {
+      request.current = null
+    }
+    document.addEventListener('keydown', drop, true)
+    document.addEventListener('pointerdown', drop, true)
+    return () => {
+      document.removeEventListener('keydown', drop, true)
+      document.removeEventListener('pointerdown', drop, true)
+    }
+  }, [])
+
+  function tryRequest() {
+    const el = request.current === null ? undefined : find(request.current)
     el?.focus({ preventScroll: true })
-    el?.scrollIntoView({ block: 'nearest' })
+    if (!el || document.activeElement !== el) return
+    request.current = null
+    el.scrollIntoView({ block: 'nearest' })
   }
 
+  function focusItem(id = current) {
+    if (id === null) return scroller.current?.focus()
+    request.current = id
+    setWanted(id)
+    tryRequest()
+  }
+
+  const openIsHere = openId !== null && ids.includes(openId)
   useLayoutEffect(() => {
-    if (openId !== null) find(openId)?.scrollIntoView({ block: 'nearest' })
-  }, [openId])
+    if (openIsHere) find(openId)?.scrollIntoView({ block: 'nearest' })
+  }, [openId, openIsHere])
 
   // React sends no blur for a removed element, so `focused` still names it afterwards.
   const focused = useRef<string | null>(null)
-  const previousIds = useRef(ids)
+  const wasInView = useRef(false)
+  const watcher = createElement(BeforeUpdate, {
+    run() {
+      const item = focused.current !== null && find(focused.current)?.getBoundingClientRect()
+      const view = scroller.current?.getBoundingClientRect()
+      wasInView.current = Boolean(item && view && item.bottom > view.top && item.top < view.bottom)
+    },
+  })
+  const shownIds = useRef(ids)
   useLayoutEffect(() => {
-    const before = previousIds.current
-    previousIds.current = ids
-    if (focused.current === null || ids.includes(focused.current)) return
-    const index = before.indexOf(focused.current)
-    focused.current = null
-    if (document.activeElement === document.body) focusItem(ids[Math.min(index, ids.length - 1)] ?? null)
-  }, [ids])
+    const changed = shownIds.current !== ids
+    shownIds.current = ids
+    const id = focused.current
+    if (id !== null && !ids.includes(id)) {
+      focused.current = null
+      if (document.activeElement === document.body) focusItem()
+    } else if (id !== null && changed && wasInView.current) {
+      find(id)?.scrollIntoView({ block: 'nearest' }) // it may have been sorted elsewhere
+    }
+    if (ids.length > 0 && document.activeElement === scroller.current) focusItem()
+    tryRequest()
+  })
 
   function moveTo(index: number) {
     const id = ids[Math.max(0, Math.min(ids.length - 1, index))]
@@ -83,11 +160,13 @@ export function useRovingItems<E extends HTMLElement>(
     focusItem,
     moveTo,
     handleKey,
+    watcher,
     props: {
-      ref: container,
       onFocus: (e: FocusEvent<E>) => {
-        focused.current = idOf(e.target)
-        setWanted(focused.current)
+        const id = idOf(e.target)
+        if (id === null) return // the empty list, or a dialog that an item renders
+        focused.current = id
+        setWanted(id)
       },
       onBlur: () => {
         focused.current = null

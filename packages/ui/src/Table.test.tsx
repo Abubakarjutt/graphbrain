@@ -125,7 +125,51 @@ it('does not take focus when a row disappears while focus is elsewhere', () => {
   screen.getByRole('textbox').focus()
   rerender(page(PEOPLE.filter((p) => p.id !== 'bo')))
   expect(document.activeElement).toBe(screen.getByRole('textbox'))
+  expect(row('Cy').tabIndex).toBe(0)
+  expect(row('Ada').tabIndex).toBe(-1)
+  rerender(page(PEOPLE.slice(0, 1)))
   expect(row('Ada').tabIndex).toBe(0)
+})
+
+it('goes to the row before when the last one disappears', () => {
+  const { rerender } = render(table())
+  act(() => row('Di').focus())
+  rerender(table({ rows: PEOPLE.slice(0, 3) }))
+  expect(document.activeElement).toBe(row('Cy'))
+})
+
+it('keeps focus when the list empties, and gives it to the first row that comes back', () => {
+  const { rerender } = render(table())
+  act(() => row('Bo').focus())
+  rerender(table({ rows: [], empty: <p>No one here</p> }))
+  const group = screen.getByRole('group', { name: 'People' })
+  expect(group.textContent).toBe('No one here')
+  expect(document.activeElement).toBe(group)
+  rerender(table({ rows: PEOPLE.slice(2) }))
+  expect(document.activeElement).toBe(row('Cy'))
+})
+
+it('focuses a row that arrives after the request, unless the person did something first', async () => {
+  const ref = createRef<TableHandle>()
+  const { rerender } = render(table({ ref, rows: PEOPLE.slice(0, 2) }))
+  act(() => ref.current?.focusRow('di'))
+  rerender(table({ ref, rows: PEOPLE.slice(0, 3) }))
+  expect(document.activeElement).toBe(document.body)
+  rerender(table({ ref }))
+  expect(document.activeElement).toBe(row('Di'))
+
+  rerender(table({ ref, rows: PEOPLE.slice(0, 2) }))
+  act(() => ref.current?.focusRow('di'))
+  await userEvent.click(screen.getByRole('button', { name: 'Name' }))
+  rerender(table({ ref }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Name' }))
+})
+
+it('says what a header does', async () => {
+  render(table())
+  await userEvent.tab()
+  expect(screen.getByRole('tooltip').textContent).toBe('Sort by name')
+  expect(screen.getByRole('columnheader', { name: 'Name' })).toBeTruthy()
 })
 
 it('focuses a row on request', () => {

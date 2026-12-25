@@ -77,6 +77,43 @@ it('sends focus where the caller says when the opener is gone', async () => {
   expect(document.activeElement).toBe(screen.getByText('Next row'))
 })
 
+it('goes back to the opener while it is there, whatever returnFocus says', async () => {
+  const elsewhere = vi.fn()
+  function Cancelled() {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Revoke</button>
+        <Dialog open={open} title="Revoke?" onClose={() => setOpen(false)} returnFocus={elsewhere} />
+      </>
+    )
+  }
+  render(<Cancelled />)
+  await userEvent.click(button('Revoke'))
+  await userEvent.keyboard('{Escape}')
+  expect(document.activeElement).toBe(button('Revoke'))
+  expect(elsewhere).not.toHaveBeenCalled()
+})
+
+it('ignores a held Escape', async () => {
+  render(<Page />)
+  await userEvent.click(button('Invite'))
+  expect(fireEvent.keyDown(screen.getByLabelText('Email'), { key: 'Escape', repeat: true })).toBe(false)
+  expect(screen.queryByRole('dialog')).toBeTruthy()
+})
+
+it('closes only a visible tip on the first Escape', async () => {
+  render(<Page />)
+  await userEvent.click(button('Invite'))
+  await userEvent.tab({ shift: true })
+  expect(screen.getByRole('tooltip').textContent).toBe('Close (Esc)')
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeTruthy()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 it('closes when the page behind it is pressed, not when its own content is', async () => {
   render(<Page />)
   await userEvent.click(button('Invite'))

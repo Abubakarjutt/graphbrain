@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { IconButton } from './Button'
 import { submitWithModEnter, tabbable } from './focus'
 
@@ -12,11 +13,14 @@ export type DialogProps = {
   onSubmit?: () => void
   /** Default: the first control after the close button. */
   initialFocus?: RefObject<HTMLElement | null>
-  /** Called instead of giving focus back to what opened the dialog. */
+  /** Where focus goes when what opened the dialog is gone or cannot take it. */
   returnFocus?: () => void
 }
 
-/** A modal dialog. Its content starts fresh each time it opens. */
+/**
+ * A modal dialog. Its content starts fresh each time it opens. While it is open no key press
+ * reaches the page's own shortcuts or what it was rendered in.
+ */
 export function Dialog({ open, ...props }: DialogProps & { open: boolean }) {
   return open ? <OpenDialog {...props} /> : null
 }
@@ -40,18 +44,24 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
       // After the commit, when the page the focus goes back to is complete.
       queueMicrotask(() => {
         if (dialog.isConnected) return // StrictMode's second run
-        if (latestReturn.current) latestReturn.current()
-        else if (document.activeElement === document.body && opener instanceof HTMLElement) opener.focus()
+        const active = document.activeElement
+        if (active !== document.body && active !== opener) return // somebody chose a place already
+        if (opener instanceof HTMLElement && opener !== document.body) {
+          opener.focus()
+          if (document.activeElement === opener) return
+        }
+        latestReturn.current?.()
       })
     }
     // Only when it opens.
   }, [])
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDialogElement>) {
+    e.stopPropagation() // React would pass it on to a panel or list that renders this dialog
     if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
       // Handled here and not left to the browser, which closes on a second Escape whatever we say.
       e.preventDefault()
-      onClose()
+      if (!e.repeat) onClose()
     } else if (e.key === 'Tab') {
       const items = tabbable(e.currentTarget)
       const [from, to] = e.shiftKey ? [items[0], items.at(-1)] : [items.at(-1), items[0]]
@@ -75,7 +85,8 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
       {footer && <div className="ui-dialog-foot">{footer}</div>}
     </>
   )
-  return (
+  // In the body, because a form inside another form is not allowed.
+  return createPortal(
     <dialog
       ref={ref}
       className="ui-dialog"
@@ -109,6 +120,7 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
       ) : (
         content
       )}
-    </dialog>
+    </dialog>,
+    document.body,
   )
 }

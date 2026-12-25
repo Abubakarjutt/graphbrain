@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import '../test/dom'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { createRef, useState } from 'react'
 import { expect, it, vi } from 'vitest'
-import { Tree, type TreeNode } from './Tree'
+import { Tree, type TreeHandle, type TreeNode } from './Tree'
 
 const NODES: TreeNode[] = [
   {
@@ -103,4 +103,41 @@ it('unfolds to an item that is opened from elsewhere', async () => {
   rerender(tree({ onOpen: () => {}, openId: 'sre' }))
   expect(shown()).toContain('sre')
   expect(item('Reliability').tabIndex).toBe(0)
+})
+
+it('unfolds when the open item arrives or moves, but not again after it was folded', async () => {
+  const props = { onOpen: () => {}, openId: 'new' }
+  const under = (parent: string) =>
+    NODES.map((n) => (n.id === parent ? { ...n, children: [...(n.children ?? []), { id: 'new', label: 'New' }] } : n))
+  const { rerender } = render(tree(props))
+  item('Engineering').focus()
+  await userEvent.keyboard('{ArrowLeft}')
+  rerender(tree({ ...props, nodes: under('eng') }))
+  expect(shown()).toContain('new')
+  await userEvent.keyboard('{ArrowLeft}')
+  rerender(tree({ ...props, nodes: under('eng') }))
+  expect(shown()).toEqual(['eng', 'sales'])
+  act(() => item('Sales').focus())
+  rerender(tree({ ...props, nodes: under('sales') }))
+  expect(shown()).toEqual(['eng', 'sales', 'new'])
+})
+
+it('focuses an item on request, also inside a folded branch', async () => {
+  const ref = createRef<TreeHandle>()
+  render(tree({ ref }))
+  item('Engineering').focus()
+  await userEvent.keyboard('{ArrowLeft}')
+  act(() => ref.current?.focusItem('sre'))
+  expect(at()).toBe('sre')
+  act(() => (document.activeElement as HTMLElement).blur())
+  act(() => ref.current?.focusItem())
+  expect(at()).toBe('sre')
+})
+
+it('goes to the neighbour when an item is archived while focus is elsewhere', () => {
+  const { rerender } = render(tree())
+  act(() => item('Sales').focus())
+  act(() => (document.activeElement as HTMLElement).blur())
+  rerender(tree({ nodes: NODES.slice(0, 1) }))
+  expect(item('Web').tabIndex).toBe(0)
 })

@@ -60,6 +60,20 @@ it('stays while the pointer is on it', () => {
   expect(shown()).toBeUndefined()
 })
 
+it('speaks inside an open dialog, and on the page once it has closed', () => {
+  const dialog = document.createElement('dialog')
+  document.body.append(dialog)
+  dialog.showModal()
+  fireEvent.click(screen.getByText('Save'))
+  wait(100)
+  expect(dialog.querySelector('[aria-live]')?.textContent).toBe('Saved')
+  // Sent, then closed at once: the message must not go with the dialog.
+  fireEvent.click(screen.getByText('Copy'))
+  dialog.remove()
+  wait(100)
+  expect(said()).toBe('Email copied')
+})
+
 it('gives an empty state a heading, an explanation and a way out', () => {
   render(
     <EmptyState title="No open invitations" action={<button>Invite people</button>}>

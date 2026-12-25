@@ -49,7 +49,7 @@ kbd {
 }
 .ui-btn-quiet { border-color: transparent; background: none; color: var(--text-2); }
 .ui-btn-quiet:hover { border-color: transparent; }
-.ui-btn-active { border-color: var(--primary); color: var(--link); }
+.ui-btn-active, .ui-btn-active:hover { border-color: var(--primary); color: var(--link); }
 /* Unavailable controls stay readable: they explain themselves, so they are not faded out. */
 .ui-btn[aria-disabled='true']:not([aria-busy]) {
   background: none; border: 1px dashed var(--line-strong); color: var(--text-3);
@@ -126,7 +126,7 @@ select.ui-input {
 .ui-table-scroll { flex: 1; min-width: 0; min-height: 0; overflow: auto; scroll-padding: 34px 0 8px; container-type: inline-size; }
 .ui-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .ui-table th {
-  position: sticky; top: 0; z-index: 1; height: 32px; padding: 0 10px; background: var(--bg);
+  position: sticky; top: 0; z-index: 1; width: var(--w); height: 32px; padding: 0 10px; background: var(--bg);
   border-bottom: 1px solid var(--line); text-align: left; font-size: 12px; font-weight: 500; color: var(--text-3);
 }
 .ui-table th button { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 6px; margin-left: -6px; border-radius: 5px; }
@@ -147,9 +147,35 @@ select.ui-input {
 .ui-table tbody tr:focus-visible td { box-shadow: inset 0 2px var(--focus), inset 0 -2px var(--focus); }
 .ui-table tbody tr:focus-visible td:first-child { box-shadow: inset 2px 2px var(--focus), inset 0 -2px var(--focus); }
 .ui-table tbody tr:focus-visible td:last-child { box-shadow: inset -2px 2px var(--focus), inset 0 -2px var(--focus); }
-@container (max-width: 800px) { .ui-hide-800 { display: none; } }
-@container (max-width: 640px) { .ui-hide-640 { display: none; } }
-@container (max-width: 480px) { .ui-hide-480 { display: none; } }
+/* The mockup's steps. A narrower one without a width of its own takes the wider one's. */
+@container (max-width: 980px) {
+  .ui-hide-980 { display: none; }
+  .ui-table th { width: var(--w-980, var(--w)); }
+}
+@container (max-width: 800px) {
+  .ui-hide-800 { display: none; }
+  .ui-table th { width: var(--w-800, var(--w-980, var(--w))); }
+}
+@container (max-width: 640px) {
+  .ui-hide-640 { display: none; }
+  .ui-table th { width: var(--w-640, var(--w-800, var(--w-980, var(--w)))); }
+}
+@container (max-width: 480px) {
+  .ui-hide-480 { display: none; }
+  .ui-table th { width: var(--w-480, var(--w-640, var(--w-800, var(--w-980, var(--w))))); }
+}
+.ui-table-scroll:has(> .ui-empty), .ui-tree:has(> .ui-empty) { display: flex; }
+.ui-table-scroll:focus-visible, .ui-tree:focus-visible { outline-offset: -2px; }
+
+/* ---------- Hints ---------- */
+.ui-hints-bar { flex: none; container-type: inline-size; border-top: 1px solid var(--line); }
+.ui-hints {
+  height: 32px; display: flex; align-items: center; gap: 14px; padding: 0 20px;
+  color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden;
+}
+.ui-hints > span { display: flex; gap: 5px; align-items: center; }
+.ui-hints > .ui-hints-count { margin-left: auto; }
+@container (max-width: 640px) { .ui-hints > span:nth-child(n + 3) { display: none; } }
 
 /* ---------- Tree ---------- */
 .ui-tree { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
@@ -167,7 +193,7 @@ select.ui-input {
 
 /* ---------- Toast ---------- */
 .ui-toast {
-  position: fixed; z-index: 30; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: calc(100vw - 32px);
+  position: fixed; inset: auto auto 44px 50%; margin: 0; border: 0; transform: translateX(-50%); max-width: calc(100vw - 32px);
   display: flex; align-items: center; gap: 9px; padding: 9px 14px; border-radius: 8px;
   background: var(--tip-bg); color: var(--tip); box-shadow: var(--shadow-pop);
   animation: ui-toast 0.18s cubic-bezier(0.16, 1, 0.3, 1);

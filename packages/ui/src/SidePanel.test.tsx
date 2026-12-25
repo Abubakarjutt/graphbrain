@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import '../test/dom'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
+import { Input } from './Field'
 import { SidePanel, type SidePanelHandle } from './SidePanel'
 
 function Page({ onEscape, onStep = () => {} }: { onEscape?: () => void; onStep?: (by: 1 | -1) => void }) {
@@ -27,7 +28,7 @@ function Page({ onEscape, onStep = () => {} }: { onEscape?: () => void; onStep?:
           onEscape={onEscape}
           footer={<Button onClick={() => setAsking(true)}>Deactivate</Button>}
         >
-          <Dialog open={asking} title="Deactivate?" onClose={() => setAsking(false)} />
+          <Dialog open={asking} title="Deactivate?" onClose={() => setAsking(false)} footer={<Button>Keep active</Button>} />
         </SidePanel>
       )}
     </>
@@ -83,4 +84,65 @@ it('steps to the previous and next item with buttons', async () => {
   await userEvent.click(button('Previous person'))
   expect(step.mock.calls.flat()).toEqual([1, -1])
   expect(screen.getByText('2 of 9')).toBeTruthy()
+})
+
+function EditPage({ onSave, onConfirm }: { onSave: () => void; onConfirm?: () => void }) {
+  return (
+    <SidePanel label="Person details" title="Sara Khan" onClose={() => {}} onSubmit={onSave} footer={<Button type="submit">Save</Button>}>
+      <Input label="Title" />
+      <Dialog open title="Move everyone?" onClose={() => {}} onSubmit={onConfirm} footer={<Button type={onConfirm ? 'submit' : 'button'}>Move</Button>}>
+        <Input label="Reason" />
+      </Dialog>
+    </SidePanel>
+  )
+}
+
+it('submits only the dialog when it is inside a panel that is a form', async () => {
+  const [save, confirm] = [vi.fn(), vi.fn()]
+  render(<EditPage onSave={save} onConfirm={confirm} />)
+  screen.getByLabelText('Reason').focus()
+  await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+  expect(confirm).toHaveBeenCalledOnce()
+  await userEvent.keyboard('{Enter}')
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(save).not.toHaveBeenCalled()
+  expect(document.querySelector('form form')).toBeNull()
+})
+
+it('does not submit the panel from a dialog that is not a form', async () => {
+  const save = vi.fn()
+  render(<EditPage onSave={save} />)
+  screen.getByLabelText('Reason').focus()
+  await userEvent.keyboard('{Meta>}{Enter}{/Meta}{Enter}')
+  expect(save).not.toHaveBeenCalled()
+  act(() => screen.getByLabelText('Title').focus())
+  await userEvent.keyboard('{Control>}{Enter}{/Control}')
+  expect(save).toHaveBeenCalledOnce()
+})
+
+it('ignores a held Escape', async () => {
+  const escape = vi.fn()
+  render(<Page onEscape={escape} />)
+  await userEvent.click(button('Sara'))
+  fireEvent.keyDown(document.body, { key: 'Escape', repeat: true })
+  expect(escape).not.toHaveBeenCalled()
+})
+
+it('says the new title when stepping with its buttons, not when a list has focus', async () => {
+  const said = () => document.querySelector('[aria-live]')?.textContent
+  const page = (title: string) => (
+    <>
+      <div role="grid" tabIndex={0} />
+      <SidePanel label="Person details" title={title} onClose={() => {}} onStep={() => {}} />
+    </>
+  )
+  const { rerender } = render(page('Ann'))
+  await waitFor(() => expect(said()).toBe('Ann. Details open.'))
+  act(() => button('Next').focus())
+  rerender(page('Bo'))
+  await waitFor(() => expect(said()).toBe('Bo. Details open.'))
+  act(() => screen.getByRole('grid').focus())
+  rerender(page('Cy'))
+  await new Promise((done) => setTimeout(done, 60))
+  expect(said()).toBe('Bo. Details open.')
 })

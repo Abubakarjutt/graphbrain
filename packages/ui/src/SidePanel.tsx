@@ -54,16 +54,22 @@ export function SidePanel({
   const heading = useRef<HTMLHeadingElement>(null)
   useImperativeHandle(ref, () => ({ focusHeading: () => heading.current?.focus() }), [])
 
-  const latest = useRef({ title, returnFocus, escape: onEscape ?? onClose })
+  const latest = useRef({ returnFocus, escape: onEscape ?? onClose })
   useLayoutEffect(() => {
-    latest.current = { title, returnFocus, escape: onEscape ?? onClose }
+    latest.current = { returnFocus, escape: onEscape ?? onClose }
   })
 
-  useEffect(() => announce(`${latest.current.title}. Details open.`), [])
+  const announced = useRef(false)
+  useEffect(() => {
+    // After the first time, a list item that has focus is read already.
+    if (announced.current && document.activeElement?.closest('[role=grid], [role=tree]')) return
+    announced.current = true
+    announce(`${title}. Details open.`)
+  }, [title])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.isComposing) return
       if (document.querySelector('dialog[open]')) return
       latest.current.escape()
     }
