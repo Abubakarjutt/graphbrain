@@ -16,11 +16,12 @@ export const uniqueEmail = (name = 'user') => `${name}-${randomUUID()}@example.c
 /** Signs up through Supabase Auth. A database trigger creates the profile. */
 export async function createUser(
   email: string,
+  metadata: Record<string, unknown> = {},
 ): Promise<{ id: string; email: string; token: string }> {
   const res = await fetch(`${supabaseUrl}/auth/v1/signup`, {
     method: 'POST',
     headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password: randomUUID() }),
+    body: JSON.stringify({ email, password: randomUUID(), data: metadata }),
   })
   if (!res.ok) throw new Error(`signup failed: ${res.status} ${await res.text()}`)
   const body = (await res.json()) as { access_token: string; user: { id: string; email: string } }

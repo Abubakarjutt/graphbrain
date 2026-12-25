@@ -285,6 +285,61 @@ describe('writing', () => {
     expect(await attempt(users.admin, add)).toBe(DENIED)
   })
 
+  // The answer must be the same as for an id that exists nowhere.
+  describe("cannot point at another company's rows", () => {
+    let department: string
+    let membership: string
+
+    beforeAll(async () => {
+      department = randomUUID()
+      await as(outsider, async (tx) => {
+        await tx`insert into departments (id, org_id, name) values (${department}, ${otherOrg}, 'Own')`
+        const [row] = await tx`select id from memberships where user_id = ${outsider}`
+        membership = row!.id
+      })
+    })
+
+    const link = (tx: TransactionSql, departmentId: string, membershipId: string) =>
+      tx`insert into department_members (id, org_id, department_id, membership_id)
+        values (${randomUUID()}, ${otherOrg}, ${departmentId}, ${membershipId})`
+
+    // `theirs` returns the other company's id, or in the second run an unknown one.
+    type Theirs = (id: string) => string
+    const cases: Record<string, (tx: TransactionSql, theirs: Theirs) => PromiseLike<unknown>> = {
+      'parent of a new department': (tx, theirs) =>
+        tx`insert into departments (id, org_id, name, parent_id)
+          values (${randomUUID()}, ${otherOrg}, 'New', ${theirs(shared)})`,
+      'parent of a department': (tx, theirs) =>
+        tx`update departments set parent_id = ${theirs(shared)} where id = ${department}`,
+      'department lead': (tx, theirs) =>
+        tx`update departments set lead_membership_id = ${theirs(memberships.member)}
+          where id = ${department}`,
+      'line manager': (tx, theirs) =>
+        tx`update memberships set manager_membership_id = ${theirs(memberships.member)}
+          where id = ${membership}`,
+      'department of a new link': (tx, theirs) => link(tx, theirs(shared), membership),
+      'person of a new link': (tx, theirs) => link(tx, department, theirs(memberships.member)),
+      'both sides of a link that exists there': (tx, theirs) =>
+        link(tx, theirs(shared), theirs(memberships.member)),
+      'department of an existing link': async (tx, theirs) => {
+        await link(tx, department, membership)
+        await tx`update department_members set department_id = ${theirs(shared)}
+          where department_id = ${department}`
+      },
+    }
+
+    it.each(Object.entries(cases))('%s', async (_, run) => {
+      const outcome = (theirs: Theirs) =>
+        as(outsider, (tx) => Promise.resolve(run(tx, theirs))).then(
+          () => 'allowed',
+          (e: { code?: string; constraint_name?: string }) => [e.code, e.constraint_name],
+        )
+      const real = await outcome((id) => id)
+      expect(real).toEqual(['23503', expect.any(String)])
+      expect(await outcome(() => randomUUID())).toEqual(real)
+    })
+  })
+
   it('is recorded in the audit log under that user', async () => {
     const id = randomUUID()
     await as(

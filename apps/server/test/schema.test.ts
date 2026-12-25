@@ -406,6 +406,48 @@ describe('profiles', () => {
     expect((await copies(admin.id))[0]).toEqual(before)
   })
 
+  const setStatus = (id: string, status: string, db: Db = sql) =>
+    db`update memberships set status = ${status} where id = ${id}`
+
+  it('stop reaching a membership once it is deactivated, until it is active again', async () => {
+    const member = await addMember()
+    const home = await createOrg(member.userId)
+    const copyIn = async (id: string) =>
+      (await sql`select full_name, email, avatar_path, timezone from memberships where id = ${id}`)[0]
+    const before = await copyIn(member.id)
+    await setStatus(member.id, 'deactivated')
+
+    // As the person themselves, which is how a client reaches this.
+    await as(
+      member.userId,
+      (tx) => tx`update profiles set full_name = 'Defaced', avatar_path = 'x.png',
+        timezone = 'Asia/Karachi' where id = ${member.userId}`,
+    )
+    const email = uniqueEmail('changed')
+    await sql`update auth.users set email = ${email} where id = ${member.userId}`
+    const current = { full_name: 'Defaced', email, avatar_path: 'x.png', timezone: 'Asia/Karachi' }
+    expect(await copyIn(member.id)).toEqual(before)
+    expect(await copyIn(home.membershipId)).toEqual(current)
+
+    // Neither a direct write nor another change to the row lets it through.
+    await sql`update memberships set full_name = 'Impostor', title = 'Left' where id = ${member.id}`
+    expect(await copyIn(member.id)).toEqual(before)
+
+    await setStatus(member.id, 'active')
+    expect(await copyIn(member.id)).toEqual(current)
+  })
+
+  it('reach a membership reactivated while the profile is changing', async () => {
+    const member = await addMember()
+    await setStatus(member.id, 'deactivated')
+    const error = await race(
+      (db) => db`update profiles set full_name = 'Renamed' where id = ${member.userId}`,
+      (db) => setStatus(member.id, 'active', db),
+    )
+    expect(error).toBeNull()
+    expect((await copies(member.userId))[0]!.full_name).toBe('Renamed')
+  })
+
   it('follow a changed sign-in email', async () => {
     const email = uniqueEmail('changed')
     await sql`update auth.users set email = ${email} where id = ${admin.id}`
@@ -436,6 +478,68 @@ describe('names', () => {
     await rename('a'.repeat(120))
     await rename('a')
     await rename('Zoë\u00a0Ops')
+  })
+})
+
+describe('text a client can write', () => {
+  it('limits a title to 120 characters', async () => {
+    const setTitle = (title: string | null) =>
+      sql`update memberships set title = ${title} where id = ${adminMembership}`
+    await expect(setTitle('a'.repeat(121))).rejects.toMatchObject(checkFailed)
+    await setTitle('a'.repeat(120))
+    await setTitle(null)
+  })
+
+  it('accepts only a relative storage path as avatar', async () => {
+    const setAvatar = (path: string | null) =>
+      sql`update profiles set avatar_path = ${path} where id = ${admin.id}`
+    for (const path of [
+      ...['', ' ', '/a.png', '//evil.example/a.png', 'https://evil.example/a.png'],
+      ...['javascript:alert(1)', ' data:image/png;base64,AA', '../a.png', 'a/../b.png', 'a//b.png'],
+      ...['a\\b.png', 'a.png?x=1', 'a.png\n', 'a'.repeat(301)],
+    ]) {
+      await expect(setAvatar(path), JSON.stringify(path)).rejects.toMatchObject(checkFailed)
+    }
+    await setAvatar(`${admin.id}/avatar-1.v2.png`)
+    await setAvatar('a'.repeat(300))
+    await setAvatar(null)
+  })
+
+  it.each(['orgs', 'profiles'])('accepts only a real time zone in %s', async (table) => {
+    const id = table === 'orgs' ? orgId : admin.id
+    const setZone = (zone: string) =>
+      sql`update ${sql(table)} set timezone = ${zone} where id = ${id}`
+    const wrong = ['', 'Mars/Olympus', 'utc', 'FOO5', 'posix/UTC', 'Factory', 'a'.repeat(10_000)]
+    for (const zone of wrong) {
+      await expect(setZone(zone), zone.slice(0, 20)).rejects.toMatchObject(rule('invalid'))
+    }
+    // Old spellings included: some browsers still report them.
+    for (const zone of ['Asia/Karachi', 'Asia/Calcutta', 'Europe/Kyiv', 'Etc/GMT+5', 'UTC']) {
+      await setZone(zone)
+    }
+  })
+
+  it('refuses a new company with an unknown time zone or currency', async () => {
+    const add = (timezone: string, currency: string) =>
+      sql`insert into orgs (id, name, slug, timezone, currency)
+        values (${randomUUID()}, 'New', ${`test-${randomUUID()}`}, ${timezone}, ${currency})`
+    await expect(add('Mars/Olympus', 'USD')).rejects.toMatchObject(rule('invalid'))
+    await expect(add('UTC', 'usd')).rejects.toMatchObject(checkFailed)
+  })
+
+  it('never stops a sign-up, whatever its metadata says', async () => {
+    const absurd = {
+      full_name: `  javascript:\n${'😀'.repeat(5000)}`,
+      timezone: 'Mars/Olympus'.repeat(1000),
+      avatar_path: 'https://evil.example/a.png',
+      title: 'a'.repeat(5000),
+    }
+    for (const metadata of [absurd, { full_name: { a: [1] }, timezone: 5 }, { full_name: '\n' }]) {
+      const user = await createUser(uniqueEmail('absurd'), metadata)
+      const [profile] = await sql`select * from profiles where id = ${user.id}`
+      expect(profile).toMatchObject({ email: user.email, timezone: 'UTC', avatar_path: null })
+      expect(profile!.full_name).not.toBe('')
+    }
   })
 })
 
