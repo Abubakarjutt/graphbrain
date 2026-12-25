@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { test } from './fixtures'
-import { APP_API_PORT, APP_URL, createAdmin, createdIds, MAIL_URL, sql, STACK } from './stack'
+import { APP_URL, createAdmin, createdIds, MAIL_URL, sql, STACK } from './stack'
 
 test.use({ baseURL: APP_URL })
 
@@ -52,16 +52,11 @@ test('signs up, creates a company, and invites somebody who joins it', async ({ 
   await expect(page).toHaveURL(new RegExp(`/c/${name.toLowerCase().replace(' ', '-')}$`))
   await expect(badge(page)).toHaveText('Synced')
 
-  // The screen for inviting is Task 14's.
-  const token = await page.evaluate(() => JSON.parse(localStorage.getItem('graphbrain.tokens')!).access)
-  const [org] = await sql`select id from orgs where name = ${name}`
-  const invited = await fetch(`http://127.0.0.1:${APP_API_PORT}/orgs/${org!.id}/invitations`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ email: bob, role: 'member' }),
-  })
-  expect(invited.status).toBe(201)
-  await expect(page.getByText(bob)).toBeVisible()
+  await page.getByRole('link', { name: 'People' }).click()
+  await page.getByRole('button', { name: 'Invite people' }).click()
+  await page.getByLabel('Email addresses').fill(bob)
+  await page.getByRole('button', { name: 'Send invitation' }).click()
+  await expect(page.getByRole('row', { name: bob })).toContainText('7 days left')
   const link = await linkTo(bob)
 
   // Ann opens it by mistake, and then hands the device over.

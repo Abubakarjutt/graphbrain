@@ -10,6 +10,7 @@ import { ApiError } from '../data/api'
 import { useDataClient } from '../data/client'
 import { useCompanies } from '../lib/company'
 import { problemText } from '../lib/problem'
+import { deviceTimezone, timezoneLabel, timezones } from '../lib/timezones'
 
 const MAX_SLUG = 60
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -22,16 +23,6 @@ export const slugOf = (name: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .slice(0, MAX_SLUG)
     .replace(/^-+|-+$/g, '')
-
-/** This device's zone, unless it has none that the server knows by name. */
-function deviceTimezone() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return zone?.includes('/') && !zone.startsWith('Etc/') ? zone : 'UTC'
-}
-
-const timezones = () => [
-  ...new Set(['UTC', deviceTimezone(), ...Intl.supportedValuesOf('timeZone')]),
-].sort()
 
 function currencies() {
   const names = new Intl.DisplayNames('en', { type: 'currency' })
@@ -56,7 +47,7 @@ export function CreateCompany() {
   const [currency, setCurrency] = useState('')
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
-  const zones = useMemo(timezones, [])
+  const zones = useMemo(() => timezones(), [])
   const money = useMemo(currencies, [])
   const slug = ownSlug ?? slugOf(name)
 
@@ -129,7 +120,7 @@ export function CreateCompany() {
           <Select label="Time zone" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
             {zones.map((zone) => (
               <option key={zone} value={zone}>
-                {zone.replaceAll('_', ' ')}
+                {timezoneLabel(zone)}
               </option>
             ))}
           </Select>

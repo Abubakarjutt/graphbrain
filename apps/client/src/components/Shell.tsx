@@ -1,9 +1,11 @@
 import { can } from '@graphbrain/domain'
-import { Avatar, Icon, IconButton, type IconName } from '@graphbrain/ui'
+import { Icon, IconButton, type IconName } from '@graphbrain/ui'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { CompanyContext, companyPath, useCompanies, useCompaniesComplete, type Company } from '../lib/company'
+import { useOffline } from '../lib/online'
 import { lastCompany, useSingleKeys } from '../lib/settings'
+import { useShortcuts } from '../lib/shortcuts'
 import { useTheme } from '../lib/theme'
 import { FirstSync } from '../routes/Start'
 import { Splash } from './AuthPage'
@@ -11,6 +13,7 @@ import { Brand } from './Brand'
 import { CommandPalette, type Command } from './CommandPalette'
 import { CompanySwitcher } from './CompanySwitcher'
 import { Notices } from './Notices'
+import { PersonAvatar } from './PersonAvatar'
 import { isMac, ShortcutsDialog } from './ShortcutsDialog'
 import { useSignOut } from './SignOut'
 import { SyncBadge } from './SyncBadge'
@@ -26,6 +29,10 @@ const placesFor = (company: Company): Place[] => [
     ? [{ label: 'Settings', icon: 'gear' as const, page: '/settings' }]
     : []),
 ]
+
+/** What the People page does when it is opened with `state: { asked }`. */
+export type AskedOfPeople = 'invite' | 'filter'
+export const INVITING_NEEDS = "You're offline. Invitations are sent by email, so they need a connection."
 
 const MenuContext = createContext<() => void>(() => {})
 
@@ -82,21 +89,40 @@ function Shell({ company }: { company: Company }) {
       }
       if (e.key === 'Escape' && menu) {
         e.preventDefault()
-        return setMenu(false)
+        setMenu(false)
       }
-      if (e.key !== '?' || !singleKeys || e.metaKey || e.ctrlKey || e.altKey) return
-      const target = e.target as HTMLElement
-      if (target.closest?.('input, select, textarea, [contenteditable], dialog, .ui-popover')) return
-      e.preventDefault()
-      setOpen('shortcuts')
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [singleKeys, menu])
+  }, [menu])
+
+  const offline = useOffline()
+  const canInvite = can(company.role, 'people.invite')
+  const goAndAsk = (asked: AskedOfPeople) => {
+    const page = companyPath(company, '/people')
+    const there = location.pathname.startsWith(page)
+    void navigate(there ? location.pathname : page, { replace: there, state: { asked } })
+  }
+  useShortcuts({
+    '?': () => setOpen('shortcuts'),
+    i: canInvite ? () => goAndAsk('invite') : undefined,
+  })
 
   const places = placesFor(company)
   const me = companyPath(company, `/people/${company.membershipId}`)
   const commands: Command[] = [
+    ...(canInvite
+      ? [
+          {
+            label: 'Invite people',
+            icon: 'plus' as const,
+            shortcut: 'I',
+            unavailable: offline ? INVITING_NEEDS : undefined,
+            run: () => goAndAsk('invite'),
+          },
+        ]
+      : []),
+    { label: 'Filter people', icon: 'filter', shortcut: 'F', run: () => goAndAsk('filter') },
     { label: 'Open my profile', icon: 'people', run: () => navigate(me) },
     { label: `Switch to ${other} theme`, icon: other === 'dark' ? 'moon' : 'sun', run: toggle },
     { label: 'Keyboard shortcuts', icon: 'help', shortcut: '?', run: () => setOpen('shortcuts') },
@@ -121,7 +147,7 @@ function Shell({ company }: { company: Company }) {
         <div className="grow" />
         <SyncBadge />
         <Link to={me} className="side-row" title="Your profile">
-          <Avatar name={company.fullName} />
+          <PersonAvatar name={company.fullName} path={company.photo} />
           <span className="ui-trunc">{company.fullName}</span>
         </Link>
         <div className="side-foot">
@@ -159,6 +185,7 @@ export function Page({
   title,
   actions,
   panel,
+  offlineNote,
   children,
 }: {
   title: string
@@ -166,6 +193,8 @@ export function Page({
   actions?: ReactNode
   /** A SidePanel. */
   panel?: ReactNode
+  /** After "You're offline.": what still works here, and what does not. */
+  offlineNote?: string
   children: ReactNode
 }) {
   const openMenu = use(MenuContext)
@@ -178,7 +207,7 @@ export function Page({
           <h1>{title}</h1>
           {actions}
         </header>
-        <Notices />
+        <Notices offlineNote={offlineNote} />
         {children}
       </main>
       {panel}

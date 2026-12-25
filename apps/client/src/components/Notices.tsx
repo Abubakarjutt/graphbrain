@@ -5,7 +5,7 @@ import { useDataClient, useDataState } from '../data/client'
 import { useOffline } from '../lib/online'
 
 /** What the person has to know wherever they are. Each stays until it no longer holds. */
-export function Notices() {
+export function Notices({ offlineNote }: { offlineNote?: string }) {
   const client = useDataClient()
   const data = useDataState()
   const offline = useOffline()
@@ -34,7 +34,8 @@ export function Notices() {
       )}
       {offline && !signInNeeded && (
         <Notice icon="offline">
-          You&apos;re offline. Keep working: your changes are saved on this device and upload later.
+          You&apos;re offline.{' '}
+          {offlineNote ?? 'Keep working: your changes are saved on this device and upload later.'}
         </Notice>
       )}
     </div>

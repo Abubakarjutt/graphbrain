@@ -6,6 +6,7 @@ import {
   OtherAccountError,
   SignInNeededError,
 } from '../data/session'
+import { PictureError } from './picture'
 
 /** By Supabase Auth's error codes. Its own messages are not written for the people here. */
 const AUTH: Record<string, string> = {
@@ -34,7 +35,8 @@ export function problemText(error: unknown): string {
     error instanceof ApiError ||
     error instanceof LinkError ||
     error instanceof OtherAccountError ||
-    error instanceof SignInNeededError
+    error instanceof SignInNeededError ||
+    error instanceof PictureError
   ) {
     return error.message
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameSchema } from './index'
+import { nameSchema, timezoneSchema, titleSchema } from './index'
 
 const message = (value: unknown) => nameSchema.safeParse(value).error?.issues[0]?.message
 
@@ -28,5 +28,28 @@ describe('nameSchema', () => {
   it('trims before measuring', () => {
     expect(nameSchema.parse('  Ops ')).toBe('Ops')
     expect(nameSchema.parse(` ${'a'.repeat(120)} `)).toBe('a'.repeat(120))
+  })
+})
+
+describe('titleSchema', () => {
+  it('trims, and takes nothing for no title', () => {
+    expect(titleSchema.parse('  Designer ')).toBe('Designer')
+    expect(titleSchema.parse('   ')).toBeNull()
+  })
+
+  it('refuses 121 characters and NUL', () => {
+    expect(titleSchema.safeParse('x'.repeat(120)).success).toBe(true)
+    expect(titleSchema.safeParse('x'.repeat(121)).success).toBe(false)
+    expect(titleSchema.safeParse('a\u0000b').success).toBe(false)
+  })
+})
+
+describe('timezoneSchema', () => {
+  it.each(['UTC', 'Asia/Karachi', 'America/Argentina/Buenos_Aires'])('takes %s', (zone) => {
+    expect(timezoneSchema.safeParse(zone).success).toBe(true)
+  })
+
+  it.each(['', '+05:00', 'Etc/Unknown', 'Etc/GMT+5', 'Mars/Olympus', 'Asia/karachi '])('refuses "%s"', (zone) => {
+    expect(timezoneSchema.safeParse(zone).success).toBe(false)
   })
 })

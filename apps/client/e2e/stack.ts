@@ -49,6 +49,27 @@ export async function createAdmin(company: string): Promise<Person> {
   return { id: user.id, email, password, orgId }
 }
 
+/** Colleagues who never sign in. Returns the ids of their memberships. */
+export async function addPeople(orgId: string, people: { name: string; title?: string; role?: string }[]) {
+  const rows = people.map(({ name, title = null, role = 'member' }) => ({
+    user: randomUUID(),
+    id: randomUUID(),
+    email: `client-${randomUUID()}@example.com`,
+    name,
+    title,
+    role,
+  }))
+  await sql.begin(async (tx) => {
+    await tx`insert into auth.users ${tx(rows.map(({ user, email }) => ({ id: user, email })))}`
+    await tx`update profiles p set full_name = r.name
+      from jsonb_to_recordset(${tx.json(rows)}) as r("user" uuid, name text) where p.id = r."user"`
+    await tx`insert into memberships ${tx(
+      rows.map(({ user, id, title, role }) => ({ id, org_id: orgId, user_id: user, title, role })),
+    )}`
+  })
+  return rows.map(({ id }) => id)
+}
+
 /** A cable between the page and one server that can be pulled out, also for its workers. */
 async function cable(target: string) {
   const { hostname, port } = new URL(target)

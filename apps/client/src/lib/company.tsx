@@ -6,6 +6,7 @@ import { useDb, useHasSynced, useRows } from './rows'
 export type Company = {
   /** The company's. */
   id: string
+  userId: string
   name: string
   slug: string
   timezone: string
@@ -16,11 +17,15 @@ export type Company = {
   email: string
   title: string | null
   personTimezone: string | null
+  photo: string | null
 }
 
-const MINE = `select o.id, o.name, o.slug, o.timezone, o.currency, m.id as membershipId, m.role,
-    m.full_name as fullName, m.email, m.title, m.timezone as personTimezone
-  from orgs o join memberships m on m.org_id = o.id
+// Name, time zone and photo from the profile: the copies on the membership are made by the server.
+const MINE = `select o.id, m.user_id as userId, o.name, o.slug, o.timezone, o.currency, m.id as membershipId, m.role,
+    coalesce(p.full_name, m.full_name) as fullName, m.email, m.title,
+    coalesce(p.timezone, m.timezone) as personTimezone,
+    case when p.id is null then m.avatar_path else p.avatar_path end as photo
+  from orgs o join memberships m on m.org_id = o.id left join profiles p on p.id = m.user_id
   where m.user_id = ? and m.status = 'active'
   order by o.name collate nocase, o.id`
 
@@ -72,6 +77,16 @@ export const ROLE_NAMES: Record<Role, string> = {
   finance: 'Finance',
   member: 'Member',
   guest: 'Guest',
+}
+
+export const ROLES = Object.keys(ROLE_NAMES) as Role[]
+
+export const ROLE_HELP: Record<Role, string> = {
+  admin: 'Can do everything, including company settings and roles.',
+  hr: 'Can invite people, edit departments and line managers, and deactivate people.',
+  finance: 'Same access as a member for now.',
+  member: 'Can see the directory and edit their own profile.',
+  guest: 'Sees only people who share a department with them.',
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

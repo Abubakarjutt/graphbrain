@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { useDataState } from '../data/client'
 import { useSyncState, type SyncState } from '../data/status'
 import { plural } from '../lib/company'
+import { QueuedChanges, RefusedChanges } from './ChangeLists'
 import { usePendingCount } from '../lib/rows'
 
 export function syncLabel(state: SyncState): string {
@@ -53,13 +54,13 @@ export function SyncBadge() {
         className="sync-popover"
         onClose={() => setOpen(false)}
       >
-        <SyncDetails state={state} />
+        <SyncDetails state={state} onLeave={() => setOpen(false)} />
       </Popover>
     </>
   )
 }
 
-function SyncDetails({ state }: { state: SyncState }) {
+function SyncDetails({ state, onLeave }: { state: SyncState; onLeave: () => void }) {
   const pending = usePendingCount()
   switch (state.kind) {
     case 'synced':
@@ -73,6 +74,7 @@ function SyncDetails({ state }: { state: SyncState }) {
         <Details title="Syncing">
           {pending ? `Uploading ${plural(pending, 'change')}.` : 'Getting the latest from your company.'} You
           can keep working.
+          <QueuedChanges />
         </Details>
       )
     case 'offline':
@@ -81,14 +83,15 @@ function SyncDetails({ state }: { state: SyncState }) {
           {state.pending
             ? `${plural(state.pending, 'change')} saved on this device. ${state.pending === 1 ? 'It uploads' : 'They upload'} when you're back online.`
             : 'Changes you make are saved on this device.'}
+          <QueuedChanges />
         </Details>
       )
     case 'attention':
-      return <Attention count={state.count} pending={pending} />
+      return <Attention count={state.count} pending={pending} onLeave={onLeave} />
   }
 }
 
-function Attention({ count, pending }: { count: number; pending: number }) {
+function Attention({ count, pending, onLeave }: { count: number; pending: number; onLeave: () => void }) {
   const data = useDataState()
   const navigate = useNavigate()
   const { signInNeeded, updateRequired } =
@@ -114,6 +117,7 @@ function Attention({ count, pending }: { count: number; pending: number }) {
         <Details title={`${plural(refused, 'change was', 'changes were')} not accepted`}>
           The server refused {refused === 1 ? 'it' : 'them'}, so your company does not see{' '}
           {refused === 1 ? 'it' : 'them'}.
+          <RefusedChanges onLeave={onLeave} />
         </Details>
       )}
     </>
@@ -124,7 +128,7 @@ function Details({ title, children, action }: { title: string; children: ReactNo
   return (
     <section>
       <h2>{title}</h2>
-      <p>{children}</p>
+      <div className="sync-text">{children}</div>
       {action}
     </section>
   )

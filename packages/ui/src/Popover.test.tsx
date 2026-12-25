@@ -87,3 +87,9 @@ it.each([
   expect(container.textContent).toBe(initials)
   expect(container.firstElementChild!.className).toMatch(/ui-avatar-[1-4]/)
 })
+
+it('shows the photo of a person in place of their initials', () => {
+  const { container } = render(<Avatar name="Ann Lee" photo="blob:1" />)
+  expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:1')
+  expect(container.textContent).toBe('')
+})

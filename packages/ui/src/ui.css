@@ -90,6 +90,7 @@ select.ui-input {
   width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none;
   font-size: 9.5px; font-weight: 650; letter-spacing: 0.01em;
 }
+.ui-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .ui-avatar-large { width: 44px; height: 44px; font-size: 16px; }
 .ui-avatar-invited { border: 1px dashed var(--line-strong); color: var(--text-3); }
 .ui-avatar-1 { background: var(--av1-bg); color: var(--av1); }

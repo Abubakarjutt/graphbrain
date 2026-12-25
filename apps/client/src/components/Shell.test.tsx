@@ -113,7 +113,7 @@ describe('the palette', () => {
     await act(() => receive([...company('member', 'o2', 'Pelham Studio', 'pelham')]))
     cleanup()
     open('/c/pelham/people/p1')
-    await screen.findByRole('heading', { name: 'People is not built yet' })
+    await screen.findByRole('row', { name: /Ann Lee/ })
     await expect(screen.findByRole('heading', { name: 'Sunniva Aldergate' }, { timeout: 300 })).rejects.toThrow()
   })
 

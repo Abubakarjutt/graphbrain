@@ -43,7 +43,11 @@ export const appSchema = new Schema({
   ),
   department_members: new Table(
     { org_id: text, department_id: text, membership_id: text, ...times },
-    { indexes: { department: ['department_id'], membership: ['membership_id'] } },
+    {
+      indexes: { department: ['department_id'], membership: ['membership_id'] },
+      // So that a queued removal still tells who was removed from where. Not uploaded.
+      trackPrevious: true,
+    },
   ),
   invitations: new Table(
     {

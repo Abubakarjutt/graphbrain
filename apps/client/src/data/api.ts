@@ -35,20 +35,7 @@ export class Api {
 
   /** As the signed-in person. Null when the server answers with nothing. */
   async request<T>(method: Method, path: string, body?: unknown): Promise<T> {
-    const { session } = this.#deps
-    const userId = session.account?.userId
-    if (!userId) throw new SignInNeededError()
-    let token = await reached(session.accessToken(userId))
-    let res = await this.#send(method, path, body, token)
-    if (res.status === 401) {
-      token = await reached(session.refresh(userId, token))
-      res = await this.#send(method, path, body, token)
-      if (res.status === 401) {
-        await session.requireSignIn(userId, token)
-        throw new SignInNeededError()
-      }
-    }
-    return read<T>(res)
+    return read<T>(await asSignedIn(this.#deps.session, (token) => this.#send(method, path, body, token)))
   }
 
   async requestPublic<T>(path: string): Promise<T> {
@@ -71,13 +58,33 @@ export class Api {
   }
 }
 
+/** Sends with the person's token, and once more with a new one if the first is refused. */
+export async function asSignedIn(
+  session: Session,
+  send: (token: string) => Promise<Response>,
+): Promise<Response> {
+  const userId = session.account?.userId
+  if (!userId) throw new SignInNeededError()
+  let token = await reached(session.accessToken(userId))
+  let res = await send(token)
+  if (res.status === 401) {
+    token = await reached(session.refresh(userId, token))
+    res = await send(token)
+    if (res.status === 401) {
+      await session.requireSignIn(userId, token)
+      throw new SignInNeededError()
+    }
+  }
+  return res
+}
+
 /** fetch rejects with these two when there is no answer. */
 export const isUnreachable = (error: unknown) =>
   error instanceof UnreachableError ||
   error instanceof TypeError ||
   (error as Error | undefined)?.name === 'TimeoutError'
 
-async function reached<T>(work: Promise<T>): Promise<T> {
+export async function reached<T>(work: Promise<T>): Promise<T> {
   try {
     return await work
   } catch (error) {

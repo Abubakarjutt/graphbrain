@@ -4,6 +4,7 @@ import { Api } from './api'
 import { browserLock, createStore, isWebKit, type Lock, type Store } from './browser'
 import type { Config } from './config'
 import { Connector } from './connector'
+import { Photos } from './photos'
 import {
   closeDb,
   dbFilename,
@@ -101,6 +102,7 @@ export class DataClient {
   readonly session: Session
   /** For what needs a connection. */
   readonly api: Api
+  readonly photos: Photos
   #deps: Required<Omit<DataClientDeps, 'fetch'>> & Pick<DataClientDeps, 'fetch'>
   #account: OpenAccount | null = null
   #queue: Promise<unknown> = Promise.resolve()
@@ -120,11 +122,9 @@ export class DataClient {
     }
     this.session = deps.session
     this.syncState = this.#deps.syncState
-    this.api = new Api({
-      apiUrl: deps.config.apiUrl,
-      session: deps.session,
-      ...(deps.fetch ? { fetch: deps.fetch } : {}),
-    })
+    const shared = { session: deps.session, ...(deps.fetch ? { fetch: deps.fetch } : {}) }
+    this.api = new Api({ apiUrl: deps.config.apiUrl, ...shared })
+    this.photos = new Photos({ ...deps.config, ...shared })
   }
 
   /** Needs no network. Resolves when the local data can be read, or nobody is signed in. */
@@ -253,6 +253,7 @@ export class DataClient {
   #showSignedOut() {
     this.state.set({ phase: 'signed_out' })
     this.syncState.set({ kind: 'syncing' }) // the last person's is not for the next
+    this.photos.clear()
   }
 
   async #filesOf(userId: string, generation: number | null): Promise<string[]> {

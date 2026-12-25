@@ -13,9 +13,11 @@ import { DbContext } from './lib/rows'
 import { lastCompany } from './lib/settings'
 import { AcceptInvite } from './routes/AcceptInvite'
 import { CreateCompany } from './routes/CreateCompany'
+import { Departments } from './routes/Departments'
 import { Home } from './routes/Home'
 import { LinkCallback } from './routes/LinkCallback'
 import { NotBuilt } from './routes/NotBuilt'
+import { People } from './routes/People'
 import { SignIn } from './routes/SignIn'
 import { SignUp } from './routes/SignUp'
 import { Opening, Start } from './routes/Start'
@@ -109,9 +111,8 @@ function SignedIn({ data }: { data: Extract<DataState, { phase: 'open' }> }) {
       <Route path="/opening/:orgId" element={<Opening />} />
       <Route path="/c/:slug" element={<CompanyRoute />}>
         <Route index element={<Home />} />
-        <Route path="people" element={<NotBuilt title="People" />} />
-        <Route path="people/:personId" element={<NotBuilt title="People" />} />
-        <Route path="departments" element={<NotBuilt title="Departments" />} />
+        <Route path="people/:personId?" element={<People />} />
+        <Route path="departments/:departmentId?" element={<Departments />} />
         <Route path="settings" element={<AdminOnly />} />
         <Route path="*" element={<Navigate to=".." replace />} />
       </Route>

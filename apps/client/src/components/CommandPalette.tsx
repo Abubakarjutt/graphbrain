@@ -1,26 +1,38 @@
-import { Avatar, Dialog, EmptyState, Icon, IconButton, type IconName } from '@graphbrain/ui'
+import { announce, Dialog, EmptyState, Icon, IconButton, type IconName } from '@graphbrain/ui'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { companyPath, useCompany } from '../lib/company'
 import { useRows } from '../lib/rows'
 import { useSingleKeys } from '../lib/settings'
+import { PersonAvatar } from './PersonAvatar'
 
-export type Command = { label: string; icon: IconName; shortcut?: string; run: () => void }
+export type Command = {
+  label: string
+  icon: IconName
+  shortcut?: string
+  /** Why it cannot be used now. */
+  unavailable?: string
+  run: () => void
+}
 
 type Person = {
   id: string
+  photo: string | null
   name: string
   title: string | null
   email: string
   departments: string | null
 }
-type Option = { key: string; label: string; person?: true; icon?: IconName; shortcut?: string; meta?: string; run: () => void }
+type Option = { key: string; label: string; photo?: string | null; icon?: IconName; shortcut?: string; unavailable?: string; meta?: string; run: () => void }
 
-const PEOPLE = `select m.id, m.full_name as name, m.title, m.email,
+const PEOPLE = `select m.id, coalesce(p.full_name, m.full_name) as name, m.title, m.email,
+    case when p.id is null then m.avatar_path else p.avatar_path end as photo,
     (select group_concat(d.name, ' ') from department_members dm
-      join departments d on d.id = dm.department_id where dm.membership_id = m.id) as departments
-  from memberships m where m.org_id = ? and m.status = 'active'
-  order by m.full_name collate nocase`
+      join departments d on d.id = dm.department_id
+      where dm.membership_id = m.id and d.archived_at is null) as departments
+  from memberships m left join profiles p on p.id = m.user_id
+  where m.org_id = ? and m.status = 'active'
+  order by name collate nocase`
 
 /** Without case and accents, so that "dragan" finds "Drăgan". */
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -76,7 +88,7 @@ function OpenPalette({
       ({ person }): Option => ({
         key: person.id,
         label: person.name,
-        person: true,
+        photo: person.photo,
         meta: person.title ?? undefined,
         run: () => navigate(companyPath(company, `/people/${person.id}`)),
       }),
@@ -96,6 +108,7 @@ function OpenPalette({
 
   function run(option: Option | undefined) {
     if (!option) return
+    if (option.unavailable) return announce(option.unavailable)
     onClose()
     option.run()
   }
@@ -165,6 +178,7 @@ function OpenPalette({
                       id={`${id}-${at}`}
                       role="option"
                       aria-selected={at === current}
+                      aria-disabled={option.unavailable ? true : undefined}
                       className="palette-option"
                       onPointerMove={() => {
                         byPointer.current = true
@@ -173,9 +187,15 @@ function OpenPalette({
                       onPointerDown={(e) => e.preventDefault()} // the text field keeps focus
                       onClick={() => run(option)}
                     >
-                      {option.person ? <Avatar name={option.label} /> : <Icon name={option.icon!} />}
+                      {option.icon ? (
+                        <Icon name={option.unavailable ? 'offline' : option.icon} />
+                      ) : (
+                        <PersonAvatar name={option.label} path={option.photo ?? null} />
+                      )}
                       <span className="ui-trunc">{option.label}</span>
-                      {option.shortcut && singleKeys ? (
+                      {option.unavailable ? (
+                        <span className="palette-meta">Needs a connection</span>
+                      ) : option.shortcut && singleKeys ? (
                         <span className="palette-meta">
                           <kbd>{option.shortcut}</kbd>
                         </span>

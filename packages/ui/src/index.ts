@@ -12,4 +12,4 @@ export { MenuItem, Popover, type MenuItemProps, type PopoverProps } from './Popo
 export { SidePanel, type SidePanelHandle, type SidePanelProps } from './SidePanel'
 export { Table, type Column, type Sort, type TableHandle, type TableProps } from './Table'
 export { ToastProvider, useToast } from './Toast'
-export { Tree, type TreeHandle, type TreeNode } from './Tree'
+export { Tree, type TreeHandle, type TreeNode, type TreeProps } from './Tree'

@@ -21,6 +21,8 @@ export type PopoverProps = {
   /** Its content is a list of MenuItem. */
   menu?: boolean
   above?: boolean
+  /** Lines up with the right edge of the button. Default: the left. */
+  alignEnd?: boolean
   className?: string
   children: ReactNode
 }
@@ -32,7 +34,7 @@ export function Popover({ open, ...props }: PopoverProps & { open: boolean }) {
   return open ? <OpenPopover {...props} /> : null
 }
 
-function OpenPopover({ anchor, label, onClose, menu, above, className = '', children }: PopoverProps) {
+function OpenPopover({ anchor, label, onClose, menu, above, alignEnd, className = '', children }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null)
   const latestClose = useRef(onClose)
   useLayoutEffect(() => {
@@ -46,9 +48,14 @@ function OpenPopover({ anchor, label, onClose, menu, above, className = '', chil
   useLayoutEffect(() => {
     const el = ref.current!
     const at = anchor.current!.getBoundingClientRect()
-    el.style.left = `${Math.max(8, Math.min(at.left, innerWidth - el.offsetWidth - 8))}px`
+    const left = alignEnd ? at.right - el.offsetWidth : at.left
+    el.style.left = `${Math.max(8, Math.min(left, innerWidth - el.offsetWidth - 8))}px`
     if (above) el.style.bottom = `${innerHeight - at.top + 5}px`
     else el.style.top = `${at.bottom + 5}px`
+    // Each time: what is chosen in it can move the button, such as by closing a side panel.
+  })
+  useLayoutEffect(() => {
+    const el = ref.current!
     ;(tabbable(el)[0] ?? el).focus()
     // Only when it opens.
   }, [])

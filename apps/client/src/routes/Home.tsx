@@ -1,20 +1,20 @@
 import { can } from '@graphbrain/domain'
-import { Avatar, Button, Icon, type IconName } from '@graphbrain/ui'
+import { Button, Icon, type IconName } from '@graphbrain/ui'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { PersonAvatar } from '../components/PersonAvatar'
 import { Page } from '../components/Shell'
 import { useSignOut } from '../components/SignOut'
 import { companyPath, plural, ROLE_NAMES, useCompany } from '../lib/company'
+import { daysLeft, INVITATIONS } from '../lib/directory'
+import { useNow } from '../lib/now'
 import { usePendingCount, useRows } from '../lib/rows'
+import { timezoneLabel } from '../lib/timezones'
 
 type Invitation = { id: string; email: string; role: keyof typeof ROLE_NAMES; expires_at: string }
-const INVITATIONS = `select id, email, role, expires_at from invitations
-  where org_id = ? and accepted_at is null and revoked_at is null order by expires_at, id`
 const REFUSED = `select 1 as id,
     (select count(*) from write_rejections where dismissed_at is null)
     + (select count(*) from unsent_changes where dismissed_at is null) as n`
-
-const DAY = 24 * 60 * 60 * 1000
 
 /** Your own profile, and what waits for you or for the server. */
 export function Home() {
@@ -24,10 +24,9 @@ export function Home() {
   const refused = useRows<{ n: number }>(REFUSED)?.[0]?.n ?? 0
   const invited = can(company.role, 'people.invite')
   const all = useRows<Invitation>(INVITATIONS, [company.id])
-  const now = Date.now()
-  // Old ones are never deleted, so leave out what has expired.
-  const invitations = invited ? (all?.filter((one) => Date.parse(one.expires_at) > now) ?? []) : []
-  const { fullName, title, email, role, personTimezone } = company
+  const now = useNow()
+  const invitations = invited ? (all?.filter((one) => daysLeft(one.expires_at, now) > 0) ?? []) : []
+  const { fullName, title, email, role, personTimezone, photo } = company
   return (
     <Page title="Home">
       <div className="home">
@@ -36,7 +35,7 @@ export function Home() {
             Your profile
           </h2>
           <div className="home-who">
-            <Avatar name={fullName} large />
+            <PersonAvatar name={fullName} path={photo} large />
             <div>
               <p className="home-name">{fullName}</p>
               <p>{title || 'No title yet'}</p>
@@ -50,7 +49,7 @@ export function Home() {
             <dt>Role</dt>
             <dd>{ROLE_NAMES[role]}</dd>
             <dt>Time zone</dt>
-            <dd>{(personTimezone || 'Not set').replaceAll('_', ' ')}</dd>
+            <dd>{timezoneLabel(personTimezone || 'Not set')}</dd>
           </dl>
           <div className="home-actions">
             <Link className="ui-btn" to={companyPath(company, `/people/${company.membershipId}`)}>
@@ -80,7 +79,7 @@ export function Home() {
               {invitations.map((one) => (
                 <Item key={one.id} icon="mail" title={one.email}>
                   Invited as {ROLE_NAMES[one.role] ?? one.role},{' '}
-                  {plural(Math.ceil((Date.parse(one.expires_at) - now) / DAY), 'day')} left
+                  {plural(daysLeft(one.expires_at, now), 'day')} left
                 </Item>
               ))}
             </ul>
