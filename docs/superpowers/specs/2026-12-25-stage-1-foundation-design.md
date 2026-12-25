@@ -69,7 +69,8 @@ One local database per signed-in user, holding all of that user's companies. Str
 - **Own:** my profile, memberships and rejections.
 - **Company:** for each active non-guest membership: org, memberships, departments, department members. Profile details travel on memberships, so everything is partitioned by company.
 - **Guest:** my departments and the people in them.
-- **Admin:** invitations (without token) and audit events from the last 90 days **(my call)**.
+- **Admin and HR:** invitations (without token), so whoever can invite can see what is pending.
+- **Admin:** audit events from the last 90 days **(my call)**.
 
 Deactivation removes the company's rows from the device at its next sync.
 
