@@ -109,12 +109,28 @@ it('shows it to a guest who shares a department, and not to who has left', async
   expect(await sees(guest, name)).toBe(false)
 })
 
-it("deletes your own photo and nobody else's", async () => {
+it("deletes your own photo when it is no longer used, and nobody else's", async () => {
   const name = newName(bob)
   await upload(bob, name)
   await usePhoto(bob, name)
+  await storage('DELETE', `avatars/${name}`, bob)
+  expect(await stored(name)).toBe(true)
+  await usePhoto(bob, null)
   await storage('DELETE', `avatars/${name}`, ann)
   expect(await stored(name)).toBe(true)
   expect((await storage('DELETE', `avatars/${name}`, bob)).ok).toBe(true)
   expect(await stored(name)).toBe(false)
+})
+
+it('keeps the photo that a former company still shows', async () => {
+  const cat = await addMember(orgId, 'member')
+  await createOrg(cat.id)
+  const [old, now] = [newName(cat), newName(cat)]
+  await upload(cat, old)
+  await upload(cat, now)
+  await usePhoto(cat, old)
+  await sql`update memberships set status = 'deactivated' where id = ${cat.membershipId}`
+  await usePhoto(cat, now)
+  expect((await storage('DELETE', `avatars/${old}`, cat)).ok).toBe(false)
+  expect(await sees(ann, old)).toBe(true)
 })

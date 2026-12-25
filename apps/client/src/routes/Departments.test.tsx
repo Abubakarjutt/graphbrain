@@ -69,6 +69,16 @@ it('names an archived parent, and says when one is not shown', async () => {
   expect(await panel().findByText('Not shown to you')).toBeTruthy()
 })
 
+it('does not give a parent that was archived while it was chosen the name of the old one', async () => {
+  const { user, db } = await departments('hr', '/d2')
+  await user.click(button('Edit')!)
+  const inside = panel().getByLabelText<HTMLSelectElement>('Inside')
+  await user.selectOptions(inside, 'Sales')
+  await act(async () => void (await db().execute("update departments set archived_at = '2026-01-01' where id = 'd3'")))
+  await waitFor(() => expect(inside.selectedOptions[0]!.textContent).toBe('A department that is no longer available'))
+  expect(inside.value).toBe('d3')
+})
+
 it('marks the field that is wrong in a new department', async () => {
   const deep = [2, 3, 4, 5, 6].map((n) => department(`e${n}`, `Level ${n}`, n === 2 ? 'd1' : `e${n - 1}`))
   const { user } = await departments('hr', '', [...seed, ...deep])

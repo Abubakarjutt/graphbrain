@@ -5,7 +5,8 @@ import { useRows } from './rows'
 /**
  * Deletes your photo from Storage when another one, or none, has taken its place. The copy on
  * the membership is made by the server, so once it has changed no queued change can still be
- * refused and bring the old one back. A change that syncs while the app is closed is missed.
+ * refused and bring the old one back. Storage keeps it if a former company still shows it.
+ * A change that syncs while the app is closed is missed.
  */
 export function useOldPhotoCleanup(userId: string) {
   const { photos } = useDataClient()

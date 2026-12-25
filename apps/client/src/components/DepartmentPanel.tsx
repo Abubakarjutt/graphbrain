@@ -173,9 +173,13 @@ export function DepartmentPanel({
             onChange={(e) => set('parent', e.target.value)}
           >
             <option value="">Top level</option>
-            {/* An archived one, until another is chosen. */}
+            {/* One that is archived or not shown, until another is chosen. */}
             {draft.parent && !parents.some((one) => one.id === draft.parent) && (
-              <option value={draft.parent}>{department.storedParentName}</option>
+              <option value={draft.parent}>
+                {draft.parent === department.storedParentId
+                  ? department.storedParentName
+                  : 'A department that is no longer available'}
+              </option>
             )}
             {parents.map((one) => (
               <option key={one.id} value={one.id}>
