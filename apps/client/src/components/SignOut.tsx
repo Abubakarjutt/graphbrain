@@ -1,5 +1,5 @@
 import { Button, Dialog } from '@graphbrain/ui'
-import { createContext, use, useState, type ReactNode } from 'react'
+import { createContext, use, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useDataClient, type SignOutResult } from '../data/client'
 import { plural } from '../lib/company'
 
@@ -11,16 +11,23 @@ export const useSignOut = () => use(SignOutContext)
 /** Above everything that signing out takes away. */
 export function SignOutProvider({ children }: { children: ReactNode }) {
   const client = useDataClient()
-  const [asking, setAsking] = useState<SignOutResult | null>(null)
+  const { session } = client
+  const current = useSyncExternalStore(
+    (listener) => session.subscribe(listener),
+    () => session.signInKey,
+  )
+  // The question is about one sign-in. Another tab can end it and somebody else can sign in.
+  const [asking, setAsking] = useState<(SignOutResult & { signIn: string | null }) | null>(null)
+  if (asking && asking.signIn !== current) setAsking(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  async function signOut(discardPending: boolean) {
+  async function signOut(discardPending: boolean, signIn: string | null) {
     if (busy) return
     setBusy(true)
     try {
-      const result = await client.signOut({ discardPending })
-      setAsking(result.done ? null : result)
+      const result = await client.signOut({ discardPending, signIn })
+      setAsking(result.done ? null : { ...result, signIn })
     } catch (error) {
       console.error(error)
       setAsking(null)
@@ -35,7 +42,7 @@ export function SignOutProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <SignOutContext value={() => void signOut(false)}>
+    <SignOutContext value={() => void signOut(false, session.signInKey)}>
       {children}
       <Dialog
         open={asking !== null}
@@ -46,7 +53,7 @@ export function SignOutProvider({ children }: { children: ReactNode }) {
             <Button variant="quiet" onClick={() => setAsking(null)}>
               Cancel
             </Button>
-            <Button variant="danger" busy={busy} onClick={() => void signOut(true)}>
+            <Button variant="danger" busy={busy} onClick={() => asking && void signOut(true, asking.signIn)}>
               Sign out and delete
             </Button>
           </>

@@ -66,7 +66,7 @@ async function setup() {
     clients.push(client)
     return { session, client }
   }
-  return { ...tab(), tab, disk, backend, clock, removed, storage, tokens }
+  return { ...tab(), tab, disk, backend, clock, removed, storage, tokens, lock }
 }
 
 function openDb(client: DataClient): CommonPowerSyncDatabase {
@@ -146,6 +146,43 @@ describe('DataClient', () => {
 })
 
 describe('signOut', () => {
+  it.each(['bob', 'ann'])('leaves %s alone, who signed in after the question was asked', async (next) => {
+    const { client, session, removed } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    const asked = session.signInKey
+    await session.clear()
+    await session.adopt(grant(next))
+    await vi.waitFor(() => expect(client.state.get()).toMatchObject({ phase: 'open', userId: next }))
+    await addDepartment(openDb(client), 'theirs')
+    removed.length = 0
+    expect(await client.signOut({ discardPending: true, signIn: asked })).toEqual({ done: true, pending: 0 })
+    expect(session.account?.userId).toBe(next)
+    expect(await queued(openDb(client))).toEqual(['theirs'])
+    expect(removed).toEqual([])
+  })
+
+  it('leaves a new sign-in alone when the question was about a record nobody could read', async () => {
+    const { client, session, storage, lock } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    await addDepartment(openDb(client), 'a')
+    const record = storage.getItem('graphbrain.account')!
+    storage.setItem('graphbrain.account', '{')
+    // Another tab repairs it while this one waits for its turn.
+    let release = () => {}
+    const held = lock('databases', () => new Promise<void>((resolve) => (release = resolve)))
+    const out = client.signOut({ discardPending: true, signIn: session.signInKey })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    storage.setItem('graphbrain.account', record)
+    release()
+    await held
+    await out
+    expect(session.account?.userId).toBe('ann')
+    await client.retry()
+    expect(await queued(openDb(client))).toEqual(['a'])
+  })
+
   it('deletes nothing while changes wait and nobody chose to discard them', async () => {
     const { client, session } = await setup()
     await session.adopt(grant('ann'))
@@ -399,12 +436,12 @@ describe('signOut', () => {
 
 describe('a damaged database', () => {
   /** The same as `disk.open`, but the first database of that name fails with `message`. */
-  function breakFirst(open: (file?: string) => CommonPowerSyncDatabase, message: string) {
-    let broken = false
+  function breakFirst(open: (file?: string) => CommonPowerSyncDatabase, message: string, times = 1) {
+    let broken = 0
     return (file?: string) => {
       const db = open(file)
-      if (broken) return db
-      broken = true
+      if (broken === times) return db
+      broken += 1
       const init = db.init.bind(db)
       db.init = async () => {
         await init()
@@ -551,10 +588,22 @@ describe('a damaged database', () => {
     expect(session.account?.generation).toBe(2)
   })
 
+  it('is tried again when it did not open for a moment', async () => {
+    const { client, session, disk, removed } = await setup()
+    await session.adopt(grant('ann'))
+    const phases: string[] = []
+    client.state.subscribe(() => phases.push(client.state.get().phase))
+    disk.open = breakFirst(disk.open, 'disk I/O error', 2) as typeof disk.open
+    await client.start()
+    expect(client.state.get().phase).toBe('open')
+    expect(phases).not.toContain('failed')
+    expect(removed).toEqual([])
+  })
+
   it('is left alone when it only could not be opened', async () => {
     const { client, session, disk, removed } = await setup()
     await session.adopt(grant('ann'))
-    disk.open = breakFirst(disk.open, 'The file is in use') as typeof disk.open
+    disk.open = breakFirst(disk.open, 'The file is in use', 3) as typeof disk.open
     await client.start()
     expect(client.state.get()).toMatchObject({ phase: 'failed' })
     expect(await client.signOut({ discardPending: false })).toMatchObject({ done: false })

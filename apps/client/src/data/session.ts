@@ -1,5 +1,5 @@
 import { browserLock, type Lock } from './browser'
-import type { Lost, SignOutMark } from './queue'
+import type { Lost } from './queue'
 
 /** Where the tokens are kept, as one opaque string. The desktop app supplies its own. */
 export interface TokenStore {
@@ -145,6 +145,19 @@ export class Session {
       return this.account
     } catch {
       return null
+    }
+  }
+
+  /**
+   * Another value for every sign-in, also of the same person. Null when signed out, and
+   * `unreadable` when the record is broken.
+   */
+  get signInKey(): string | null {
+    try {
+      const { account } = this
+      return account && (account.signIn ?? account.userId)
+    } catch {
+      return 'unreadable'
     }
   }
 
@@ -382,11 +395,11 @@ export class Session {
   /**
    * Forgets the account, and records which files are to be deleted for it. Works offline;
    * then the server keeps the session until it ends by itself.
-   * With `only`, it does nothing and returns false if that sign-in is not the current one.
+   * Does nothing and returns false if `onlyIf` says no, asked when nobody can sign in meanwhile.
    */
-  async clear(files: string[] = [], only?: SignOutMark): Promise<boolean> {
+  async clear(files: string[] = [], onlyIf = () => true): Promise<boolean> {
     const cleared = await this.#deps.lock('session', async () => {
-      if (only && (this.account?.signIn ?? null) !== only.signIn) return false
+      if (!onlyIf()) return false
       const tokens = await this.#storedTokens()
       if (files.length > 0) this.setFilesToDelete([...this.filesToDelete, ...files])
       // Before the tokens: with it, other tabs would take missing tokens for a refused sign-in.

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AuthPage, FormProblem, Splash } from '../components/AuthPage'
 import { OnlineOnly } from '../components/OnlineOnly'
+import { SignInLink, useSignInNeeded } from '../components/SignInLink'
 import { useSignOut } from '../components/SignOut'
 import { ApiError } from '../data/api'
 import { useDataClient, useDataState } from '../data/client'
@@ -50,6 +51,7 @@ export function AcceptInvite() {
   const path = `/invite/${encodeURIComponent(token)}`
   const navigate = useNavigate()
   const signOut = useSignOut()
+  const signInNeeded = useSignInNeeded()
   const offline = useOffline()
   const [invitation, setInvitation] = useState<Invitation | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -155,6 +157,18 @@ export function AcceptInvite() {
           <Button onClick={signOut}>Sign out</Button>
           <Link className="ui-btn ui-btn-quiet" to="/">
             Back to Graphbrain
+          </Link>
+        </div>
+      </AuthPage>
+    )
+  }
+  if (signInNeeded) {
+    return (
+      <AuthPage title={title} intro={<>{intro} Your session has ended, so sign in again to join.</>}>
+        <div className="auth-actions">
+          <SignInLink />
+          <Link className="ui-btn ui-btn-quiet" to="/">
+            Not now
           </Link>
         </div>
       </AuthPage>

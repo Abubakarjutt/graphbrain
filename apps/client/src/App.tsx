@@ -1,7 +1,7 @@
 import { can } from '@graphbrain/domain'
 import { Button, ToastProvider } from '@graphbrain/ui'
-import { useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import './app.css'
 import { AuthPage, Splash } from './components/AuthPage'
 import { CompanyRoute } from './components/Shell'
@@ -33,9 +33,21 @@ export function App() {
 /** What can be seen depends on the local data, never on the network. */
 function Phases() {
   const data = useDataState()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [wasIn, setWasIn] = useState(false)
+  if (!wasIn && data.phase !== 'starting' && data.phase !== 'signed_out') setWasIn(true)
+  const before = useRef<DataState['phase'] | null>(null)
   useEffect(() => {
-    if (data.phase === 'signed_out') lastCompany.set(null)
-  }, [data.phase])
+    if (data.phase === 'starting') return
+    if (data.phase === 'signed_out') {
+      lastCompany.set(null)
+      // After a sign-out the next person may be another one. An invitation can be for them.
+      const leaving = before.current !== null && before.current !== 'signed_out'
+      if (leaving && !pathname.startsWith('/invite/')) void navigate('/sign-in', { replace: true })
+    }
+    before.current = data.phase
+  }, [data.phase, pathname, navigate])
 
   switch (data.phase) {
     case 'starting':
@@ -47,7 +59,7 @@ function Phases() {
           <Route path="/sign-up" element={<SignUp />} />
           <Route path="/invite/:token" element={<AcceptInvite />} />
           <Route path="/auth/callback" element={<LinkCallback />} />
-          <Route path="*" element={<ToSignIn />} />
+          <Route path="*" element={wasIn ? <Navigate to="/sign-in" replace /> : <ToSignIn />} />
         </Routes>
       )
     case 'locked':

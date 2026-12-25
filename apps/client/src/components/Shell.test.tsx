@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { grant } from '../../test/backend'
 import { addDepartment } from '../../test/db'
 import { company, person, setOnline, setupApp } from '../../test/app'
 import { syncStateStore, type SyncState } from '../data/status'
@@ -107,6 +108,15 @@ describe('the palette', () => {
     expect(screen.getByText('Nothing found')).toBeTruthy()
   })
 
+  it('does not show somebody of another company', async () => {
+    const { receive, open } = await signedIn()
+    await act(() => receive([...company('member', 'o2', 'Pelham Studio', 'pelham')]))
+    cleanup()
+    open('/c/pelham/people/p1')
+    await screen.findByRole('heading', { name: 'People is not built yet' })
+    await expect(screen.findByRole('heading', { name: 'Sunniva Aldergate' }, { timeout: 300 })).rejects.toThrow()
+  })
+
   it('moves with the arrows and runs commands', async () => {
     const { user, at } = await signedIn()
     await user.keyboard('{Control>}k{/Control}')
@@ -186,5 +196,20 @@ describe('home', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign out and delete' }))
     expect(await screen.findByRole('heading', { name: 'Sign in to Graphbrain' })).toBeTruthy()
     expect(session.account).toBeNull()
+  })
+
+  it.each(['bob', 'ann'])('drops that question when another tab signs out and %s signs in', async (next) => {
+    const { db, user, session, client } = await signedIn()
+    await act(async () => void (await addDepartment(db(), 'd1')))
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    const confirm = await screen.findByRole('button', { name: 'Sign out and delete' })
+    // As another tab does it.
+    await act(async () => {
+      await session.clear()
+      await session.adopt(grant(next))
+    })
+    await waitFor(() => expect(client.state.get()).toMatchObject({ phase: 'open', userId: next }))
+    await waitFor(() => expect(confirm.isConnected).toBe(false))
+    expect(session.account?.userId).toBe(next)
   })
 })

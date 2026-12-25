@@ -64,6 +64,11 @@ export type SignOutResult = {
   queueLost?: Lost
 }
 
+export type SignOutOptions = {
+  discardPending: boolean
+  signIn?: string | null
+}
+
 export type DataClientDeps = {
   session: Session
   config: Config
@@ -168,9 +173,14 @@ export class DataClient {
    * not uploaded, that cannot be counted, or whose loss is not acknowledged yet, unless
    * `discardPending` says that the person chose to lose them.
    * Throws when signed out but with data left on the device; the next start tries again.
+   *
+   * `signIn` is the `session.signInKey` that the person decided about. When it is no longer
+   * the current one, that sign-out is done already, and nothing happens to the new sign-in.
    */
-  signOut({ discardPending }: { discardPending: boolean }): Promise<SignOutResult> {
+  signOut({ discardPending, signIn }: SignOutOptions): Promise<SignOutResult> {
     return this.#inTurn(async () => {
+      const key = this.session.signInKey
+      if (signIn !== undefined && signIn !== key) return { done: true, pending: 0 }
       let account: Account | null
       try {
         account = this.session.account
@@ -179,7 +189,7 @@ export class DataClient {
         if (!discardPending) return { done: false, pending: null }
         // Whose files they are is not known, so all of them go.
         await this.#close()
-        await this.#forget(await this.#deps.list(), null)
+        await this.#deps.lock('databases', async () => this.#forget(key, await this.#deps.list(), null))
         return { done: true, pending: null }
       }
       if (!account) return { done: true, pending: 0 }
@@ -195,7 +205,7 @@ export class DataClient {
 
       // Not while another tab opens or replaces the file.
       const result = await this.#deps.lock('databases', async () => {
-        if (this.session.account?.userId !== userId) {
+        if (this.session.signInKey !== key) {
           await this.#close() // another tab was faster, and somebody else may be signed in
           return { done: true, pending: 0 }
         }
@@ -204,16 +214,16 @@ export class DataClient {
           await open.db.disconnect().catch(logError)
           open.connected = false
           // First of all, because other tabs can keep the file from being deleted.
-          outcome = await clearForSignOut(open.db, discardPending, this.session.account.signIn ?? null).catch(() => outcome)
+          outcome = await clearForSignOut(open.db, discardPending, account.signIn ?? null).catch(() => outcome)
           if (!outcome.cleared && !discardPending) return { done: false, pending: outcome.pending }
           await open.db.execute('vacuum').catch(() => {})
         }
         await this.#close()
         // Only the open one was cleared.
         await this.#forget(
+          key,
           await this.#filesOf(userId, account.generation),
           outcome.cleared && open ? dbFilename(userId, open.generation) : null,
-          false,
         )
         return { done: true, pending: outcome.pending }
       })
@@ -225,17 +235,19 @@ export class DataClient {
     })
   }
 
-  /** Signs out and deletes the files. `cleared` is one that holds no rows any more. */
-  async #forget(files: string[], cleared: string | null, takeLock = true) {
-    const forget = async () => {
-      await this.session.clear(files) // other tabs close their database
-      this.#showSignedOut()
-      const left = await this.#deleteFiles()
-      if (left.some((file) => files.includes(file) && file !== cleared)) {
-        throw new Error('You are signed out, but some data on this device could not be deleted.')
-      }
+  /**
+   * Signs out and deletes the files, unless `key` is not the current sign-in any more.
+   * `cleared` is a file that holds no rows any more. Under the `databases` lock.
+   */
+  async #forget(key: string | null, files: string[], cleared: string | null) {
+    const { session } = this
+    // Other tabs close their database then.
+    if (!(await session.clear(files, () => session.signInKey === key))) return
+    this.#showSignedOut()
+    const left = await this.#deleteFiles()
+    if (left.some((file) => files.includes(file) && file !== cleared)) {
+      throw new Error('You are signed out, but some data on this device could not be deleted.')
     }
-    await (takeLock ? this.#deps.lock('databases', forget) : forget())
   }
 
   #showSignedOut() {
@@ -297,7 +309,7 @@ export class DataClient {
   async #show(userId: string, damaged?: OpenAccount) {
     if (!this.#account) {
       try {
-        if (!(await this.#open(userId, damaged))) return this.#showSignedOut()
+        if (!(await this.#openPatiently(userId, damaged))) return this.#showSignedOut()
       } catch (error) {
         this.state.set({ phase: 'failed', userId, error })
         return
@@ -306,6 +318,22 @@ export class DataClient {
     this.#connect(this.#account!)
     this.#publish()
     await this.#account!.watch.update()
+  }
+
+  /** On a busy device the browser can fail to read any file for a moment. */
+  async #openPatiently(userId: string, damaged?: OpenAccount): Promise<boolean> {
+    for (const delay of RETRY_DELAYS_MS) {
+      try {
+        return await this.#open(userId, damaged)
+      } catch (error) {
+        console.warn('The local database did not open, trying again:', error)
+        // It may be closed by now, and nothing can be rescued from it then. Start from the file.
+        if (damaged) await closeDb(damaged.db)
+        damaged = undefined
+        await new Promise((resolve) => setTimeout(resolve, delay))
+      }
+    }
+    return this.#open(userId, damaged)
   }
 
   /** Under the `databases` lock. Null when the person signed out in the meantime. */
@@ -333,7 +361,9 @@ export class DataClient {
       if ((account.signIn ?? null) === result.signedOut.signIn) {
         // The app closed in the middle of a sign-out, so finish it.
         const files = await this.#filesOf(userId, current)
-        if (!(await session.clear(files, result.signedOut))) return this.#openFile(userId)
+        const { signIn } = result.signedOut
+        const same = () => (session.account?.signIn ?? null) === signIn
+        if (!(await session.clear(files, same))) return this.#openFile(userId)
         await this.#deleteFiles()
         return null
       }
@@ -520,6 +550,7 @@ export class DataClient {
 
 const logError = (error: unknown) => console.error('The local data client failed:', error)
 
+const RETRY_DELAYS_MS = [250, 750]
 const CHECK_INTERVAL_MS = 60_000
 
 let current: DataClient | null = null
@@ -562,7 +593,7 @@ export function useDataState(): DataState {
   return useSyncExternalStore(state.subscribe, state.get)
 }
 
-export const signOut = (opts: { discardPending: boolean }): Promise<SignOutResult> =>
+export const signOut = (opts: SignOutOptions): Promise<SignOutResult> =>
   started().signOut(opts)
 
 export const dismissRecovery = (): Promise<void> => started().dismissRecovery()

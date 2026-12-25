@@ -141,6 +141,73 @@ it('lets the person try again when the database does not open', async () => {
   log.mockRestore()
 })
 
+describe('when the session ended before a company is on this device', () => {
+  async function ended(path: string, prepare?: (app: Awaited<ReturnType<typeof setupApp>>) => void) {
+    const app = await setupApp()
+    await app.signIn()
+    await app.session.requireSignIn('ann', await app.session.accessToken('ann'))
+    await waitFor(() => expect(app.client.state.get()).toMatchObject({ signInNeeded: true }))
+    prepare?.(app)
+    return { ...app, ...app.open(path) }
+  }
+
+  it.each([
+    ['/', '/sign-in'],
+    ['/c/halden-works/people/p1', '/sign-in?next=%2Fc%2Fhalden-works%2Fpeople%2Fp1'],
+    ['/opening/o1', '/sign-in?next=%2Fopening%2Fo1'],
+    ['/new-company', '/sign-in?next=%2Fnew-company'],
+  ])('%s leads to signing in', async (path, signIn) => {
+    const { user, at } = await ended(path)
+    await user.click(await screen.findByRole('link', { name: 'Sign in' }))
+    expect(at.path).toBe(signIn)
+    await user.type(screen.getByLabelText('Password'), 'secret{Enter}')
+    await waitFor(() => expect(at.path).toBe(path))
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull()
+  })
+
+  it('an invitation leads to signing in, and back', async () => {
+    const { user, at } = await ended('/invite/tok', ({ backend }) => {
+      backend.api = () => ({
+        status: 200,
+        body: { orgName: 'Pelham Studio', email: 'ann@example.com', role: 'admin', state: 'pending' },
+      })
+    })
+    await user.click(await screen.findByRole('link', { name: 'Sign in' }))
+    expect(at.path).toBe('/sign-in?next=%2Finvite%2Ftok')
+    await user.type(screen.getByLabelText('Password'), 'secret{Enter}')
+    await screen.findByRole('button', { name: 'Join Pelham Studio' })
+  })
+})
+
+describe('after signing out', () => {
+  it.each([
+    ['/c/halden-works/people', '/sign-in'],
+    ['/invite/tok', '/invite/tok'],
+  ])('%s leads to %s, so that the next person does not land there', async (path, after) => {
+    const app = await setupApp()
+    await app.signIn()
+    await app.receive(company())
+    const { at } = app.open(path)
+    await waitFor(() => expect(at.path).toBe(path))
+    await act(async () => void (await app.client.signOut({ discardPending: true })))
+    await waitFor(() => expect(app.client.state.get().phase).toBe('signed_out'))
+    await waitFor(() => expect(at.path).toBe(after))
+  })
+
+  it('forgets where a sign-in would have led', async () => {
+    const app = await setupApp()
+    await app.signIn()
+    await app.session.requireSignIn('ann', await app.session.accessToken('ann'))
+    await waitFor(() => expect(app.client.state.get()).toMatchObject({ signInNeeded: true }))
+    const { at, user } = app.open('/sign-in?next=%2Fc%2Fhalden-works')
+    await heading('Sign in again')
+    await act(async () => void (await app.client.signOut({ discardPending: true })))
+    await waitFor(() => expect(at.path).toBe('/sign-in'))
+    await user.click(screen.getByRole('link', { name: 'Create an account' }))
+    expect(at.path).toBe('/sign-up')
+  })
+})
+
 describe('signing up', () => {
   it('checks the fields, and then goes on', async () => {
     const { user, backend } = await signedOut('/sign-up')
@@ -283,4 +350,8 @@ it.each([
   ['/\\evil.example', '/'],
   ['https://evil.example', '/'],
   [null, '/'],
+  ['//', '/'],
+  ['/.//evil.example', '/'],
+  ['/a/..//evil.example', '/'],
+  ['/%2e//evil.example', '/'],
 ])('takes %s only as a path of this app', (next, path) => expect(safePath(next)).toBe(path))

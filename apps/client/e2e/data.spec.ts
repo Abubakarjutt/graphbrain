@@ -327,12 +327,6 @@ test('a damaged database is replaced and downloaded again', async ({ open }) => 
   await other.close()
 
   const again = await open()
-  await expect(phase(again)).toHaveText(/open|failed/)
-  if ((await phase(again).textContent()) === 'failed') {
-    // On a busy machine the browser can fail to read any file for a moment. "Try again" helps.
-    await expect(again.getByTestId('details')).toHaveText(/disk I\/O error|unknown transient reason/)
-    await again.evaluate(() => window.app.retry())
-  }
   await expect(again.getByTestId('details')).toContainText('"recovery":{"queueLost":"all"}')
   await expect(phase(again)).toHaveText('open')
   await expect(sync(again)).toHaveText('synced')

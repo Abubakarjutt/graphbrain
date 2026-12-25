@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { AuthForm, AuthPage, FormProblem, Splash } from '../components/AuthPage'
 import { OnlineOnly } from '../components/OnlineOnly'
+import { SignInLink, useSignInNeeded } from '../components/SignInLink'
 import { useSignOut } from '../components/SignOut'
 import { ApiError } from '../data/api'
 import { useDataClient } from '../data/client'
@@ -45,6 +46,7 @@ export function CreateCompany() {
   const { api, session } = useDataClient()
   const navigate = useNavigate()
   const signOut = useSignOut()
+  const signInNeeded = useSignInNeeded()
   const companies = useCompanies()
   // The same for every try, so that a lost answer cannot make two companies.
   const [id] = useState(() => crypto.randomUUID())
@@ -59,7 +61,7 @@ export function CreateCompany() {
   const slug = ownSlug ?? slugOf(name)
 
   async function submit() {
-    if (busy) return
+    if (busy || signInNeeded) return
     const checked = nameSchema.safeParse(name)
     const wrong: Errors = {
       ...(checked.success ? {} : { name: checked.error.issues[0]!.message }),
@@ -145,13 +147,19 @@ export function CreateCompany() {
             ))}
           </Select>
         </div>
-        <FormProblem>{errors.form}</FormProblem>
+        <FormProblem>
+          {signInNeeded ? 'Your session has ended. Sign in again to create a company.' : errors.form}
+        </FormProblem>
         <div className="auth-actions">
-          <OnlineOnly reason="You're offline. Creating a company needs a connection.">
-            <Button type="submit" variant="primary" busy={busy}>
-              Create company
-            </Button>
-          </OnlineOnly>
+          {signInNeeded ? (
+            <SignInLink />
+          ) : (
+            <OnlineOnly reason="You're offline. Creating a company needs a connection.">
+              <Button type="submit" variant="primary" busy={busy}>
+                Create company
+              </Button>
+            </OnlineOnly>
+          )}
           {!first && (
             <Link className="ui-btn ui-btn-quiet" to="/">
               Cancel

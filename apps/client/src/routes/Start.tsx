@@ -2,6 +2,7 @@ import { Button } from '@graphbrain/ui'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { AuthPage, Splash } from '../components/AuthPage'
+import { SignInLink, useSignInNeeded } from '../components/SignInLink'
 import { useSignOut } from '../components/SignOut'
 import { companyPath, useCompanies, useCompaniesComplete } from '../lib/company'
 import { useOffline } from '../lib/online'
@@ -21,6 +22,21 @@ export function Start() {
 export function FirstSync() {
   const offline = useOffline()
   const signOut = useSignOut()
+  if (useSignInNeeded()) {
+    return (
+      <AuthPage
+        title="Sign in to get your data"
+        intro="Your session ended before your data was downloaded to this device."
+      >
+        <div className="auth-actions">
+          <SignInLink />
+          <Button variant="quiet" onClick={signOut}>
+            Sign out
+          </Button>
+        </div>
+      </AuthPage>
+    )
+  }
   if (!offline) return <Splash>Getting your data…</Splash>
   return (
     <AuthPage
@@ -37,12 +53,23 @@ export function Opening() {
   const { orgId } = useParams()
   const company = useCompanies()?.find(({ id }) => id === orgId)
   const offline = useOffline()
+  const signInNeeded = useSignInNeeded()
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 15_000)
     return () => clearTimeout(timer)
   }, [])
   if (company) return <Navigate to={companyPath(company)} replace />
+  if (signInNeeded) {
+    return (
+      <AuthPage
+        title="Your company is ready"
+        intro="Your session has ended. Sign in again to download the company to this device."
+      >
+        <SignInLink />
+      </AuthPage>
+    )
+  }
   if (!slow && !offline) return <Splash>Getting your company ready…</Splash>
   return (
     <AuthPage
