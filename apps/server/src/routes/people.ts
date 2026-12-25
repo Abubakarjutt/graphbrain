@@ -27,6 +27,25 @@ async function findTarget(
   return target
 }
 
+/**
+ * Revokes the pending invitations this member sent and could not send any more
+ * with `role`, or all of them when `role` is null because they are deactivated.
+ */
+async function revokeSent(
+  tx: TransactionSql,
+  orgId: string,
+  membershipId: string,
+  role: Role | null,
+  now: Date,
+) {
+  const allowed = roleSchema.options.filter(
+    (invited) => role !== null && can(role, 'people.invite', { role: invited }),
+  )
+  await tx`update invitations set revoked_at = ${now}
+    where org_id = ${orgId} and invited_by_membership_id = ${membershipId}
+      and role <> all (${allowed}::text[]) and accepted_at is null and revoked_at is null`
+}
+
 export function peopleRoutes({ sql, verifyToken, now }: AppDeps) {
   const routes = new Hono<AuthEnv>()
   const signedIn = requireUser(verifyToken)
@@ -37,6 +56,7 @@ export function peopleRoutes({ sql, verifyToken, now }: AppDeps) {
     await asMember(sql, orgId, c.get('userId'), async (tx, actor) => {
       await findTarget(tx, actor.role, 'people.changeRole', orgId, id)
       await tx`update memberships set role = ${role} where org_id = ${orgId} and id = ${id}`
+      await revokeSent(tx, orgId, id, role, now())
     })
     return c.body(null, 204)
   })
@@ -46,6 +66,7 @@ export function peopleRoutes({ sql, verifyToken, now }: AppDeps) {
     await asMember(sql, orgId, c.get('userId'), async (tx, actor) => {
       const target = await findTarget(tx, actor.role, 'people.deactivate', orgId, id)
       await tx`update memberships set status = 'deactivated' where org_id = ${orgId} and id = ${id}`
+      await revokeSent(tx, orgId, id, null, now())
       // Otherwise they could come straight back with one they had not used.
       await tx`update invitations set revoked_at = ${now()}
         where org_id = ${orgId} and accepted_at is null and revoked_at is null

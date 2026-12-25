@@ -8,3 +8,7 @@ export const nameSchema = z
   .trim()
   .min(1, { error: missing })
   .max(120, { error: 'Use 120 characters or fewer.' })
+  // Postgres cannot store NUL.
+  .refine((name) => !name.includes('\u0000'), {
+    error: 'This name has a character that cannot be used.',
+  })

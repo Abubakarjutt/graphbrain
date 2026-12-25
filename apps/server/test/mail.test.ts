@@ -19,6 +19,26 @@ describe('invitationMessage', () => {
   })
 })
 
+describe('the company name in the mail', () => {
+  const subject = (orgName: string) =>
+    invitationMessage({ to: 'a@example.com', orgName, url: 'https://app.example.com' }).subject
+
+  it('loses control and text direction characters', () => {
+    expect(subject('A\u0007c\u0085m\u001be\u007f')).toBe('Join Acme on Graphbrain')
+    expect(subject('\u202eAc\u2066me\u2069\u200f\u061c')).toBe('Join Acme on Graphbrain')
+  })
+
+  it('keeps other scripts and joined emoji', () => {
+    for (const name of ['شركة', 'می\u200cخواهم', '👩\u200d💻 Labs']) {
+      expect(subject(name)).toBe(`Join ${name} on Graphbrain`)
+    }
+  })
+
+  it('is replaced when nothing is left', () => {
+    expect(subject('\u202e\u200f')).toBe('Join a company on Graphbrain')
+  })
+})
+
 describe('createMailer', () => {
   it('delivers an invitation that can be accepted', async () => {
     const t = testApp({ sendMail: createMailer(smtpUrl, from) })

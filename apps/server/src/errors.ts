@@ -35,6 +35,7 @@ export function toApiError(error: unknown): ApiError {
   if (typeof code === 'string') {
     const rule = code === 'P0001' ? rules[message ?? ''] : undefined
     if (rule) return rule
+    if (code === '22021') return rules.invalid! // text with a character Postgres cannot store
     if (code === '23503') return notFound() // also a row of another company
     if ((code.length === 5 && TEMPORARY.test(code)) || NETWORK.test(code)) return unavailable()
   }

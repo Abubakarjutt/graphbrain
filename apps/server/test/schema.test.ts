@@ -301,6 +301,33 @@ describe('the last admin', () => {
   })
 })
 
+describe('deactivated_at', () => {
+  const read = async (id: string) =>
+    (await sql`select deactivated_at from memberships where id = ${id}`)[0]!.deactivated_at as Date | null
+
+  it('follows the status, whatever a writer puts there', async () => {
+    const { id } = await addMember()
+    expect(await read(id)).toBeNull()
+    await sql`update memberships set status = 'deactivated', deactivated_at = '2000-01-01' where id = ${id}`
+    const at = await read(id)
+    expect(Math.abs(at!.getTime() - Date.now())).toBeLessThan(60_000)
+    await sql`update memberships set title = 'Former', deactivated_at = null where id = ${id}`
+    expect(await read(id)).toEqual(at)
+    await sql`update memberships set status = 'active' where id = ${id}`
+    expect(await read(id)).toBeNull()
+  })
+
+  it('is the moment of the change, not the start of its transaction', async () => {
+    const { id } = await addMember()
+    const [row] = await sql.begin(async (tx) => {
+      await tx`select pg_sleep(0.05)`
+      return tx`update memberships set status = 'deactivated' where id = ${id}
+        returning deactivated_at > now() + interval '40 ms' as later`
+    })
+    expect(row).toEqual({ later: true })
+  })
+})
+
 describe('department_closure', () => {
   /** What the closure should be, worked out from parent_id. Includes each department itself. */
   async function expectClosure(parents: Record<string, string | null>) {

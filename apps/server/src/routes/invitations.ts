@@ -72,32 +72,36 @@ async function checkEmail(tx: TransactionSql, userId: string, invited: string) {
   }
 }
 
-/** Whether the inviter, with the role they have now, could have deactivated `formerRole`. */
-async function mayReactivate(tx: TransactionSql, invitation: Invitation, formerRole: Role) {
-  const [inviter] = await tx<{ role: Role }[]>`select role from memberships
-    where org_id = ${invitation.org_id} and id = ${invitation.invited_by_membership_id}
-      and status = 'active'`
-  return inviter !== undefined && can(inviter.role, 'people.deactivate', { role: formerRole })
-}
-
-/** Makes the user an active member and returns their membership id. */
+/**
+ * Makes the user an active member and returns their membership id. An invitation
+ * is only as good as its sender's rights now, so they are checked again here.
+ */
 async function join(tx: TransactionSql, invitation: Invitation, userId: string): Promise<string> {
   const { org_id: orgId, role } = invitation
-  const [existing] = await tx<{ id: string; role: Role; status: string }[]>`
-    select id, role, status from memberships where org_id = ${orgId} and user_id = ${userId}`
+  const [existing] = await tx<{ id: string; role: Role; status: string; outdated: boolean }[]>`
+    select m.id, m.role, m.status, i.created_at <= m.deactivated_at as outdated
+    from memberships m join invitations i on i.id = ${invitation.id}
+    where m.org_id = ${orgId} and m.user_id = ${userId}`
+  // An active member gains nothing but the department, and keeps their role.
+  if (existing?.status === 'active') return existing.id
+
+  const [inviter] = await tx<{ role: Role }[]>`select role from memberships
+    where org_id = ${orgId} and id = ${invitation.invited_by_membership_id} and status = 'active'`
+  if (!inviter || !can(inviter.role, 'people.invite', { role })) throw refusals.revoked()
+
   if (!existing) {
     const id = randomUUID()
     await tx`insert into memberships (id, org_id, user_id, role)
       values (${id}, ${orgId}, ${userId}, ${role})`
     return id
   }
-  // An active member keeps the role they have.
-  if (existing.status !== 'active') {
-    if (!(await mayReactivate(tx, invitation, existing.role))) {
-      throw forbidden('Ask an admin of this company to invite you again.')
-    }
-    await tx`update memberships set status = 'active', role = ${role} where id = ${existing.id}`
+  if (existing.outdated) throw refusals.revoked()
+  if (!can(inviter.role, 'people.deactivate', { role: existing.role })) {
+    throw forbidden('Ask an admin of this company to invite you again.')
   }
+  await tx`update memberships set status = 'active', role = ${role} where id = ${existing.id}`
+  // They come back with the department of the invitation only.
+  await tx`delete from department_members where org_id = ${orgId} and membership_id = ${existing.id}`
   return existing.id
 }
 
@@ -136,11 +140,12 @@ export function invitationRoutes({ sql, verifyToken, sendMail, now, appUrl }: Ap
     } catch (error) {
       console.error('Cannot send an invitation:', error)
       // Nobody has the link, so do not leave it looking as if it were on its way.
-      await asOwnerFor(
-        sql,
-        userId,
-        (tx) => tx`update invitations set revoked_at = ${now()} where id = ${id}`,
-      )
+      // It may have arrived and been used all the same, hence the conditions.
+      await asOwnerFor(sql, userId, async (tx) => {
+        await tx`select lock_org(${orgId})`
+        await tx`update invitations set revoked_at = ${now()}
+          where id = ${id} and accepted_at is null and revoked_at is null`
+      })
       throw new ApiError(503, 'mail_failed', 'The invitation could not be sent. Try again.')
     }
     return c.json({ id, expiresAt: expiresAt.toISOString() }, 201)

@@ -93,6 +93,39 @@ describe('POST /orgs/:orgId/members/:id/deactivate', () => {
   })
 })
 
+describe("the sender's pending invitations", () => {
+  const roles = ['admin', 'hr', 'finance', 'member', 'guest'] as const
+  /** Has `sender` invite one person per role, applies `change`, and returns the roles still pending. */
+  async function pendingAfter(sender: Person, change: () => Promise<{ status: number }>) {
+    for (const role of roles) {
+      const body = { email: uniqueEmail(), role }
+      expect((await call('POST', `/orgs/${orgId}/invitations`, sender.token, body)).status).toBe(201)
+    }
+    // Somebody else's stay.
+    const other = { email: uniqueEmail(), role: 'admin' }
+    await call('POST', `/orgs/${orgId}/invitations`, admin.token, other)
+    expect((await change()).status).toBe(204)
+    const rows = await sql`select role, email from invitations
+      where org_id = ${orgId} and revoked_at is null`
+    expect(rows.some((row) => row.email === other.email)).toBe(true)
+    return roles.filter((r) => rows.some((row) => row.role === r && row.email !== other.email))
+  }
+
+  it.each([
+    ['admin', [...roles]],
+    ['hr', ['hr', 'finance', 'member', 'guest']],
+    ['member', []],
+  ] as const)('after a change to %s, are only those they may still send', async (role, left) => {
+    const sender = await addMember(orgId, 'admin')
+    expect(await pendingAfter(sender, () => setRole(admin, sender.membershipId, role))).toEqual(left)
+  })
+
+  it('are all revoked by deactivation', async () => {
+    const sender = await addMember(orgId, 'admin')
+    expect(await pendingAfter(sender, () => deactivate(admin, sender.membershipId))).toEqual([])
+  })
+})
+
 describe('both', () => {
   it('are forbidden to a deactivated admin', async () => {
     const former = await addMember(orgId, 'admin', 'deactivated')

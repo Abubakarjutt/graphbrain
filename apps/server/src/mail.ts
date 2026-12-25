@@ -4,7 +4,9 @@ export type InvitationMail = { to: string; orgName: string; url: string }
 export type SendMail = (mail: InvitationMail) => Promise<void>
 
 export function invitationMessage({ to, orgName, url }: InvitationMail) {
-  const company = orgName.replace(/\s+/g, ' ')
+  // Control and direction characters could disguise the rest of the mail.
+  const company =
+    orgName.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').trim() || 'a company'
   return {
     to: { name: '', address: to },
     subject: `Join ${company} on Graphbrain`,

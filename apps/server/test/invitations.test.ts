@@ -151,6 +151,25 @@ describe('POST /orgs/:orgId/invitations', () => {
   })
 })
 
+describe('a mail failure', () => {
+  it('leaves an invitation alone that was accepted meanwhile', async () => {
+    // The server reports an error although the mail arrived.
+    const user = await createUser(uniqueEmail())
+    t = testApp({
+      sendMail: async ({ url }) => {
+        expect((await accept(url.split('/').at(-1)!, user)).status).toBe(200)
+        throw new Error('smtp timeout')
+      },
+    })
+    expect(await send(admin, { email: user.email, role: 'member' })).toMatchObject(
+      code(503, 'mail_failed'),
+    )
+    const [row] = await sql`select accepted_at, revoked_at from invitations
+      where org_id = ${orgId} and email = ${user.email}`
+    expect(row).toEqual({ accepted_at: expect.any(Date), revoked_at: null })
+  })
+})
+
 describe('GET /invitations/:token', () => {
   it('shows each state without signing in', async () => {
     const user = await createUser(uniqueEmail())
@@ -332,14 +351,81 @@ describe('POST /invitations/:token/accept', () => {
     expect(await membership(former.membershipId)).toEqual({ role: 'member', status: 'active' })
   })
 
-  it('judges the inviter by their rights now when reactivating', async () => {
+  // Changed directly in the database, so only the check on accept can refuse.
+  describe('when the inviter lost their rights and the invitation is still pending', () => {
+    let inviter: Person
+    beforeEach(async () => {
+      inviter = await addMember(orgId, 'admin')
+    })
+    const demote = () =>
+      sql`update memberships set role = 'hr' where id = ${inviter.membershipId}`
+
+    it('refuses a new admin invited by somebody who is now HR, but not a member', async () => {
+      const [boss, member] = [await createUser(uniqueEmail()), await createUser(uniqueEmail())]
+      const forBoss = await invite(boss.email, 'admin', {}, inviter)
+      const forMember = await invite(member.email, 'member', {}, inviter)
+      await demote()
+      expect(await accept(forBoss.token, boss)).toMatchObject(code(410, 'revoked'))
+      expect(await membersOf(boss.id)).toEqual([])
+      expect((await accept(forMember.token, member)).status).toBe(200)
+    })
+
+    it('refuses to revive anyone as admin for somebody who is now HR', async () => {
+      const former = await addMember(orgId, 'member', 'deactivated')
+      const { token } = await invite(former.email, 'admin', {}, inviter)
+      await demote()
+      expect(await accept(token, former)).toMatchObject(code(410, 'revoked'))
+      expect(await membership(former.membershipId)).toEqual({ role: 'member', status: 'deactivated' })
+    })
+
+    it('refuses everyone invited by a deactivated or unknown inviter', async () => {
+      const user = await createUser(uniqueEmail())
+      const former = await addMember(orgId, 'member', 'deactivated')
+      const first = await invite(user.email, 'guest', {}, inviter)
+      const second = await invite(former.email, 'guest', {}, inviter)
+      const unknown = await invite(user.email, 'guest')
+      await sql`update memberships set status = 'deactivated' where id = ${inviter.membershipId}`
+      await sql`update invitations set invited_by_membership_id = null where id = ${unknown.id}`
+      expect(await accept(first.token, user)).toMatchObject(code(410, 'revoked'))
+      expect(await accept(second.token, former)).toMatchObject(code(410, 'revoked'))
+      expect(await accept(unknown.token, user)).toMatchObject(code(410, 'revoked'))
+      expect(await membersOf(user.id)).toEqual([])
+      expect(await membership(former.membershipId)).toMatchObject({ status: 'deactivated' })
+    })
+  })
+
+  it('does not let a former admin return through their second address', async () => {
     const second = await addMember(orgId, 'admin')
-    const former = await addMember(orgId, 'admin', 'deactivated')
-    const { token } = await invite(former.email, 'admin', {}, second)
-    await sql`update memberships set role = 'hr' where id = ${second.membershipId}`
-    expect(await accept(token, former)).toMatchObject(code(403, 'forbidden'))
-    await sql`update memberships set role = 'admin', status = 'deactivated' where id = ${second.membershipId}`
-    expect(await accept(token, former)).toMatchObject(code(403, 'forbidden'))
+    const alias = await createUser(uniqueEmail('alias'))
+    const { token } = await invite(alias.email, 'admin', {}, second)
+    await t.call('POST', `/orgs/${orgId}/members/${second.membershipId}/deactivate`, admin.token)
+    expect((await show(token)).body.state).toBe('revoked')
+    expect(await accept(token, alias)).toMatchObject(code(410, 'revoked'))
+    expect(await membersOf(alias.id)).toEqual([])
+  })
+
+  it('does not revive anyone on an invitation from before their deactivation', async () => {
+    const member = await addMember(orgId, 'member')
+    const newEmail = uniqueEmail('new')
+    const old = await invite(newEmail)
+    await t.call('POST', `/orgs/${orgId}/members/${member.membershipId}/deactivate`, admin.token)
+    // The invitation was for an address nobody could link to them at that time.
+    await sql`update auth.users set email = ${newEmail} where id = ${member.id}`
+    expect(await accept(old.token, member)).toMatchObject(code(410, 'revoked'))
+    expect(await membership(member.membershipId)).toMatchObject({ status: 'deactivated' })
+    const fresh = await invite(newEmail)
+    expect((await accept(fresh.token, member)).status).toBe(200)
+  })
+
+  it('drops the old departments of a revived person', async () => {
+    const former = await addMember(orgId, 'member')
+    const [before, after] = [await addDepartment(orgId), await addDepartment(orgId)]
+    await sql`insert into department_members (id, org_id, department_id, membership_id)
+      values (${randomUUID()}, ${orgId}, ${before}, ${former.membershipId})`
+    await t.call('POST', `/orgs/${orgId}/members/${former.membershipId}/deactivate`, admin.token)
+    const { token } = await invite(former.email, 'guest', { departmentId: after })
+    expect((await accept(token, former)).status).toBe(200)
+    expect(await linksOf(former.id)).toEqual([after])
   })
 
   it('does not let a deactivated person return on an older invitation', async () => {

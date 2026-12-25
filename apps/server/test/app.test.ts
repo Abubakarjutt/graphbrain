@@ -2,6 +2,7 @@ import { generateKeyPair, SignJWT } from 'jose'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import postgres from 'postgres'
 import { createTokenVerifier } from '../src/auth'
+import { toApiError } from '../src/errors'
 import { APP_URL, DESKTOP_ORIGIN, testApp } from './helpers/app'
 import { createUser, sql, supabaseUrl, uniqueEmail } from './helpers/db'
 
@@ -102,6 +103,11 @@ describe('errors', () => {
     })
     expect(res.status).toBe(400)
     expect(await res.json()).toMatchObject({ code: 'invalid' })
+  })
+
+  it('answer text the database cannot store with 400', async () => {
+    const error = await sql`select ${'a\u0000'}::text`.catch((e: unknown) => e)
+    expect(toApiError(error)).toMatchObject({ status: 400, code: 'invalid' })
   })
 
   it('answer 503 when the database is unreachable', async () => {

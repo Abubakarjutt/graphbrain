@@ -16,6 +16,10 @@ describe('nameSchema', () => {
     expect(message(value)).toBe('Enter a name.')
   })
 
+  it('rejects a NUL character, which the database cannot store', () => {
+    expect(message('Ac\u0000me')).toBe('This name has a character that cannot be used.')
+  })
+
   it('accepts 1 and 120 characters', () => {
     expect(nameSchema.parse('a')).toBe('a')
     expect(nameSchema.parse('a'.repeat(120))).toBe('a'.repeat(120))

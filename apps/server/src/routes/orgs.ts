@@ -17,7 +17,9 @@ const newOrg = z.strictObject({
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, {
       error: 'Use lowercase letters, numbers and single hyphens in the address.',
     }),
-  timezone: z.string({ error: 'Choose a time zone.' }),
+  timezone: z
+    .string({ error: 'Choose a time zone.' })
+    .regex(/^[^\u0000]+$/, { error: 'Choose a time zone.' }),
   currency: z.string().regex(/^[A-Z]{3}$/, { error: 'Choose a currency.' }),
 })
 
