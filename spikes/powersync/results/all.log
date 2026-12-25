@@ -1,0 +1,169 @@
+PASS electron-auto: online: sign in, first sync, only own rows {"storage":["powersync"]}
+PASS electron-auto: offline: write while the backend is down
+PASS electron-auto: offline: quit, reopen, row still there and queued
+PASS electron-auto: offline: write after an offline start, then reload 10 times
+PASS electron-auto: offline: SIGKILL right after a write, reopen, row still there
+PASS electron-auto: offline: restart once more before reconnecting
+PASS electron-auto: reconnect: offline rows reach Postgres
+PASS electron-auto: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED electron-auto Electron 45.8.2 (Chromium 156.0.8078.159)
+PASS electron-OPFSCoopSyncVFS: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-wal","spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db",".ahp-5t1bnhggm7m"]}
+PASS electron-OPFSCoopSyncVFS: offline: write while the backend is down
+PASS electron-OPFSCoopSyncVFS: offline: quit, reopen, row still there and queued
+PASS electron-OPFSCoopSyncVFS: offline: write after an offline start, then reload 10 times
+PASS electron-OPFSCoopSyncVFS: offline: SIGKILL right after a write, reopen, row still there
+PASS electron-OPFSCoopSyncVFS: offline: restart once more before reconnecting
+PASS electron-OPFSCoopSyncVFS: reconnect: offline rows reach Postgres
+PASS electron-OPFSCoopSyncVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED electron-OPFSCoopSyncVFS Electron 45.8.2 (Chromium 156.0.8078.159)
+PASS electron-IDBBatchAtomicVFS: online: sign in, first sync, only own rows {"storage":[]}
+PASS electron-IDBBatchAtomicVFS: offline: write while the backend is down
+PASS electron-IDBBatchAtomicVFS: offline: quit, reopen, row still there and queued
+PASS electron-IDBBatchAtomicVFS: offline: write after an offline start, then reload 10 times
+PASS electron-IDBBatchAtomicVFS: offline: SIGKILL right after a write, reopen, row still there
+PASS electron-IDBBatchAtomicVFS: offline: restart once more before reconnecting
+PASS electron-IDBBatchAtomicVFS: reconnect: offline rows reach Postgres
+PASS electron-IDBBatchAtomicVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED electron-IDBBatchAtomicVFS Electron 45.8.2 (Chromium 156.0.8078.159)
+PASS chromium-auto: online: sign in, first sync, only own rows {"storage":["powersync"]}
+PASS chromium-auto: offline: write while the backend is down
+PASS chromium-auto: offline: quit, reopen, row still there and queued
+PASS chromium-auto: offline: write after an offline start, then reload 10 times
+PASS chromium-auto: offline: restart once more before reconnecting
+PASS chromium-auto: reconnect: offline rows reach Postgres
+PASS chromium-auto: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED chromium-auto chromium 161.0.8219.4
+PASS chromium-OPFSCoopSyncVFS: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-wal","spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db",".ahp-my7sssexaxg"]}
+PASS chromium-OPFSCoopSyncVFS: offline: write while the backend is down
+PASS chromium-OPFSCoopSyncVFS: offline: quit, reopen, row still there and queued
+PASS chromium-OPFSCoopSyncVFS: offline: write after an offline start, then reload 10 times
+PASS chromium-OPFSCoopSyncVFS: offline: restart once more before reconnecting
+PASS chromium-OPFSCoopSyncVFS: reconnect: offline rows reach Postgres
+PASS chromium-OPFSCoopSyncVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED chromium-OPFSCoopSyncVFS chromium 161.0.8219.4
+PASS chromium-default: online: sign in, first sync, only own rows {"storage":["powersync"]}
+PASS chromium-default: offline: write while the backend is down
+PASS chromium-default: offline: quit, reopen, row still there and queued
+PASS chromium-default: offline: write after an offline start, then reload 10 times
+PASS chromium-default: offline: restart once more before reconnecting
+PASS chromium-default: reconnect: offline rows reach Postgres
+PASS chromium-default: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED chromium-default chromium 161.0.8219.4
+PASS chrome-auto: online: sign in, first sync, only own rows {"storage":["powersync"]}
+PASS chrome-auto: offline: write while the backend is down
+PASS chrome-auto: offline: quit, reopen, row still there and queued
+PASS chrome-auto: offline: write after an offline start, then reload 10 times
+PASS chrome-auto: offline: restart once more before reconnecting
+PASS chrome-auto: reconnect: offline rows reach Postgres
+PASS chrome-auto: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED chrome-auto chrome 159.0.8154.113
+PASS chrome-OPFSCoopSyncVFS: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-wal","spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db",".ahp-e6sx28qbuxm"]}
+PASS chrome-OPFSCoopSyncVFS: offline: write while the backend is down
+PASS chrome-OPFSCoopSyncVFS: offline: quit, reopen, row still there and queued
+PASS chrome-OPFSCoopSyncVFS: offline: write after an offline start, then reload 10 times
+PASS chrome-OPFSCoopSyncVFS: offline: restart once more before reconnecting
+PASS chrome-OPFSCoopSyncVFS: reconnect: offline rows reach Postgres
+PASS chrome-OPFSCoopSyncVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED chrome-OPFSCoopSyncVFS chrome 159.0.8154.113
+PASS chrome-default: online: sign in, first sync, only own rows {"storage":["powersync"]}
+PASS chrome-default: offline: write while the backend is down
+PASS chrome-default: offline: quit, reopen, row still there and queued
+PASS chrome-default: offline: write after an offline start, then reload 10 times
+PASS chrome-default: offline: restart once more before reconnecting
+PASS chrome-default: reconnect: offline rows reach Postgres
+PASS chrome-default: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED chrome-default chrome 159.0.8154.113
+PASS firefox-auto: online: sign in, first sync, only own rows {"storage":["powersync"]}
+PASS firefox-auto: offline: write while the backend is down
+PASS firefox-auto: offline: quit, reopen, row still there and queued
+PASS firefox-auto: offline: write after an offline start, then reload 10 times
+PASS firefox-auto: offline: restart once more before reconnecting
+PASS firefox-auto: reconnect: offline rows reach Postgres
+PASS firefox-auto: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED firefox-auto firefox 162.0.1
+PASS firefox-OPFSCoopSyncVFS: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db","spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db-wal",".ahp-kmhbcyvvz5"]}
+PASS firefox-OPFSCoopSyncVFS: offline: write while the backend is down
+PASS firefox-OPFSCoopSyncVFS: offline: quit, reopen, row still there and queued
+PASS firefox-OPFSCoopSyncVFS: offline: write after an offline start, then reload 10 times
+PASS firefox-OPFSCoopSyncVFS: offline: restart once more before reconnecting
+PASS firefox-OPFSCoopSyncVFS: reconnect: offline rows reach Postgres
+PASS firefox-OPFSCoopSyncVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED firefox-OPFSCoopSyncVFS firefox 162.0.1
+PASS firefox-default: online: sign in, first sync, only own rows {"storage":["powersync"]}
+PASS firefox-default: offline: write while the backend is down
+PASS firefox-default: offline: quit, reopen, row still there and queued
+PASS firefox-default: offline: write after an offline start, then reload 10 times
+PASS firefox-default: offline: restart once more before reconnecting
+PASS firefox-default: reconnect: offline rows reach Postgres
+PASS firefox-default: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED firefox-default firefox 162.0.1
+PASS webkit-auto: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-journal",".ahp-na7828qxrfh","spike-OPFSCoopSyncVFS.db","spike-OPFSCoopSyncVFS.db-wal","powersync"]}
+PASS webkit-auto: offline: write while the backend is down
+PASS webkit-auto: offline: quit, reopen, row still there and queued
+PASS webkit-auto: offline: write after an offline start, then reload 10 times
+PASS webkit-auto: offline: restart once more before reconnecting
+PASS webkit-auto: reconnect: offline rows reach Postgres
+PASS webkit-auto: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED webkit-auto webkit 27.2
+PASS webkit-OPFSCoopSyncVFS: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db",".ahp-foyuc3mu1vq","spike-OPFSCoopSyncVFS.db-wal","powersync"]}
+PASS webkit-OPFSCoopSyncVFS: offline: write while the backend is down
+PASS webkit-OPFSCoopSyncVFS: offline: quit, reopen, row still there and queued
+PASS webkit-OPFSCoopSyncVFS: offline: write after an offline start, then reload 10 times
+PASS webkit-OPFSCoopSyncVFS: offline: restart once more before reconnecting
+PASS webkit-OPFSCoopSyncVFS: reconnect: offline rows reach Postgres
+PASS webkit-OPFSCoopSyncVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED webkit-OPFSCoopSyncVFS webkit 27.2
+PASS webkit-default: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-journal",".ahp-75mdi2ebx4u","spike-OPFSCoopSyncVFS.db","spike-OPFSCoopSyncVFS.db-wal","powersync"]}
+PASS webkit-default: offline: write while the backend is down
+PASS webkit-default: offline: quit, reopen, row still there and queued
+PASS webkit-default: offline: write after an offline start, then reload 10 times
+PASS webkit-default: offline: restart once more before reconnecting
+PASS webkit-default: reconnect: offline rows reach Postgres
+PASS webkit-default: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED webkit-default webkit 27.2
+PASS firefox-IDBBatchAtomicVFS: online: sign in, first sync, only own rows {"storage":[]}
+PASS firefox-IDBBatchAtomicVFS: offline: write while the backend is down
+PASS firefox-IDBBatchAtomicVFS: offline: quit, reopen, row still there and queued
+PASS firefox-IDBBatchAtomicVFS: offline: write after an offline start, then reload 10 times
+PASS firefox-IDBBatchAtomicVFS: offline: restart once more before reconnecting
+PASS firefox-IDBBatchAtomicVFS: reconnect: offline rows reach Postgres
+PASS firefox-IDBBatchAtomicVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED firefox-IDBBatchAtomicVFS firefox 162.0.1
+PASS webkit-IDBBatchAtomicVFS: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db",".ahp-s16cliez3e","spike-OPFSCoopSyncVFS.db-wal","powersync"]}
+PASS webkit-IDBBatchAtomicVFS: offline: write while the backend is down
+PASS webkit-IDBBatchAtomicVFS: offline: quit, reopen, row still there and queued
+PASS webkit-IDBBatchAtomicVFS: offline: write after an offline start, then reload 10 times
+PASS webkit-IDBBatchAtomicVFS: offline: restart once more before reconnecting
+PASS webkit-IDBBatchAtomicVFS: reconnect: offline rows reach Postgres
+PASS webkit-IDBBatchAtomicVFS: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED webkit-IDBBatchAtomicVFS webkit 27.2
+PASS chromium-InMemoryVFS: online: sign in, first sync, only own rows {"storage":[]}
+PASS chromium-InMemoryVFS: offline: write while the backend is down
+FAIL chromium-InMemoryVFS: offline: quit, reopen, row still there and queued: missing 1c8753d9-seed,1c8753d9-offline-1; have 
+FAIL chromium-InMemoryVFS: offline: write after an offline start, then reload 10 times: missing 1c8753d9-seed,1c8753d9-offline-1,1c8753d9-offline-2; have 
+FAIL chromium-InMemoryVFS: offline: restart once more before reconnecting: missing 1c8753d9-offline-1,1c8753d9-offline-2; have 
+PASSED chromium-InMemoryVFS chromium 161.0.8219.4 (control: data lost, as it should be)
+PASS webkit-auto-100-reloads: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db",".ahp-s16cliez3e","spike-OPFSCoopSyncVFS.db-wal","powersync"]}
+PASS webkit-auto-100-reloads: offline: write while the backend is down
+PASS webkit-auto-100-reloads: offline: quit, reopen, row still there and queued
+PASS webkit-auto-100-reloads: offline: write after an offline start, then reload 100 times
+PASS webkit-auto-100-reloads: offline: restart once more before reconnecting
+PASS webkit-auto-100-reloads: reconnect: offline rows reach Postgres
+PASS webkit-auto-100-reloads: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED webkit-auto-100-reloads webkit 27.2
+PASS webkit-OPFSCoopSyncVFS-100-reloads: online: sign in, first sync, only own rows {"storage":["spike-OPFSCoopSyncVFS.db-journal","spike-OPFSCoopSyncVFS.db","spike-OPFSCoopSyncVFS.db-wal","powersync",".ahp-h4835fao984"]}
+PASS webkit-OPFSCoopSyncVFS-100-reloads: offline: write while the backend is down
+PASS webkit-OPFSCoopSyncVFS-100-reloads: offline: quit, reopen, row still there and queued
+PASS webkit-OPFSCoopSyncVFS-100-reloads: offline: write after an offline start, then reload 100 times
+PASS webkit-OPFSCoopSyncVFS-100-reloads: offline: restart once more before reconnecting
+PASS webkit-OPFSCoopSyncVFS-100-reloads: reconnect: offline rows reach Postgres
+PASS webkit-OPFSCoopSyncVFS-100-reloads: reconnect: a row inserted in Postgres appears in the app {"status":{"connected":true,"hasSynced":true,"connecting":false}}
+PASSED webkit-OPFSCoopSyncVFS-100-reloads webkit 27.2
+PASS chrome-installed: online: sign in, first sync, install
+PASS chrome-installed: offline: write a row, quit Chrome
+PASS chrome-installed: offline: installed window opens standalone with the rows
+PASS chrome-installed: offline: write in the installed window, then reload 10 times
+PASS chrome-installed: offline: quit and reopen the installed window
+PASS chrome-installed: reconnect: rows reach Postgres, and a Postgres row reaches the installed window
+PASSED chrome-installed chrome 159.0.8154.113
+ALL RUNS PASSED

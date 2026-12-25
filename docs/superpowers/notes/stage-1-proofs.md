@@ -2,7 +2,7 @@
 
 ## Proof 1 and 2: PowerSync in Electron and browsers (2026-12-25)
 
-**Result: every automated case passed. Real Safari has not been tested, so the Safari part of the gate is still open.**
+**Result: every automated case passed. Two parts of the gate are still open: real Safari has not been tested, and as an installed app only Chrome has been tested.**
 
 Playwright's WebKit is a WebKit build, not Safari. Its pass is a good sign, not proof. Playwright's Firefox is also a patched build of Firefox.
 
@@ -27,10 +27,10 @@ Playwright's WebKit is a WebKit build, not Safari. Its pass is a good sign, not 
 
 1. **Online:** sign in, receive own row, do not receive another owner's row.
 2. **Offline write:** write a row with the backend down.
-3. **Offline restart:** quit the whole app or browser, reopen, row still there and still queued for upload.
-4. **Offline reload:** write again after an offline start, then reload 10 times.
+3. **Offline restart:** quit the whole app or browser, reopen, row still there, and exactly one row waiting to upload.
+4. **Offline reload:** write again after an offline start, then reload 10 times. Both rows still there and waiting to upload.
 5. **Crash (Electron only):** kill the process right after a write, reopen, row still there.
-6. **Second offline restart.**
+6. **Second offline restart:** every offline row still waiting to upload.
 7. **Reconnect, up:** all offline rows reach Postgres and the upload queue empties.
 8. **Reconnect, down:** a row inserted in Postgres appears in the app.
 
@@ -45,11 +45,18 @@ Playwright's WebKit is a WebKit build, not Safari. Its pass is a good sign, not 
 | Playwright WebKit (not Safari) | Pass | Pass | Pass |
 | Safari | **Not tested** | **Not tested** | **Not tested** |
 
-Browser rows cover every case except 5.
+Browser rows cover every case except 5. The browsers were also run at the plain address, with no VFS named, as an installed app opens: WebKit chose `OPFSCoopSyncVFS`, the others `auto`, and all passed. Output from the last full run is in `spikes/powersync/results/`.
 
-- **Control:** the same script with `InMemoryVFS` in Chromium failed cases 3, 4 and 6, as it should.
+- **Control:** the same script with `InMemoryVFS` in Chromium must fail cases 3, 4 and 6, and does.
 - **WebKit reloads:** 100 offline reloads passed with both `auto` and `OPFSCoopSyncVFS`. This targets a [known Safari bug](https://bugs.webkit.org/show_bug.cgi?id=316904) in which the database can fail to open after a reload.
-- **Installed web app:** the table runs used browser tabs. Separately, the app was installed in real Chrome, Chrome was quit and the server killed, and the installed app opened in a standalone window with its database ready. Installation was not tested in Firefox or WebKit.
+
+### As an installed web app
+
+| Browser | Result |
+|---|---|
+| Google Chrome | **Pass.** Installed, then opened in its own window with the backend and web server stopped. Rows written before and after opening survived 10 reloads and a second restart, then synced both ways |
+| Safari (Dock app) | **Open.** Playwright cannot drive Safari or its Dock apps, so this needs the hand check below |
+| Firefox | **Not possible on a Mac without an extension**, according to [MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Installing). Tested in a tab only |
 
 ### VFS choice
 
@@ -67,21 +74,47 @@ Browser rows cover every case except 5.
 - Vite needs `optimizeDeps.exclude: ['@powersync/web']` and `worker.format: 'es'`. The service worker's file size limit must be raised above 2 MiB for the WASM files.
 - Playwright's Firefox would not start under this Mac's real home folder ("Could not find profile folder"), before any page loaded. The script gives it a throwaway home folder. This is a test-tool problem, not a PowerSync one.
 
-### To check by hand
+### To check by hand: Safari
 
-In real Safari on macOS, and on iOS if it matters:
+This takes about 10 minutes on a Mac with macOS 14 or later. Do the setup in "Run it again" first, up to and including `npx vite build`. Then open Terminal in the `spikes/powersync` folder.
 
-1. Open the app, sign in, then File > Add to Dock. Sign in again in the Dock app, as its storage may be separate.
-2. Stop the backend and the web server (commands below), add a row, quit the Dock app, reopen it. The row should be there.
-3. Reload at least 20 times while offline, watching for "failed" in the status line.
-4. Start everything again. The row should reach Postgres, and a row inserted there should appear.
+**Set up**
 
-Do this with `?vfs=OPFSCoopSyncVFS` and `?vfs=auto`. The page has no form; use the Web Inspector console: `await spike.signIn(email, password)`, `await spike.add('text')`.
+1. In Terminal, run `node scripts/serve.mjs`. Leave this window open. It is the web server.
+2. In Safari, open `http://localhost:4173`. "Storage" should say `OPFSCoopSyncVFS`.
+3. Choose File > Add to Dock, then Add. Close the Safari window.
+4. Open the new app from the Dock. "Storage" should again say `OPFSCoopSyncVFS`.
+5. Press **Sign in**. Leave the email and password as they are; this creates the test account. Wait until the page says "Sync service: connected" and "Saved for offline use: yes". Do this in the Dock app even if you signed in from Safari, because the two do not share storage.
 
-Also worth one pass in a normal Firefox release.
+**Go offline**
+
+6. In the Terminal window running the web server, press Control-C. Then run:
+   `docker stop graphbrain-powersync-powersync-1 supabase_kong_graphbrain`
+7. In the Dock app, wait for "Sync service: not connected". Type `offline row` and press **Add row**. "Rows waiting to upload" should say 1.
+8. Quit the app with Command-Q and open it again from the Dock. **Pass:** the page opens, says "ready", and shows `offline row` with 1 row waiting.
+9. Reload with Command-R 20 times. **Pass:** it says "ready" and shows the row every time. **Fail:** any "failed" message or a missing row. Write down the message.
+
+**Go back online**
+
+10. In Terminal, run:
+    `docker start graphbrain-powersync-powersync-1 supabase_kong_graphbrain`
+    then `node scripts/serve.mjs`.
+11. Within a minute the page should say "connected" and 0 rows waiting. In a second Terminal window, run:
+    `docker exec supabase_db_graphbrain psql -U postgres -c "select body from spike_items"`
+    **Pass:** the list includes `offline row`.
+12. Run:
+    `docker exec supabase_db_graphbrain psql -U postgres -c "insert into spike_items select gen_random_uuid(), id, 'from postgres' from auth.users where email = 'hand-check@example.com'"`
+    **Pass:** `from postgres` appears in the app without a reload.
+
+To try the other storage, choose `auto` under "Storage" in the Dock app while online. The page reopens with an empty database and fetches the rows again. Repeat from step 6. A failure with `auto` alone would not block the plan, since `OPFSCoopSyncVFS` is the choice for Safari.
+
+Steps 5 to 12 were rehearsed with the same buttons in Playwright's WebKit, in a tab and without the 20 reloads. Finish within an hour of signing in, as the sign-in token then expires.
+
+Also worth one pass, in a tab, in a normal Firefox release.
 
 ### Not covered
 
+- iPhone and iPad, where web apps are installed from the Share menu.
 - A packaged, signed Electron build (`asar`), Windows or Linux.
 - Several windows or tabs writing at once.
 - Starting offline after the sign-in token has expired (one hour by default). Every run finished within that hour. Test this before relying on multi-day offline use.
@@ -97,10 +130,9 @@ cd spikes/powersync
 npm install && npx playwright install chromium firefox webkit
 cp .env.example .env      # then add the publishable key from `supabase status`
 npx vite build
-./scripts/all.sh                    # or: node scripts/prove.mjs electron auto
-node scripts/install-chrome.mjs     # opens Chrome windows
+./scripts/all.sh     # everything, about 5 minutes; opens Electron and Chrome windows
 ```
 
-For the hand checks, serve the build with `node scripts/serve.mjs` (http://localhost:4173). Go offline by stopping it and running `docker stop graphbrain-powersync-powersync-1 supabase_kong_graphbrain`.
+`all.sh` saves its output in `results/` and exits with an error if any run fails. For one run: `node scripts/prove.mjs electron auto`, or `node scripts/install-chrome.mjs`. These scripts empty the `spike_items` table, so do not run them during a hand check.
 
 `setup.sql` is applied directly to the local database and is not a migration. `supabase db reset` removes the table, so run it again afterwards.

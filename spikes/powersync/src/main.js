@@ -1,7 +1,12 @@
 import { PowerSyncDatabase, Schema, Table, column, UpdateType } from '@powersync/web';
 import { createClient } from '@supabase/supabase-js';
 
-const vfs = new URLSearchParams(location.search).get('vfs') ?? 'auto';
+// ?vfs= wins and is remembered, because an installed app opens at "/" without it. A Safari Dock app
+// starts with empty storage and cannot see what Safari remembered, so Safari also gets its own default.
+const isSafari = navigator.vendor.startsWith('Apple') && /Version\/.*Safari\//.test(navigator.userAgent);
+const asked = new URLSearchParams(location.search).get('vfs');
+if (asked) localStorage.setItem('vfs', asked);
+const vfs = asked ?? localStorage.getItem('vfs') ?? (isSafari ? 'OPFSCoopSyncVFS' : 'auto');
 const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY);
 const errors = [];
 addEventListener('error', (e) => errors.push(String(e.message)));
@@ -51,6 +56,7 @@ async function opfsFiles() {
 
 window.spike = {
   errors,
+  vfs,
   opfsFiles,
   async signIn(email, password) {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -74,8 +80,41 @@ window.spike = {
   reachable: (url) => fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false),
 };
 
+// The form is for hand checks; the scripts call window.spike directly.
+const $ = (id) => document.getElementById(id);
+const act = (id, fn) => $(id).addEventListener('click', async () => {
+  $('message').textContent = '';
+  try { await fn(); } catch (e) { $('message').textContent = `Problem: ${e.message ?? e}`; }
+});
+$('vfs').value = vfs;
+$('vfs').addEventListener('change', () => {
+  localStorage.setItem('vfs', $('vfs').value);
+  location.assign('/');
+});
+act('sign-in', async () => {
+  const [email, password] = [$('email').value, $('password').value];
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error?.code === 'invalid_credentials') {
+    const { error: signUpError } = await supabase.auth.signUp({ email, password });
+    if (signUpError) throw signUpError;
+  } else if (error) throw error;
+  await connect();
+});
+act('add', () => window.spike.add($('body').value || new Date().toLocaleTimeString()));
+async function showState() {
+  const s = await session().catch(() => null);
+  $('state').textContent = [
+    `Signed in: ${s ? s.user.email : 'no'}`,
+    `Sync service: ${db.currentStatus.connected ? 'connected' : 'not connected'}`,
+    `Rows waiting to upload: ${await window.spike.pending()}`,
+    `Saved for offline use: ${window.spike.swReady ? 'yes' : 'not yet'}`,
+  ].join('\n');
+}
+
 try {
   await db.init();
+  showState();
+  setInterval(showState, 1000);
   if (location.protocol.startsWith('http')) {
     await navigator.serviceWorker.register('/sw.js');
     navigator.serviceWorker.ready.then(() => (window.spike.swReady = true));

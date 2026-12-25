@@ -6,6 +6,27 @@
   </head>
   <body>
     <p id="status">starting</p>
+    <pre id="state"></pre>
+    <p>
+      <label>Email <input id="email" value="hand-check@example.com" /></label>
+      <label>Password <input id="password" value="hand-check-password" /></label>
+      <button id="sign-in">Sign in (creates the account the first time)</button>
+    </p>
+    <p>
+      <label>New row <input id="body" /></label>
+      <button id="add">Add row</button>
+    </p>
+    <p>
+      <label>Storage
+        <select id="vfs">
+          <option>auto</option>
+          <option>OPFSCoopSyncVFS</option>
+          <option>IDBBatchAtomicVFS</option>
+          <option>InMemoryVFS</option>
+        </select>
+      </label>
+    </p>
+    <p id="message"></p>
     <ul id="items"></ul>
     <script type="module" src="/src/main.js"></script>
   </body>

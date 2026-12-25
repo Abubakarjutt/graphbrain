@@ -1,0 +1,48 @@
+{
+  "platform": "electron",
+  "vfs": "OPFSCoopSyncVFS",
+  "version": "Electron 45.8.2 (Chromium 156.0.8078.159)",
+  "cases": {
+    "online: sign in, first sync, only own rows": {
+      "pass": true,
+      "detail": {
+        "storage": [
+          "spike-OPFSCoopSyncVFS.db-wal",
+          "spike-OPFSCoopSyncVFS.db-journal",
+          "spike-OPFSCoopSyncVFS.db",
+          ".ahp-5t1bnhggm7m"
+        ]
+      }
+    },
+    "offline: write while the backend is down": {
+      "pass": true
+    },
+    "offline: quit, reopen, row still there and queued": {
+      "pass": true
+    },
+    "offline: write after an offline start, then reload 10 times": {
+      "pass": true
+    },
+    "offline: SIGKILL right after a write, reopen, row still there": {
+      "pass": true
+    },
+    "offline: restart once more before reconnecting": {
+      "pass": true
+    },
+    "reconnect: offline rows reach Postgres": {
+      "pass": true
+    },
+    "reconnect: a row inserted in Postgres appears in the app": {
+      "pass": true,
+      "detail": {
+        "status": {
+          "connected": true,
+          "hasSynced": true,
+          "connecting": false
+        }
+      }
+    }
+  },
+  "pageErrors": [],
+  "ok": true
+}

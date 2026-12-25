@@ -1,0 +1,31 @@
+{
+  "platform": "chromium",
+  "vfs": "InMemoryVFS",
+  "version": "chromium 161.0.8219.4",
+  "cases": {
+    "online: sign in, first sync, only own rows": {
+      "pass": true,
+      "detail": {
+        "storage": []
+      }
+    },
+    "offline: write while the backend is down": {
+      "pass": true
+    },
+    "offline: quit, reopen, row still there and queued": {
+      "pass": false,
+      "error": "missing 1c8753d9-seed,1c8753d9-offline-1; have "
+    },
+    "offline: write after an offline start, then reload 10 times": {
+      "pass": false,
+      "error": "missing 1c8753d9-seed,1c8753d9-offline-1,1c8753d9-offline-2; have "
+    },
+    "offline: restart once more before reconnecting": {
+      "pass": false,
+      "error": "missing 1c8753d9-offline-1,1c8753d9-offline-2; have "
+    }
+  },
+  "pageErrors": [],
+  "ok": true,
+  "note": "Control: the three checks that need data to survive a restart must fail."
+}

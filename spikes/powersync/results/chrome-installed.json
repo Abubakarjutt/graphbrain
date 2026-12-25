@@ -1,0 +1,25 @@
+{
+  "platform": "chrome-installed",
+  "version": "chrome 159.0.8154.113",
+  "cases": {
+    "online: sign in, first sync, install": {
+      "pass": true
+    },
+    "offline: write a row, quit Chrome": {
+      "pass": true
+    },
+    "offline: installed window opens standalone with the rows": {
+      "pass": true
+    },
+    "offline: write in the installed window, then reload 10 times": {
+      "pass": true
+    },
+    "offline: quit and reopen the installed window": {
+      "pass": true
+    },
+    "reconnect: rows reach Postgres, and a Postgres row reaches the installed window": {
+      "pass": true
+    }
+  },
+  "ok": true
+}

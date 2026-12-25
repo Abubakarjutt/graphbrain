@@ -1,80 +1,28 @@
-// Usage: node scripts/prove.mjs <electron|chromium|chrome|firefox|webkit> <vfs>
-// Offline is real: the PowerSync and Supabase gateway containers are stopped, and for browsers the
-// static server is killed, so nothing the app talks to is listening.
-import { execFileSync, spawn } from 'node:child_process';
+// Usage: node scripts/prove.mjs <electron|chromium|chrome|firefox|webkit> [vfs|default]
+//   default: open the page with no ?vfs=, as an installed app does, and let the app choose.
+//   InMemoryVFS: the control. It cannot survive a restart, so it passes only if those checks fail.
+//   RELOADS=100 changes the number of offline reloads.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import * as pw from 'playwright';
+import { checker, cleanUp, driver, freshUser, goOffline, goOnline, origin, psql, root, until } from './lib.mjs';
 
 const [platform, vfs = 'auto'] = process.argv.slice(2);
-const root = new URL('..', import.meta.url).pathname;
+const RELOADS = Number(process.env.RELOADS ?? 10);
+const isElectron = platform === 'electron';
+const isControl = vfs === 'InMemoryVFS';
+const expectedVfs = vfs !== 'default' ? vfs : platform === 'webkit' ? 'OPFSCoopSyncVFS' : 'auto';
 // Unique per run, so data left over from an earlier run can never satisfy a check.
 const run = randomUUID().slice(0, 8);
-const tag = `${platform}-${vfs}`;
+const tag = `${platform}-${vfs}${RELOADS === 10 ? '' : `-${RELOADS}-reloads`}`;
 const profile = `${root}.profiles/${tag}`;
-const origin = 'http://localhost:4173';
-const POWERSYNC = 'http://127.0.0.1:8080';
-const SUPABASE = 'http://127.0.0.1:54321';
-const BACKEND = ['graphbrain-powersync-powersync-1', 'supabase_kong_graphbrain'];
-const isElectron = platform === 'electron';
-const RELOADS = Number(process.env.RELOADS ?? 10);
 
 const results = { platform, vfs, version: null, cases: {} };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim();
-const psql = (sql) =>
-  docker('exec', 'supabase_db_graphbrain', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atqc', sql);
-
-async function until(what, fn, ms = 60_000) {
-  const end = Date.now() + ms;
-  let last;
-  while (Date.now() < end) {
-    try { if ((last = await fn())) return last; } catch (e) { last = e; }
-    await sleep(300);
-  }
-  throw new Error(`timed out: ${what} (last: ${last})`);
-}
-const answers = (url) => fetch(url).then(() => true, () => false);
-
-async function check(name, fn) {
-  try {
-    const detail = await fn();
-    results.cases[name] = { pass: true, ...(detail === undefined ? {} : { detail }) };
-    console.log(`PASS ${tag}: ${name}${detail === undefined ? '' : ' ' + JSON.stringify(detail)}`);
-  } catch (e) {
-    results.cases[name] = { pass: false, error: String(e.message ?? e).slice(0, 1500) };
-    console.log(`FAIL ${tag}: ${name}: ${results.cases[name].error}`);
-  }
-}
-
-let server;
-process.on('exit', () => server?.kill());
-process.on('SIGTERM', () => process.exit(143));
-async function startServer() {
-  if (isElectron) return;
-  if (await answers(origin)) throw new Error('port 4173 is already in use');
-  server = spawn(process.execPath, [`${root}scripts/serve.mjs`], { stdio: 'inherit' });
-  await until('static server', () => answers(origin));
-}
-async function stopServer() {
-  if (!server) return;
-  const s = server; server = null;
-  await new Promise((r) => { s.once('exit', r); s.kill(); });
-}
-async function goOffline() {
-  docker('stop', '-t', '2', ...BACKEND);
-  await stopServer();
-  for (const u of isElectron ? [POWERSYNC, SUPABASE] : [POWERSYNC, SUPABASE, origin])
-    if (await answers(u)) throw new Error(`${u} still answers`);
-}
-async function goOnline() {
-  docker('start', ...BACKEND);
-  await until('PowerSync up', async () => (await fetch(`${POWERSYNC}/probes/liveness`)).ok);
-  await until('Supabase up', async () => (await fetch(`${SUPABASE}/auth/v1/health`)).status < 500);
-  await startServer();
-}
+const check = checker(tag, results.cases);
 
 let app, page;
+let firstLaunch = true;
+const { call, ready, has, pendingIs, mustBeOffline } = driver(() => page);
 async function launch() {
   if (isElectron) {
     app = await pw._electron.launch({
@@ -96,55 +44,33 @@ async function launch() {
     });
     results.version = `${platform} ${app.browser()?.version() ?? ''}`.trim();
     page = app.pages()[0] ?? (await app.newPage());
-    await page.goto(`${origin}/?vfs=${vfs}`);
+    await page.goto(vfs === 'default' ? `${origin}/` : `${origin}/?vfs=${vfs}`);
   }
+  // Playwright's WebKit keeps site data between profiles, so an earlier run's remembered choice would
+  // hide the app's own default. Forget it once, before anything is written.
+  if (firstLaunch && vfs === 'default') {
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+  }
+  firstLaunch = false;
   page.on('console', (m) => process.env.VERBOSE && console.log('  [page]', m.text()));
   await ready();
+  const used = await page.evaluate(() => window.spike.vfs);
+  if (used !== expectedVfs) throw new Error(`expected VFS ${expectedVfs}, app used ${used}`);
 }
-async function ready() {
-  const text = await until('app ready', async () => {
-    const t = await page.locator('#status').textContent({ timeout: 2000 });
-    return t !== 'starting' && t;
-  }, 30_000);
-  if (text !== 'ready') throw new Error(`app did not start: ${text}`);
-}
-const call = (fn, ...args) => page.evaluate(([f, a]) => window.spike[f](...a), [fn, args]);
-async function has(...bodies) {
-  const got = await call('bodies');
-  const missing = bodies.filter((b) => !got.includes(b));
-  if (missing.length) throw new Error(`missing ${missing}; have ${got}`);
-}
-const mustBeOffline = async () => {
-  for (const u of [`${POWERSYNC}/probes/liveness`, `${SUPABASE}/auth/v1/health`])
-    if (await call('reachable', u)) throw new Error(`${u} reachable from the page`);
-};
 
 rmSync(profile, { recursive: true, force: true });
 mkdirSync(profile, { recursive: true });
 mkdirSync(`${root}results`, { recursive: true });
-psql('truncate public.spike_items');
-
-const env = Object.fromEntries((await import('node:fs')).readFileSync(`${root}.env`, 'utf8').trim().split('\n').map((l) => l.split(/=(.*)/s)));
-const email = `spike-${randomUUID()}@example.com`;
-const password = randomUUID();
 
 try {
-  await goOnline();
-  const res = await fetch(`${SUPABASE}/auth/v1/signup`, {
-    method: 'POST',
-    headers: { apikey: env.VITE_SUPABASE_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  if (!res.ok) throw new Error(`signup ${res.status} ${await res.text()}`);
-  const owner = (await res.json()).user.id;
-  const other = randomUUID();
-  psql(`insert into auth.users (id, email) values ('${other}', '${other}@example.com');
-        insert into public.spike_items values (gen_random_uuid(), '${owner}', '${run}-seed'), (gen_random_uuid(), '${other}', 'not-mine')`);
+  await goOnline({ web: !isElectron });
+  const { email, password, owner } = await freshUser(run);
 
   await check('online: sign in, first sync, only own rows', async () => {
     await launch();
     if (!isElectron) await until('service worker', () => page.evaluate(() => window.spike.swReady === true));
-    await page.evaluate(([e, p]) => window.spike.signIn(e, p), [email, password]);
+    await call('signIn', email, password);
     await until('seed row', async () => (await has(`${run}-seed`), true));
     const all = await call('bodies');
     if (all.includes('not-mine')) throw new Error("another owner's row synced");
@@ -158,12 +84,12 @@ try {
     await call('add', `${run}-offline-1`);
     await has(`${run}-seed`, `${run}-offline-1`);
   });
-  await check('offline: quit, reopen, row still there', async () => {
+  await check('offline: quit, reopen, row still there and queued', async () => {
     await app.close();
     await launch();
     await mustBeOffline();
     await has(`${run}-seed`, `${run}-offline-1`);
-    return { pending: await call('pending') };
+    await pendingIs(1);
   });
   await check(`offline: write after an offline start, then reload ${RELOADS} times`, async () => {
     await call('add', `${run}-offline-2`);
@@ -172,6 +98,7 @@ try {
       await ready();
       await has(`${run}-seed`, `${run}-offline-1`, `${run}-offline-2`);
     }
+    await pendingIs(2);
   });
   if (isElectron)
     await check('offline: SIGKILL right after a write, reopen, row still there', async () => {
@@ -183,37 +110,46 @@ try {
       await launch();
       await has(`${run}-offline-1`, `${run}-offline-2`, `${run}-offline-3`);
     });
-
-  await check('restart offline once more before reconnecting', async () => {
+  const written = isElectron ? 3 : 2;
+  await check('offline: restart once more before reconnecting', async () => {
     await app.close();
     await launch();
     await mustBeOffline();
     await has(`${run}-offline-1`, `${run}-offline-2`);
+    await pendingIs(written);
   });
 
-  await goOnline();
-  await check('reconnect: offline rows reach Postgres', async () => {
-    const want = isElectron ? 3 : 2;
-    await until('rows in Postgres', () =>
-      psql(`select count(*) from public.spike_items where owner_id = '${owner}' and body like '${run}-offline-%'`) === String(want));
-    await until('upload queue empty', async () => (await call('pending')) === 0);
-  });
-  await check('reconnect: a row inserted in Postgres appears in the app', async () => {
-    psql(`insert into public.spike_items values (gen_random_uuid(), '${owner}', '${run}-from-postgres')`);
-    await until('row in app', async () => (await has(`${run}-from-postgres`), true));
-    await page.locator('#items li', { hasText: `${run}-from-postgres` }).waitFor({ timeout: 5000 });
-    return { status: await call('status') };
-  });
+  if (!isControl) {
+    await goOnline({ web: !isElectron });
+    await check('reconnect: offline rows reach Postgres', async () => {
+      await until('rows in Postgres', () =>
+        psql(`select count(*) from public.spike_items where owner_id = '${owner}' and body like '${run}-offline-%'`) === String(written));
+      await until('upload queue empty', async () => (await call('pending')) === 0);
+    });
+    await check('reconnect: a row inserted in Postgres appears in the app', async () => {
+      psql(`insert into public.spike_items values (gen_random_uuid(), '${owner}', '${run}-from-postgres')`);
+      await until('row in app', async () => (await has(`${run}-from-postgres`), true));
+      await page.locator('#items li', { hasText: `${run}-from-postgres` }).waitFor({ timeout: 5000 });
+      return { status: await call('status') };
+    });
+  }
 } catch (e) {
-  results.cases['harness'] = { pass: false, error: String(e.stack ?? e) };
+  results.cases['harness'] = { pass: false, error: String(e.message ?? e) };
   console.log(`FAIL ${tag}: harness: ${e.stack ?? e}`);
 } finally {
   if (page && !page.isClosed()) results.pageErrors = await page.evaluate(() => window.spike?.errors).catch(() => undefined);
   await app?.close().catch(() => {});
-  await stopServer();
-  docker('start', ...BACKEND);
-  writeFileSync(`${root}results/${tag}.json`, JSON.stringify(results, null, 2));
+  await cleanUp();
 }
-const failed = Object.values(results.cases).some((c) => !c.pass);
-console.log(`${failed ? 'FAILED' : 'PASSED'} ${tag} ${results.version}`);
-process.exit(failed ? 1 : 0);
+
+const cases = Object.entries(results.cases);
+const survival = ([name]) => /^offline: (quit|write after|restart)/.test(name);
+const lost = ([, c]) => !c.pass && c.error.startsWith('missing ');
+results.ok = isControl
+  ? cases.filter(survival).length === 3 && cases.every((c) => (survival(c) ? lost(c) : c[1].pass))
+  : cases.every(([, c]) => c.pass);
+if (isControl) results.note = 'Control: the three checks that need data to survive a restart must fail.';
+writeFileSync(`${root}results/${tag}.json`, JSON.stringify(results, null, 2) + '\n');
+const note = isControl && results.ok ? ' (control: data lost, as it should be)' : '';
+console.log(`${results.ok ? 'PASSED' : 'FAILED'} ${tag} ${results.version}${note}`);
+process.exit(results.ok ? 0 : 1);
