@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Workspaces have their own checks.
+    "apps/**",
+    "packages/**",
   ]),
 ]);
 
