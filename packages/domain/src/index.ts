@@ -2,4 +2,10 @@ export type { Role } from './roles'
 export { can, type Action } from './permissions'
 export { depthAfterMove, MAX_DEPARTMENT_DEPTH, wouldCreateCycle } from './tree'
 export { nameSchema } from './validation'
-export { CLIENT_SCHEMA, type RejectionCode, type WriteOp, type WriteTransaction } from './ops'
+export {
+  CLIENT_SCHEMA,
+  MAX_TRANSACTION_OPS,
+  type RejectionCode,
+  type WriteOp,
+  type WriteTransaction,
+} from './ops'

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { RejectionCode, WriteOp } from '@graphbrain/domain'
+import { MAX_TRANSACTION_OPS, type RejectionCode, type WriteOp } from '@graphbrain/domain'
 import postgres from 'postgres'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTokenVerifier } from '../src/auth'
@@ -248,6 +248,68 @@ describe('the request', () => {
   })
 })
 
+describe('one user cannot hold everybody up', () => {
+  const zones = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      op('PATCH', 'profiles', admin.id, { timezone: i % 2 ? 'Asia/Karachi' : 'Europe/Berlin' }),
+    )
+
+  it('with too many operations, which are refused without waiting for a company', async () => {
+    const holder = await sql.reserve()
+    try {
+      await holder`begin`
+      await holder`select lock_org(${orgId})`
+      expect(await send(admin, zones(MAX_TRANSACTION_OPS + 1))).toEqual(rejected('invalid'))
+    } finally {
+      await holder`rollback`
+      holder.release()
+    }
+    const rows = await rejections(admin.id)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.payload.ops).toHaveLength(MAX_TRANSACTION_OPS + 1)
+    expect(await sql`select timezone from profiles where id = ${admin.id}`).toMatchObject([
+      { timezone: 'UTC' },
+    ])
+  })
+
+  it('with as many time zone changes as fit', async () => {
+    const start = performance.now()
+    expect(await send(admin, zones(MAX_TRANSACTION_OPS))).toEqual(applied)
+    // Looking each one up in pg_timezone_names took over 7 seconds.
+    expect(performance.now() - start).toBeLessThan(4000)
+  })
+
+  it('with many transactions at once', async () => {
+    const colleague = await addMember(orgId, 'hr')
+    const add = () => [newDepartment(randomUUID())]
+    const ids = Array.from({ length: 5 }, () => randomUUID())
+    const [mine, theirs] = await overlap(orgId, 3, () =>
+      Promise.all([
+        Promise.all(ids.map((id) => send(admin, add(), id))),
+        send(colleague, add()),
+      ]),
+    )
+    expect(theirs).toEqual(applied)
+    const busy = mine.filter((res) => res.status === 429)
+    expect(busy).toHaveLength(3)
+    expect(busy[0]!.body).toMatchObject({ code: 'busy' })
+    expect(mine.filter((res) => res.status === 200)).toEqual([applied, applied])
+    // Nothing was recorded for those, so they go through later.
+    expect(await appliedIds(admin.id)).toHaveLength(2)
+    for (const id of ids) expect(await send(admin, add(), id)).toEqual(applied)
+    expect(await appliedIds(admin.id)).toHaveLength(5)
+  })
+
+  it('and gets their turn back after a failure', async () => {
+    const { call: flaky } = testApp({ sql: { begin: () => Promise.reject(new Error('x')) } as never })
+    for (let i = 0; i < 5; i += 1) {
+      const body = { clientTxId: randomUUID(), ops: [] }
+      const res = await flaky('POST', '/sync/transactions', admin.token, body, schemaHeader)
+      expect(res.status).toBe(500)
+    }
+  })
+})
+
 describe('fields and tables', () => {
   it.each([
     ['memberships', { role: 'admin' }],
@@ -257,6 +319,8 @@ describe('fields and tables', () => {
     ['orgs', { slug: 'mine' }],
     ['departments', { nonsense: 1 }],
     ['departments', { constructor: 1 }],
+    ['departments', JSON.parse('{"__proto__":1}')],
+    ['departments', JSON.parse('{"name":"A","__proto__":{"role":"admin"}}')],
   ])('of %s: %o has an unknown one', async (table, data) => {
     const id = { memberships: admin.membershipId, orgs: orgId }[table] ?? (await addDepartment(orgId))
     expect(await send(admin, [op('PATCH', table, id, data)])).toEqual(rejected('unknown_field'))
@@ -299,7 +363,26 @@ describe('bad input is a rejection, never a server error', () => {
     ['a field name with NUL', () => newDepartment(randomUUID(), { 'a\u0000': 1 })],
     ['a parent that is no uuid', () => newDepartment(randomUUID(), { parent_id: 'x' })],
     ['a date that is none', () => newDepartment(randomUUID(), { archived_at: 'soon' })],
-    ['the year 0', () => newDepartment(randomUUID(), { archived_at: '0000-01-01T00:00:00Z' })],
+    ...[
+      '0000-01-01T00:00:00Z',
+      '0001-01-01T00:00:00Z',
+      '1999-12-31T23:59:59Z',
+      '2000-01-01T00:00:00+05:00', // still 1999 in UTC
+      '2101-01-01T00:00:00Z',
+      '2100-12-31T23:00:00-05:00', // already 2101 in UTC
+      '10000-01-01T00:00:00Z',
+      '+010000-01-01T00:00:00Z',
+      '2026-02-30T00:00:00Z',
+      '2026-02-29 00:00:00Z',
+      '2026-13-01T00:00:00Z',
+      '2026-12-25T25:00:00Z',
+      '2026-12-25T10:00:00Z (BC) Z',
+      '2026-12-25T10:00:00',
+      'infinity',
+    ].map((date): [string, () => unknown] => [
+      `the date ${date}`,
+      () => newDepartment(randomUUID(), { archived_at: date }),
+    ]),
     [
       'a title that is too long',
       () => op('PATCH', 'memberships', admin.membershipId, { title: 'a'.repeat(121) }),
@@ -552,6 +635,17 @@ describe('archived departments', () => {
       applied,
     )
     expect((await department(id))!.archived_at).toEqual(new Date('2026-12-25T10:00:00Z'))
+  })
+
+  it.each([
+    ['2024-02-29T23:30:00.123456+05:30', '2024-02-29T18:00:00.123Z'],
+    ['2000-01-01 00:00:00+00', '2000-01-01T00:00:00Z'],
+    ['2100-12-31T23:59:59Z', '2100-12-31T23:59:59Z'],
+  ])('accept the date %s', async (date, stored) => {
+    const id = await addDepartment(orgId)
+    const patch = op('PATCH', 'departments', id, { archived_at: date })
+    expect(await send(admin, [patch])).toEqual(applied)
+    expect((await department(id))!.archived_at).toEqual(new Date(stored))
   })
 })
 

@@ -1,4 +1,10 @@
-import { can, type RejectionCode, type Role, type WriteTransaction } from '@graphbrain/domain'
+import {
+  can,
+  MAX_TRANSACTION_OPS,
+  type RejectionCode,
+  type Role,
+  type WriteTransaction,
+} from '@graphbrain/domain'
 import type { Sql, TransactionSql } from 'postgres'
 import { z } from 'zod'
 import { asOwnerFor } from '../db'
@@ -26,7 +32,10 @@ const opSchema = z.object({
   op: z.enum(['PUT', 'PATCH', 'DELETE']),
   table: z.string(),
   id: uuid,
-  data: z.record(z.string(), z.unknown()).nullish(),
+  // Not z.record, which drops a field called __proto__.
+  data: z
+    .custom<Record<string, unknown>>((v) => typeof v === 'object' && v !== null && !Array.isArray(v))
+    .nullish(),
 })
 
 // Shown to the author. They say nothing about rows the author may not see.
@@ -71,8 +80,21 @@ function applyOnce(
   return asOwnerFor(sql, userId, async (tx) => {
     // First, so that the same transaction sent twice at once waits here.
     if (!(await claim(tx, userId, clientTxId))) return earlierResult(tx, userId, clientTxId)
-    const roles = await lockCompanies(tx, userId)
 
+    const reject = async (code: RejectionCode, orgId: string | null): Promise<WriteResult> => {
+      await tx`insert into write_rejections
+          (user_id, org_id, client_tx_id, reason_code, message, payload)
+        values (${userId}, ${orgId}, ${clientTxId}, ${code}, ${messages[code]},
+          ${tx.json(storable({ clientTxId, ops }) as never)})`
+      return { applied: false, code }
+    }
+
+    // Before the locks, which hold up everybody else in these companies.
+    if (ops.length > MAX_TRANSACTION_OPS) {
+      return reject('invalid', await companyOf(tx, await activeRoles(tx, userId), ops[0]))
+    }
+
+    const roles = await lockCompanies(tx, userId)
     let current = 0
     try {
       await tx.savepoint(async (sp) => {
@@ -87,12 +109,7 @@ function applyOnce(
       // Back at the savepoint, which also undid the change of role.
       const code = rejectionCode(error)
       if (!code) throw error
-      const orgId = await companyOf(tx, roles, ops[current])
-      await tx`insert into write_rejections
-          (user_id, org_id, client_tx_id, reason_code, message, payload)
-        values (${userId}, ${orgId}, ${clientTxId}, ${code}, ${messages[code]},
-          ${tx.json(storable({ clientTxId, ops }) as never)})`
-      return { applied: false, code }
+      return reject(code, await companyOf(tx, roles, ops[current]))
     }
     return { applied: true }
   })
@@ -127,19 +144,24 @@ async function earlierResult(
   return rejection ? { applied: false, code: rejection.reason_code } : { applied: true }
 }
 
+/** The user's role in each company where they are active, in a fixed order. */
+async function activeRoles(tx: TransactionSql, userId: string): Promise<Map<string, Role>> {
+  const rows = await tx<{ org_id: string; role: Role }[]>`select org_id, role from memberships
+    where user_id = ${userId} and status = 'active' order by org_id`
+  return new Map(rows.map((row) => [row.org_id, row.role]))
+}
+
 /**
  * Locks every company where the user is active, always in the same order, and
- * returns their role in each. Roles are read under the lock: they cannot change
- * until this transaction ends.
+ * returns their role in each. Roles are read again under the lock: they cannot
+ * change until this transaction ends.
  */
 async function lockCompanies(tx: TransactionSql, userId: string): Promise<Map<string, Role>> {
-  const companies = await tx<{ org_id: string }[]>`select org_id from memberships
-    where user_id = ${userId} and status = 'active' order by org_id`
-  for (const { org_id } of companies) await tx`select lock_org(${org_id})`
-  const locked = companies.map((company) => company.org_id)
-  const rows = await tx<{ org_id: string; role: Role }[]>`select org_id, role from memberships
-    where user_id = ${userId} and status = 'active' and org_id = any (${locked}::uuid[])`
-  return new Map(rows.map((row) => [row.org_id, row.role]))
+  const companies = [...(await activeRoles(tx, userId)).keys()]
+  for (const orgId of companies) await tx`select lock_org(${orgId})`
+  const roles = await activeRoles(tx, userId)
+  // One joined in the meantime is not locked.
+  return new Map([...roles].filter(([orgId]) => companies.includes(orgId)))
 }
 
 /** Only admins may read the audit log, so this looks as the table owner. */

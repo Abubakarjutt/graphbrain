@@ -707,3 +707,31 @@ describe('as', () => {
     expect(row).toEqual({ role: 'authenticated', uid: admin.id })
   })
 })
+
+describe('time zones', () => {
+  const set = (id: string, zone: string) =>
+    sql`update profiles set timezone = ${zone} where id = ${id}`
+
+  it('are full names only, whatever the list holds', async () => {
+    const { id } = await createUser(uniqueEmail())
+    for (const zone of ['Mars/Base', 'asia/karachi', 'EST5', 'posix/Asia/Karachi', 'Factory', '']) {
+      await expect(set(id, zone), zone).rejects.toMatchObject({ code: 'P0001', message: 'invalid' })
+    }
+    await set(id, 'Asia/Karachi')
+  })
+
+  it('learn a zone that Postgres gained later', async () => {
+    const { id } = await createUser(uniqueEmail())
+    const zone = 'Antarctica/Troll'
+    await sql`delete from private.timezones where name = ${zone}`
+    await set(id, zone)
+    expect(await sql`select from private.timezones where name = ${zone}`).toHaveLength(1)
+  })
+
+  it('cannot be listed or changed by clients', async () => {
+    const [row] = await sql`select
+      has_table_privilege('authenticated', 'private.timezones', 'select, insert, update, delete') as a,
+      has_table_privilege('anon', 'private.timezones', 'select, insert, update, delete') as b`
+    expect(row).toEqual({ a: false, b: false })
+  })
+})

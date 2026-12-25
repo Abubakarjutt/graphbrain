@@ -11,6 +11,12 @@ export type WriteOp = {
   data?: Record<string, unknown>
 }
 
+/**
+ * The server refuses a transaction with more operations as `invalid`, because a
+ * company is locked while one is applied. The client splits larger changes.
+ */
+export const MAX_TRANSACTION_OPS = 500
+
 export type WriteTransaction = { clientTxId: string; ops: WriteOp[] }
 
 export type RejectionCode =

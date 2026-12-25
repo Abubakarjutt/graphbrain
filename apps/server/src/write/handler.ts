@@ -31,6 +31,20 @@ export type WriteContext = {
  */
 export type Handler = (ctx: WriteContext, op: Op) => Promise<void>
 
+const TIME = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d(?::\d\d(?:\.\d+)?)?)(Z|[+-]\d\d)(?::?(\d\d))?$/
+
+/** A real date and time with an offset, in the years 2000 to 2100 UTC. Otherwise null. */
+function parseTime(value: string): Date | null {
+  const [, day, clock, zone, minutes] = TIME.exec(value) ?? []
+  if (!day || !clock || !zone) return null
+  // Date turns 30 February into 2 March.
+  const midnight = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(midnight.getTime()) || !midnight.toISOString().startsWith(day)) return null
+  const time = new Date(`${day}T${clock}${zone === 'Z' ? zone : `${zone}:${minutes ?? '00'}`}`)
+  const year = time.getUTCFullYear()
+  return year >= 2000 && year <= 2100 ? time : null
+}
+
 // Field types ------------------------------------------------------------------
 
 // Lower case, as Postgres returns them, so that ids can be compared.
@@ -42,15 +56,19 @@ export const text = z.string()
 export const name = nameSchema
 export const nullableTime = z
   .string()
-  .regex(/^(?!0000)\d{4}-\d\d-\d\d[T ]\d\d:\d\d.*(Z|[+-]\d\d:?\d\d)$/)
-  .transform((value) => new Date(value))
-  .refine((date) => !Number.isNaN(date.getTime()))
+  .transform((value, ctx) => {
+    const time = parseTime(value)
+    if (!time) ctx.addIssue({ code: 'custom', message: 'Not a date.' })
+    return time ?? z.NEVER
+  })
   .nullable()
 
 // Helpers ------------------------------------------------------------------------
 
 /** The operation's fields, without the timestamps, which only the server sets. */
 export function readFields<T>(op: Op, schema: z.ZodType<T>): T {
+  // zod skips this name instead of reporting it.
+  if (Object.hasOwn(op.data, '__proto__')) throw new Rejection('unknown_field')
   const { created_at: _created, updated_at: _updated, ...fields } = op.data
   const { success, data, error } = schema.safeParse(fields)
   if (success) return data
