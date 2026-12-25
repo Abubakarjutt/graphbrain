@@ -2,7 +2,7 @@ import { nameSchema } from '@graphbrain/domain'
 import { Button, Input, Select } from '@graphbrain/ui'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { AuthPage, FormProblem, Splash } from '../components/AuthPage'
+import { AuthForm, AuthPage, FormProblem, Splash } from '../components/AuthPage'
 import { OnlineOnly } from '../components/OnlineOnly'
 import { useSignOut } from '../components/SignOut'
 import { ApiError } from '../data/api'
@@ -105,13 +105,7 @@ export function CreateCompany() {
         ) : null
       }
     >
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit()
-        }}
-      >
+      <AuthForm errors={errors} onSubmit={() => void submit()}>
         <Input
           label="Company name"
           autoComplete="organization"
@@ -121,7 +115,7 @@ export function CreateCompany() {
           onChange={(e) => setName(e.target.value)}
         />
         <Input
-          label="Address"
+          label="Web address"
           spellCheck={false}
           autoCapitalize="none"
           value={slug}
@@ -164,7 +158,7 @@ export function CreateCompany() {
             </Link>
           )}
         </div>
-      </form>
+      </AuthForm>
     </AuthPage>
   )
 }

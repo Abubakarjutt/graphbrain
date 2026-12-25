@@ -124,7 +124,7 @@ a.ui-btn-quiet { color: var(--text-2); }
 .auth-foot { margin-top: 16px; color: var(--text-2); text-align: center; }
 .ui-input:read-only:not(select) { background: transparent; border-color: var(--line); color: var(--text-2); }
 .form-problem { margin-bottom: 14px; padding: 8px 10px; border-radius: 6px; background: var(--danger-bg); color: var(--text); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 14px; }
 @media (max-width: 460px) { .two { grid-template-columns: 1fr; gap: 0; } }
 
 .splash { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--text-2); animation: appear 0.2s 0.35s backwards; }

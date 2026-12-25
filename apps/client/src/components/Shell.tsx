@@ -120,7 +120,7 @@ function Shell({ company }: { company: Company }) {
         ))}
         <div className="grow" />
         <SyncBadge />
-        <Link to={me} className="side-row" aria-label={`${company.fullName}, your profile`}>
+        <Link to={me} className="side-row" title="Your profile">
           <Avatar name={company.fullName} />
           <span className="ui-trunc">{company.fullName}</span>
         </Link>

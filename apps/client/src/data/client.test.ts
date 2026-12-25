@@ -101,10 +101,11 @@ describe('DataClient', () => {
   })
 
   it('hides the data after 14 days without contact, and keeps the queue for the next sign-in', async () => {
-    const { client, session, tab, clock } = await setup()
+    const { client, session, tab, clock, backend } = await setup()
     await session.adopt(grant('ann'))
     await client.start()
     await addDepartment(openDb(client), 'a')
+    backend.refresh = () => 'offline' // a new token would be contact
     clock.now += 14 * 24 * 60 * 60 * 1000
     await client.check()
     expect(client.state.get().phase).toBe('open')

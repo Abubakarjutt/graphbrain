@@ -2,7 +2,7 @@ import { nameSchema } from '@graphbrain/domain'
 import { Button, Input } from '@graphbrain/ui'
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { AuthPage, FormProblem } from '../components/AuthPage'
+import { AuthForm, AuthPage, FormProblem } from '../components/AuthPage'
 import { OnlineOnly } from '../components/OnlineOnly'
 import { useDataClient } from '../data/client'
 import { problemText } from '../lib/problem'
@@ -67,13 +67,7 @@ export function SignUp() {
         </p>
       }
     >
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit()
-        }}
-      >
+      <AuthForm errors={errors} onSubmit={() => void submit()}>
         <Input
           label="Full name"
           autoComplete="name"
@@ -98,7 +92,7 @@ export function SignUp() {
           autoComplete="new-password"
           value={password}
           error={errors.password}
-          help={`At least ${MIN_PASSWORD} characters.`}
+          help={errors.password ? undefined : `At least ${MIN_PASSWORD} characters.`}
           onChange={(e) => setPassword(e.target.value)}
         />
         <FormProblem>{errors.form}</FormProblem>
@@ -109,7 +103,7 @@ export function SignUp() {
             </Button>
           </OnlineOnly>
         </div>
-      </form>
+      </AuthForm>
     </AuthPage>
   )
 }

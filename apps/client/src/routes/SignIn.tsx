@@ -1,7 +1,7 @@
 import { Button, Input } from '@graphbrain/ui'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { AuthPage, FormProblem } from '../components/AuthPage'
+import { AuthForm, AuthPage, FormProblem } from '../components/AuthPage'
 import { OnlineOnly } from '../components/OnlineOnly'
 import { useSignOut } from '../components/SignOut'
 import { useDataClient } from '../data/client'
@@ -105,13 +105,7 @@ export function SignIn({ reason, email: known }: { reason?: SignInReason; email?
         )
       }
     >
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit('password')
-        }}
-      >
+      <AuthForm errors={errors} onSubmit={() => void submit('password')}>
         <Input
           label="Email"
           type="email"
@@ -144,7 +138,7 @@ export function SignIn({ reason, email: known }: { reason?: SignInReason; email?
             </Button>
           </OnlineOnly>
         </div>
-      </form>
+      </AuthForm>
     </AuthPage>
   )
 }

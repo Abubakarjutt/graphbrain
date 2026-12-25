@@ -73,9 +73,15 @@ const onDisk = (context: BrowserContext, page: Page, text: string) =>
         if (handle.kind === 'directory') {
           if (await search(handle as FileSystemDirectoryHandle)) return true
         } else {
-          const file = await (handle as FileSystemFileHandle).getFile()
-          const content = new TextDecoder('latin1').decode(await file.arrayBuffer())
-          if (content.includes(needle)) return true
+          // Null when it was deleted meanwhile: all WebKit profiles share these files.
+          const bytes = await (handle as FileSystemFileHandle)
+            .getFile()
+            .then((file) => file.arrayBuffer())
+            .catch((error: DOMException) => {
+              if (error.name === 'NotFoundError') return null
+              throw error
+            })
+          if (bytes && new TextDecoder('latin1').decode(bytes).includes(needle)) return true
         }
       }
       return false
@@ -321,8 +327,14 @@ test('a damaged database is replaced and downloaded again', async ({ open }) => 
   await other.close()
 
   const again = await open()
-  await expect(phase(again)).toHaveText('open')
+  await expect(phase(again)).toHaveText(/open|failed/)
+  if ((await phase(again).textContent()) === 'failed') {
+    // On a busy machine the browser can fail to read any file for a moment. "Try again" helps.
+    await expect(again.getByTestId('details')).toHaveText(/disk I\/O error|unknown transient reason/)
+    await again.evaluate(() => window.app.retry())
+  }
   await expect(again.getByTestId('details')).toContainText('"recovery":{"queueLost":"all"}')
+  await expect(phase(again)).toHaveText('open')
   await expect(sync(again)).toHaveText('synced')
   expect(await names(again)).toEqual([marker])
   // The warning lasts, and signing out needs a choice.

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Brand } from './Brand'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -28,6 +28,34 @@ export function AuthPage({
       </div>
       {footer && <div className="auth-foot">{footer}</div>}
     </main>
+  )
+}
+
+/** Checked by the caller. New `errors` move focus to the first field that is wrong. */
+export function AuthForm({
+  errors,
+  onSubmit,
+  children,
+}: {
+  errors: object
+  onSubmit: () => void
+  children: ReactNode
+}) {
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    form.current!.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()
+  }, [errors])
+  return (
+    <form
+      ref={form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+    >
+      {children}
+    </form>
   )
 }
 

@@ -27,6 +27,7 @@ function openDb() {
 
 const app = {
   session: client.session,
+  retry: () => client.retry(),
   signIn: (email: string, password: string) => client.session.signIn(email, password),
   signOut,
   query: (sql: string) => openDb().getAll<Record<string, unknown>>(sql),
