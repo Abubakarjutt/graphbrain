@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import type { Role } from '@graphbrain/domain'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { parse } from 'yaml'
 import { ageAudit } from '../src/jobs/ageAudit'
 import { addMember, type Person } from './helpers/app'
 import { as } from './helpers/as'
@@ -21,6 +23,8 @@ const synced: Record<string, string[]> = {
   write_rejections: [],
 }
 const tables = Object.keys(synced)
+/** Read by the service to build `memberships` rows for guests, and never sent itself. */
+const serverSide = ['department_people']
 const SECRET = `secret-${randomUUID()}`
 
 let orgId: string
@@ -243,14 +247,67 @@ describe('columns', () => {
   it('come from exactly the tables the service may read', async () => {
     const published = await sql`select tablename from pg_publication_tables
       where pubname = 'powersync' and schemaname = 'public'`
-    expect(published.map((r) => r.tablename).sort()).toEqual([...tables].sort())
+    expect(published.map((r) => r.tablename).sort()).toEqual([...tables, ...serverSide].sort())
     const privileges = await sql`select c.relname as table, p as privilege
       from pg_class c, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
         and has_table_privilege('powersync_role', c.oid, p)`
     expect(privileges.map((r) => `${r.privilege} ${r.table}`).sort()).toEqual(
-      tables.map((table) => `SELECT ${table}`).sort(),
+      [...tables, ...serverSide].map((table) => `SELECT ${table}`).sort(),
     )
+  })
+})
+
+describe('the streams', () => {
+  type Stream = { auto_subscribe?: boolean; with?: Record<string, string>; queries: string[] }
+
+  // The tests here only see what a device receives by itself. A stream it has to
+  // ask for, or that trusts what it sends, would go unnoticed without this.
+  it('are these four, all automatic, and depend on the signed-in user alone', async () => {
+    const file = new URL('../../../infra/powersync/sync-streams.yaml', import.meta.url)
+    const config = parse(await readFile(file, 'utf8')) as { streams: Record<string, Stream> }
+    expect(Object.keys(config).sort()).toEqual(['config', 'streams'])
+    expect(Object.keys(config.streams).sort()).toEqual(['admin', 'company', 'guest', 'own'])
+    for (const [name, stream] of Object.entries(config.streams)) {
+      expect(stream.auto_subscribe, name).toBe(true)
+      const known = ['auto_subscribe', 'queries', 'with']
+      expect(Object.keys(stream).filter((key) => !known.includes(key)), name).toEqual([])
+      for (const query of [...stream.queries, ...Object.values(stream.with ?? {})]) {
+        expect(query).not.toMatch(/subscription|connection|request|parameter/i)
+        // Includes every other function of `auth`.
+        expect(query.match(/\w+\s*\(/g) ?? []).toEqual(
+          (query.match(/auth\.user_id\(\)/g) ?? []).map(() => 'user_id('),
+        )
+      }
+      // Every query, or the CTE it uses, starts from the user.
+      for (const query of stream.queries) {
+        const used = Object.keys(stream.with ?? {}).find((cte) => query.includes(` IN ${cte}`))
+        expect(used ? stream.with![used] : query, name).toContain('user_id()')
+      }
+    }
+  })
+
+  it('ignore whatever a device claims', async () => {
+    const claims = {
+      ...{ user_id: people.admin.id, sub: people.admin.id, role: 'admin', status: 'active' },
+      ...{ org_id: orgId, id: orgId, department_id: hidden, member_orgs: orgId, admin_orgs: orgId },
+    }
+    for (const user of [outsider, people.guest, people.formerAdmin]) {
+      const device = await syncAs(user, claims)
+      devices.push(device)
+      // Offline, because each new subscription would restart the connection.
+      await device.goOffline()
+      for (const name of ['own', 'company', 'guest', 'admin', 'memberships', 'department_people']) {
+        await device.subscribe(name, claims)
+      }
+      await device.goOnline()
+      await device.waitForSync()
+      for (const table of tables) {
+        expect(await ids(device, table), table).toEqual(await readable(user.id, table))
+      }
+      const received = await device.received()
+      expect(received.filter((r) => !tables.includes(r.table))).toEqual([])
+    }
   })
 })
 
@@ -334,6 +391,7 @@ describe('changes in access, at the next sync', () => {
     await addLink(org, a, colleague.membershipId)
     await addLink(org, b, admin.membershipId)
     const device = await deviceOf(guest)
+    await addInvitation(org)
     const everyone = sorted(admin.membershipId, guest.membershipId, colleague.membershipId)
 
     const see = async (departments: string[], members: string[]) => {
@@ -357,9 +415,44 @@ describe('changes in access, at the next sync', () => {
     await sql`update memberships set role = 'admin' where id = ${guest.membershipId}`
     await see([a, b], everyone)
     expect((await device.rows('audit_events')).length).toBeGreaterThan(0)
+    expect(await ids(device, 'invitations')).toHaveLength(1)
+
+    // An admin who becomes a member keeps the directory only.
+    await sql`update memberships set role = 'member' where id = ${guest.membershipId}`
+    await see([a, b], everyone)
+    expect(await ids(device, 'audit_events')).toEqual([])
+    expect(await ids(device, 'invitations')).toEqual([])
     await sql`update memberships set role = 'guest' where id = ${guest.membershipId}`
     await see([], [guest.membershipId])
     expect(await ids(device, 'audit_events')).toEqual([])
+  })
+})
+
+describe('a guest', () => {
+  it('receives the same people as everybody else, also after a change', async () => {
+    const { orgId: org, admin } = await newOrg()
+    const [guest, colleague] = [await addMember(org, 'guest'), await addMember(org, 'member')]
+    // Together in two departments, so every person reaches the guest twice.
+    for (const department of [await addDepartment(org, 'A'), await addDepartment(org, 'B')]) {
+      for (const person of [guest, colleague, admin]) {
+        await addLink(org, department, person.membershipId)
+      }
+    }
+    const [theirs, full] = [await deviceOf(guest), await deviceOf(admin)]
+    const same = async () => {
+      await Promise.all([theirs.waitForSync(), full.waitForSync()])
+      const rows = await theirs.rows('memberships')
+      expect(rows).toHaveLength(3)
+      expect(rows).toEqual(await full.rows('memberships'))
+      return rows.find((r) => r.id === colleague.membershipId)
+    }
+    await same()
+    await sql`update memberships set title = 'Designer', manager_membership_id = ${admin.membershipId}
+      where id = ${colleague.membershipId}`
+    await sql`update profiles set full_name = 'Sara Khan' where id = ${colleague.id}`
+    expect(await same()).toMatchObject({ title: 'Designer', full_name: 'Sara Khan' })
+    await deactivate(colleague.membershipId)
+    expect(await same()).toMatchObject({ status: 'deactivated' })
   })
 })
 

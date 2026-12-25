@@ -10,7 +10,7 @@ import { testApp } from './app'
 import { databaseUrl } from './db'
 import { TEST_POWERSYNC } from './target'
 
-const { text, integer } = column
+const { text } = column
 
 // What a test writes with execute(). rows() does not depend on it.
 const schema = new Schema({
@@ -29,7 +29,8 @@ const schema = new Schema({
   write_rejections: new Table({ user_id: text, org_id: text, reason_code: text, dismissed_at: text }),
   // Never synced. Declared so that rows() can prove it.
   department_closure: new Table({ org_id: text }),
-  applied_transactions: new Table({ user_id: text, synced: integer }),
+  applied_transactions: new Table({ user_id: text }),
+  department_people: new Table({ org_id: text }),
 })
 
 const WAIT_MS = 30_000
@@ -37,7 +38,11 @@ const WAIT_MS = 30_000
 type Row = Record<string, unknown> & { id: string }
 
 /** A device of that user: a real PowerSync client on the test stack, with its own database file. */
-export async function syncAs(user: { id: string; token: string }) {
+export async function syncAs(
+  user: { id: string; token: string },
+  /** Connection parameters, which any client can make up. */
+  params: Record<string, string> = {},
+) {
   if (new URL(databaseUrl).port !== '55322') {
     throw new Error('PowerSync only serves the test stack.')
   }
@@ -69,10 +74,12 @@ export async function syncAs(user: { id: string; token: string }) {
       powerSyncEndpoint: TEST_POWERSYNC.url,
       authenticator: { resolveCredentials: async () => user.token },
       upload,
+      params,
       checkpointMode: 'requests',
       retryDelayMs: 500,
     })
   await goOnline()
+  const subscriptions: unknown[] = [] // the SDK warns about ones nobody holds
 
   return {
     /** Every column the service sent, whatever the schema above says, plus local changes. */
@@ -94,6 +101,10 @@ export async function syncAs(user: { id: string; token: string }) {
       const signal = AbortSignal.timeout(WAIT_MS)
       const request = await db.requestCheckpoint()
       await request.waitForSync({ signal })
+    },
+    /** Asks for a stream, with parameters that any client can make up. */
+    async subscribe(stream: string, parameters: Record<string, string>) {
+      subscriptions.push(await db.syncStream(stream, parameters).subscribe())
     },
     goOffline: () => db.disconnect(),
     goOnline,

@@ -356,8 +356,10 @@ describe('privileges', () => {
   const tables = [
     ...['orgs', 'profiles', 'memberships', 'departments', 'department_members'],
     ...['department_closure', 'invitations', 'audit_events', 'applied_transactions'],
-    'write_rejections',
+    ...['write_rejections', 'department_people'],
   ]
+
+  const serverOnly = ['department_closure', 'applied_transactions', 'department_people']
 
   // The complete list. Anything a client may not write must not appear here.
   it('to write are exactly these', async () => {
@@ -414,11 +416,11 @@ describe('privileges', () => {
         and a.attnum > 0 and not a.attisdropped
         and not has_column_privilege('authenticated', c.oid, a.attnum, 'select')`
     const closed = rows.map((r) => r.col as string)
-    expect(closed.filter((c) => !/^(department_closure|applied_transactions)\./.test(c))).toEqual([
+    expect(closed.filter((c) => !serverOnly.includes(c.split('.')[0]!))).toEqual([
       'invitations.token_hash',
       'invitations.invited_by_membership_id',
     ])
-    for (const table of ['department_closure', 'applied_transactions']) {
+    for (const table of serverOnly) {
       expect(await attempt(users.admin, (tx) => tx`select from ${tx(table)}`)).toBe(DENIED)
     }
     expect(await attempt(users.admin, (tx) => tx`select token_hash from invitations`)).toBe(DENIED)

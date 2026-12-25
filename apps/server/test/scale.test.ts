@@ -17,13 +17,14 @@ type User = Awaited<ReturnType<typeof createUser>>
 
 let admin: User // of three such companies
 let guest: User // in 10 departments of the first
+let busyGuest: User // in 10 departments that each have everybody, of a fourth
 const orgs: string[] = []
 
 /**
- * A company of PEOPLE, `user` included. The first department has everybody and
- * the others about 12 people, each person being in two of them.
+ * A company of PEOPLE, `user` included. The first `full` departments have
+ * everybody and the others about 12 people, each person being in two of them.
  */
-async function addCompany(user: User, role: Role, colleagues: string[]) {
+async function addCompany(user: User, role: Role, colleagues: string[], full = 1) {
   const org = randomUUID()
   await sql.begin(async (tx) => {
     await tx`insert into orgs (id, name, slug, timezone, currency)
@@ -41,9 +42,10 @@ async function addCompany(user: User, role: Role, colleagues: string[]) {
       name: `Department ${index}`,
     }))
     await tx`insert into departments ${tx(departments)}`
-    const small = DEPARTMENTS - 1
+    const everybody = Array.from({ length: full }, (_, index) => index)
+    const small = DEPARTMENTS - full
     const links = people.flatMap((person, index) =>
-      [0, 1 + (index % small), 1 + ((index + 7) % small)].map((department) => ({
+      [...everybody, full + (index % small), full + ((index + 7) % small)].map((department) => ({
         id: randomUUID(),
         org_id: org,
         department_id: departments[department]!.id,
@@ -58,6 +60,16 @@ async function addCompany(user: User, role: Role, colleagues: string[]) {
   })
   orgs.push(org)
   return org
+}
+
+/** Adds the guest to the first 10 departments. */
+async function addGuest(user: User, org: string) {
+  const membershipId = randomUUID()
+  await sql`insert into memberships (id, org_id, user_id, role)
+    values (${membershipId}, ${org}, ${user.id}, 'guest')`
+  await sql`insert into department_members (id, org_id, department_id, membership_id)
+    select gen_random_uuid(), org_id, id, ${membershipId} from departments
+    where org_id = ${org} order by split_part(name, ' ', 2)::int limit 10`
 }
 
 /** Without passwords: only the admin and the guest sign in. */
@@ -76,16 +88,10 @@ beforeAll(async () => {
   const colleagues = await addPeople(PEOPLE - 1)
   for (let i = 0; i < 3; i++) await addCompany(admin, 'admin', colleagues)
 
-  // The guest comes on top, in the department with everybody and 9 others.
-  const [first] = orgs
-  await sql.begin(async (tx) => {
-    const membershipId = randomUUID()
-    await tx`insert into memberships (id, org_id, user_id, role)
-      values (${membershipId}, ${first!}, ${guest.id}, 'guest')`
-    await tx`insert into department_members (id, org_id, department_id, membership_id)
-      select gen_random_uuid(), org_id, id, ${membershipId} from departments
-      where org_id = ${first!} order by split_part(name, ' ', 2)::int limit 10`
-  })
+  // The guests come on top.
+  await addGuest(guest, orgs[0]!)
+  busyGuest = await createUser(uniqueEmail('busy-guest'))
+  await addGuest(busyGuest, await addCompany(await createUser(uniqueEmail('admin')), 'admin', colleagues, 10))
 
   // Wait until the service has all of it, so that only the device is timed below.
   const other = await createUser(uniqueEmail('other'))
@@ -142,5 +148,20 @@ it('a guest in 10 departments, one of them with everybody', async () => {
   })
   expect(result.buckets).toBeLessThan(LIMIT)
   expect(result.parameterResults).toBeLessThan(LIMIT)
+  expect(result.firstSyncMs).toBeLessThan(FIRST_SYNC_MS)
+}, 60_000)
+
+it('a guest in 10 departments that each have everybody', async () => {
+  const { counts, ...result } = await measure(busyGuest)
+  console.log('busy guest', result, counts)
+  expect(counts).toMatchObject({
+    orgs: 1,
+    memberships: PEOPLE + 1,
+    departments: 10,
+    department_members: 10 * (PEOPLE + 1),
+  })
+  // The number of people must not matter: their own rows, the company, 10 departments.
+  expect(result.buckets).toBe(12)
+  expect(result.parameterResults).toBeLessThan(50)
   expect(result.firstSyncMs).toBeLessThan(FIRST_SYNC_MS)
 }, 60_000)

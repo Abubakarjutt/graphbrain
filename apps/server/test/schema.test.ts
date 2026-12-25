@@ -328,6 +328,57 @@ describe('deactivated_at', () => {
   })
 })
 
+describe('department_people', () => {
+  /** Each link of the company with the membership it should carry, and what is stored. */
+  async function expectCopies(count: number) {
+    const want = await sql`select dm.id as link, dm.department_id, m.id as membership_id,
+        to_jsonb(m) - 'id' - 'deactivated_at' as membership
+      from department_members dm join memberships m on m.id = dm.membership_id
+      where dm.org_id = ${orgId} order by dm.id`
+    const got = await sql`select id as link, department_id, membership_id,
+        to_jsonb(p) - 'id' - 'department_id' - 'membership_id' as membership
+      from department_people p where org_id = ${orgId} order by id`
+    expect(want).toHaveLength(count)
+    expect([...got]).toEqual([...want])
+  }
+  const link = async (department: string, membership: string, db: Db = sql) => {
+    const id = randomUUID()
+    await db`insert into department_members (id, org_id, department_id, membership_id)
+      values (${id}, ${orgId}, ${department}, ${membership})`
+    return id
+  }
+
+  it('follows links, memberships and profiles', async () => {
+    const [a, b] = [await addDepartment(), await addDepartment()]
+    const [person, other] = [await addMember(), await addMember()]
+    const first = await link(a, person.id)
+    await link(b, person.id)
+    await expectCopies(2)
+    await sql`update memberships set title = 'Designer', role = 'hr', manager_membership_id = ${adminMembership}
+      where id = ${person.id}`
+    await expectCopies(2)
+    await sql`update profiles set full_name = 'Sara Khan', timezone = 'Asia/Karachi' where id = ${person.userId}`
+    await expectCopies(2)
+    await sql`update department_members set membership_id = ${other.id} where id = ${first}`
+    await expectCopies(2)
+    await sql`update memberships set status = 'deactivated' where org_id = ${orgId} and id <> ${adminMembership}`
+    await expectCopies(2)
+    await sql`delete from department_members where id = ${first}`
+    await expectCopies(1)
+  })
+
+  it('misses nothing when a person changes while they are added', async () => {
+    const department = await addDepartment()
+    const [one, two] = [await addMember(), await addMember()]
+    const rename = (id: string, db: Db) => db`update memberships set title = 'New' where id = ${id}`
+    expect(await race((db) => rename(one.id, db), (db) => link(department, one.id, db))).toBeNull()
+    expect(await race((db) => link(department, two.id, db), (db) => rename(two.id, db))).toBeNull()
+    await expectCopies(2)
+    const titles = await sql`select title from department_people where org_id = ${orgId}`
+    expect([...titles]).toEqual([{ title: 'New' }, { title: 'New' }])
+  })
+})
+
 describe('department_closure', () => {
   /** What the closure should be, worked out from parent_id. Includes each department itself. */
   async function expectClosure(parents: Record<string, string | null>) {
@@ -682,7 +733,7 @@ describe('new tables', () => {
   const tables = [
     ...['orgs', 'profiles', 'memberships', 'departments', 'department_members'],
     ...['department_closure', 'invitations', 'audit_events', 'applied_transactions'],
-    'write_rejections',
+    ...['write_rejections', 'department_people'],
   ]
 
   it('cannot be truncated by any API role', async () => {

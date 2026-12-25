@@ -9,9 +9,16 @@
 # - Every query about a company starts from an active membership of the signed-in user.
 #   Deactivating it therefore removes the company's rows at the next sync.
 # - Columns are listed one by one, so a new column stays on the server until it is added
-#   here. Left out on purpose: invitations.token_hash and invited_by_membership_id,
-#   memberships.deactivated_at. department_closure and applied_transactions never sync.
+#   here. invitations.token_hash and memberships.deactivated_at must never be added.
+#   invited_by_membership_id is only left out because the app does not use it: admins do
+#   receive it inside audit events. department_closure and applied_transactions never sync.
 # - Roles are listed too: a role added later receives nothing until somebody decides.
+# - Every stream is auto_subscribe and uses auth.user_id() alone. Values that the client
+#   sends (subscription or connection parameters) must not decide what it gets.
+#
+# About powersync_role: the grants in 20261226000009 limit what it can query, not what it
+# can see. REPLICATION lets it read the changes of every table in the database, whatever
+# the publication says. Treat its password like the database owner's.
 config:
   edition: 3
 
@@ -62,8 +69,9 @@ streams:
   # parent_id, lead_membership_id or manager_membership_id can point at a row they
   # do not have.
   #
-  # One bucket per company, department and person: a membership row does not say
-  # which departments it is in. See apps/server/test/scale.test.ts for the counts.
+  # One bucket per company and per department, whatever their size. The people come
+  # from department_people, a copy of each member's membership that triggers keep
+  # (20261226000011). Somebody in two departments arrives twice as the same row.
   guest:
     auto_subscribe: true
     with:
@@ -73,11 +81,6 @@ streams:
       guest_departments: |
         SELECT mine.department_id FROM memberships me
           JOIN department_members mine ON mine.membership_id = me.id
-        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'guest'
-      guest_people: |
-        SELECT theirs.membership_id FROM memberships me
-          JOIN department_members mine ON mine.membership_id = me.id
-          JOIN department_members theirs ON theirs.department_id = mine.department_id
         WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'guest'
     queries:
       - |
@@ -91,9 +94,10 @@ streams:
         SELECT id, org_id, department_id, membership_id, created_at, updated_at
         FROM department_members WHERE department_id IN guest_departments
       - |
-        SELECT id, org_id, user_id, role, status, title, manager_membership_id,
-          full_name, email, avatar_path, timezone, created_at, updated_at
-        FROM memberships WHERE id IN guest_people
+        SELECT membership_id AS id, org_id, user_id, role, status, title,
+          manager_membership_id, full_name, email, avatar_path, timezone,
+          created_at, updated_at
+        FROM department_people AS memberships WHERE department_id IN guest_departments
 
   admin:
     auto_subscribe: true
