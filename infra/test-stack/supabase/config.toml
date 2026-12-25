@@ -1,5 +1,5 @@
-# Throwaway Supabase for automated tests: Postgres, Auth, a mail catcher and the gateway in
-# front of Auth, nothing else. It runs beside the main local stack
+# Throwaway Supabase for automated tests: Postgres, Auth, Storage, a mail catcher and the
+# gateway in front of them, nothing else. It runs beside the main local stack
 # (/supabase, ports 543xx), which holds real data and must not be used by tests.
 #   npm run stack:start -w @graphbrain/server
 #   npm run stack:stop -w @graphbrain/server     (deletes its data)
@@ -48,8 +48,7 @@ enabled = true
 port = 55324
 smtp_port = 55325
 
-# An old migration writes to the storage schema, which only exists when this is
-# on. The storage container itself is left out by the start script.
+# For profile photos. An old migration needs the storage schema too.
 [storage]
 enabled = true
 

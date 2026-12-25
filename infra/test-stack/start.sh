@@ -4,7 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-supabase start --workdir . -x postgrest,storage-api,imgproxy
+supabase start --workdir . -x postgrest,imgproxy
+# A stack that is already up is left as it is, also one from before it had Storage.
+docker inspect supabase_storage_graphbrain-test >/dev/null 2>&1 || {
+  echo 'The running test stack has no Storage. Run stack:stop (this deletes its data), then this again.' >&2
+  exit 1
+}
 supabase migration up --local --workdir .
 
 # The migration creates this role without a password.
