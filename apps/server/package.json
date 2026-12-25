@@ -4,10 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },
+  "dependencies": {
+    "@graphbrain/domain": "*",
+    "postgres": "^4.3.0"
+  },
   "devDependencies": {
+    "@types/node": "^20",
     "typescript": "^5",
     "vitest": "^4.1.10"
   }
