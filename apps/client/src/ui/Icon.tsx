@@ -1,0 +1,96 @@
+import type { ReactNode } from 'react'
+
+const PATHS = {
+  home: (
+    <><path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" /></>
+  ),
+  people: (
+    <><circle cx="6" cy="5.2" r="2.4" /><path d="M1.8 13c.2-2.6 1.9-4 4.2-4s4 1.4 4.2 4M10.4 3.1a2.3 2.3 0 0 1 0 4.2M11.8 9.4c1.5.5 2.3 1.8 2.4 3.6" /></>
+  ),
+  tree: (
+    <><rect x="5.7" y="2" width="4.6" height="3.4" rx="1" /><rect x="1.8" y="10.6" width="4.6" height="3.4" rx="1" /><rect x="9.6" y="10.6" width="4.6" height="3.4" rx="1" /><path d="M8 5.4V8M4.1 10.6V8h7.8v2.6" /></>
+  ),
+  gear: (
+    <><path d="M2 4.8h6.2M12 4.8h2M2 11.2h2M7.8 11.2H14" /><circle cx="10.1" cy="4.8" r="1.8" /><circle cx="5.9" cy="11.2" r="1.8" /></>
+  ),
+  search: (
+    <><circle cx="7" cy="7" r="4.4" /><path d="m10.4 10.4 3.1 3.1" /></>
+  ),
+  filter: (
+    <><path d="M2.2 4h11.6M4.4 8h7.2M6.6 12h2.8" /></>
+  ),
+  plus: (
+    <><path d="M8 3.2v9.6M3.2 8h9.6" /></>
+  ),
+  x: (
+    <><path d="m4 4 8 8M12 4l-8 8" /></>
+  ),
+  up: (
+    <><path d="m4 10 4-4 4 4" /></>
+  ),
+  down: (
+    <><path d="m4 6 4 4 4-4" /></>
+  ),
+  right: (
+    <><path d="m6 4 4 4-4 4" /></>
+  ),
+  updown: (
+    <><path d="m5 6 3-3 3 3M5 10l3 3 3-3" /></>
+  ),
+  check: (
+    <><path d="m3.4 8.4 3 3 6.2-6.6" /></>
+  ),
+  synced: (
+    <><circle cx="8" cy="8" r="5.8" /><path d="m5.5 8.2 1.8 1.8 3.3-3.7" /></>
+  ),
+  syncing: (
+    <><path d="M13.4 6.2A5.7 5.7 0 0 0 3 5.2M2.6 9.8A5.7 5.7 0 0 0 13 10.8M3 2.4v2.8h2.8M13 13.6v-2.8h-2.8" /></>
+  ),
+  offline: (
+    <><path d="M2 2l12 12M5.4 9.3A4.3 4.3 0 0 1 8 8.4c1 0 1.900.3 2.600.9M2.900 6.800A8 8 0 0 1 4.800 5.500M7.500 4.700a8 8 0 0 1 5.600 2.100M8 12h.01" /></>
+  ),
+  alert: (
+    <><path d="M8 2.400 14.200 13.200H1.800zM8 6.500v3M8 11.300h.01" /></>
+  ),
+  upload: (
+    <><path d="M8 10.500V3M5 5.800 8 2.800l3 3M2.800 10.500v2.700h10.400v-2.700" /></>
+  ),
+  moon: (
+    <><path d="M13.300 9.600A5.700 5.700 0 0 1 6.400 2.700a5.700 5.700 0 1 0 6.900 6.900z" /></>
+  ),
+  sun: (
+    <><circle cx="8" cy="8" r="2.700" /><path d="M8 1.600v1.200M8 13.200v1.200M1.600 8h1.200M13.200 8h1.200M3.500 3.500l.8.8M11.700 11.700l.8.8M12.500 3.500l-.8.8M4.300 11.700l-.8.8" /></>
+  ),
+  help: (
+    <><rect x="1.800" y="3.800" width="12.400" height="8.400" rx="1.600" /><path d="M4.500 6.500h.01M7 6.500h.01M9.500 6.500h.01M11.700 6.500h.01M5.200 9.500h5.600" /></>
+  ),
+  pencil: (
+    <><path d="M3 13l.6-2.800 7-7 2.200 2.200-7 7z" /></>
+  ),
+  shield: (
+    <><path d="M8 2 13 3.800v3.700c0 3.100-2 5.300-5 6.500-3-1.200-5-3.400-5-6.500V3.800z" /></>
+  ),
+  ban: (
+    <><circle cx="8" cy="8" r="5.700" /><path d="m4 4 8 8" /></>
+  ),
+  copy: (
+    <><rect x="5.500" y="5.500" width="8" height="8" rx="1.500" /><path d="M10.500 5.500V4A1.500 1.500 0 0 0 9 2.500H4A1.500 1.500 0 0 0 2.500 4v5A1.500 1.500 0 0 0 4 10.500h1.500" /></>
+  ),
+  menu: (
+    <><path d="M2.500 4.500h11M2.500 8h11M2.500 11.500h11" /></>
+  ),
+  mail: (
+    <><rect x="2" y="3.500" width="12" height="9" rx="1.500" /><path d="m2.500 4.500 5.500 4.300 5.500-4.300" /></>
+  ),
+} satisfies Record<string, ReactNode>
+
+export type IconName = keyof typeof PATHS
+
+/** Decoration only: the control it sits in carries the name. */
+export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
+  return (
+    <svg className={`ui-icon ${className}`} viewBox="0 0 16 16" aria-hidden="true">
+      {PATHS[name]}
+    </svg>
+  )
+}
