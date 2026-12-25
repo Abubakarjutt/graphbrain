@@ -54,9 +54,14 @@ const checkFailed = { code: '23514' }
 
 /**
  * Runs `first` and `second` in two open transactions on two connections, then
- * commits both. Returns the error of the second, or null if it went through.
+ * commits both. `then` is more work for the first, once the second is under way.
+ * Returns the error of the second, or null if it went through.
  */
-async function race(first: (db: Db) => Promise<unknown>, second: (db: Db) => Promise<unknown>) {
+async function race(
+  first: (db: Db) => Promise<unknown>,
+  second: (db: Db) => Promise<unknown>,
+  then?: (db: Db) => Promise<unknown>,
+) {
   const a = await sql.reserve()
   const b = await sql.reserve()
   try {
@@ -76,6 +81,7 @@ async function race(first: (db: Db) => Promise<unknown>, second: (db: Db) => Pro
       if (settled || row?.wait_event_type === 'Lock') break
       await new Promise((resolve) => setTimeout(resolve, 10))
     }
+    await then?.(a)
     await a`commit`
     const error = await outcome
     await b`commit` // rolls back if the second failed
@@ -376,6 +382,64 @@ describe('department_people', () => {
     await expectCopies(2)
     const titles = await sql`select title from department_people where org_id = ${orgId}`
     expect([...titles]).toEqual([{ title: 'New' }, { title: 'New' }])
+  })
+
+  // The email change is what Supabase Auth does. It does not try again after an error.
+  type Someone = { id: string; userId: string }
+  const changes: Record<string, (person: Someone, db: Db) => Promise<unknown>> = {
+    'a new title': ({ id }, db) => db`update memberships set title = 'New' where id = ${id}`,
+    'a new account email': ({ userId }, db) =>
+      db`update auth.users set email = ${uniqueEmail('new')} where id = ${userId}`,
+  }
+  const replace = (id: string, by: Someone, db: Db) =>
+    db`update department_members set membership_id = ${by.id} where id = ${id}`
+  const remove = (id: string, db: Db) => db`delete from department_members where id = ${id}`
+
+  describe.each(Object.entries(changes))('%s of a person', (_, change) => {
+    let old: Someone
+    let other: Someone
+    let id: string
+    beforeEach(async () => {
+      ;[old, other] = [await addMember(), await addMember()]
+      id = await link(await addDepartment(), old.id)
+    })
+    const changing = (person: () => Someone) => (db: Db) => change(person(), db)
+
+    it.each([
+      ['who is being replaced', () => old],
+      ['who takes the place', () => other],
+    ])('%s', async (_who, person) => {
+      expect(await race((db) => replace(id, other, db), changing(person))).toBeNull()
+      await expectCopies(1)
+      await replace(id, old, sql)
+      expect(await race(changing(person), (db) => replace(id, other, db))).toBeNull()
+      await expectCopies(1)
+      const [copy] = await sql`select membership_id from department_people where id = ${id}`
+      expect(copy).toEqual({ membership_id: other.id })
+    })
+
+    it('who is being removed', async () => {
+      expect(await race((db) => remove(id, db), changing(() => old))).toBeNull()
+      await expectCopies(0)
+      id = await link(await addDepartment(), old.id)
+      expect(await race(changing(() => old), (db) => remove(id, db))).toBeNull()
+      await expectCopies(0)
+    })
+
+    it('who is being removed from two departments, without a deadlock', async () => {
+      const second = await link(await addDepartment(), old.id)
+      const again = async () => {
+        await sql`delete from department_members where org_id = ${orgId}`
+        return [await link(await addDepartment(), old.id), await link(await addDepartment(), old.id)]
+      }
+      // The change goes through the copies in some order, so remove them in both.
+      expect(
+        await race((db) => remove(id, db), changing(() => old), (db) => remove(second, db)),
+      ).toBeNull()
+      const [x, y] = await again()
+      expect(await race((db) => remove(y!, db), changing(() => old), (db) => remove(x!, db))).toBeNull()
+      await expectCopies(0)
+    })
   })
 })
 
