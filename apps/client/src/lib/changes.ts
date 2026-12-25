@@ -1,6 +1,7 @@
 import type { WriteOp } from '@graphbrain/domain'
 import { useMemo } from 'react'
 import { useRows } from './rows'
+import { timezoneLabel } from './timezones'
 
 /** `old` is in the local queue only, for a removal from a department. */
 type Op = WriteOp & { old?: Record<string, unknown> }
@@ -12,11 +13,16 @@ export type Change = {
   departmentId?: string
   /** It is to the person's own profile, which all their companies share. */
   own?: true
+  /** Of a department that is not in the database, because creating it was refused. */
+  name?: string
   /** "Title changed" */
-  done: string
-  /** "Title not changed" */
-  refused: string
+  done: (names: Names) => string
+  /** What did not happen, with what was asked for: 'Title not changed to "QA Lead"'. */
+  refused: (names: Names) => string
 }
+
+/** Of people and departments by id. Undefined for those that are not on this device. */
+export type Names = (id: string | undefined) => string | undefined
 
 export const isAbout = (change: Pick<Change, 'membershipId' | 'own'>, person: { id: string; me: boolean }) =>
   change.own ? person.me : change.membershipId === person.id
@@ -24,14 +30,38 @@ export const isAbout = (change: Pick<Change, 'membershipId' | 'own'>, person: { 
 /** What the server did not take. */
 export type Refusal = { id: string; reason: string; changes: Change[] }
 
-const FIELDS: Record<string, Record<string, string>> = {
-  memberships: { title: 'Title', manager_membership_id: 'Line manager' },
-  profiles: { full_name: 'Name', timezone: 'Time zone', avatar_path: 'Photo' },
-  departments: { name: 'Name', parent_id: 'Place', lead_membership_id: 'Lead' },
-  orgs: { name: 'Company name', timezone: 'Company time zone', currency: 'Currency' },
-}
-
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
+
+type Field = { name: string; refused: (value: string | undefined, names: Names) => string }
+const words = (name: string, show = (value: string) => value): Field => ({
+  name,
+  refused: (value) => (value ? `${name} not changed to "${show(value)}"` : `${name} not removed`),
+})
+const HIDDEN_PERSON = 'somebody not shown to you'
+const HIDDEN_DEPARTMENT = 'a department not shown to you'
+const somebody = (name: string): Field => ({
+  name,
+  refused: (id, names) => (id ? `${name} not changed to ${names(id) ?? HIDDEN_PERSON}` : `${name} not removed`),
+})
+
+const FIELDS: Record<string, Record<string, Field>> = {
+  memberships: { title: words('Title'), manager_membership_id: somebody('Line manager') },
+  profiles: {
+    full_name: words('Name'),
+    timezone: words('Time zone', timezoneLabel),
+    avatar_path: { name: 'Photo', refused: (path) => (path ? 'Photo not changed' : 'Photo not removed') },
+  },
+  departments: {
+    name: words('Name'),
+    parent_id: {
+      name: 'Place',
+      refused: (id, names) =>
+        id ? `Not moved into ${names(id) ?? HIDDEN_DEPARTMENT}` : 'Not moved to the top level',
+    },
+    lead_membership_id: somebody('Lead'),
+  },
+  orgs: { name: words('Company name'), timezone: words('Company time zone', timezoneLabel), currency: words('Currency') },
+}
 
 type Known = {
   /** The person's own memberships, one per company. */
@@ -45,9 +75,14 @@ export function changesOf(op: Op, key: string, known: Known): Change[] {
   if (table === 'department_members') {
     const row = { ...known.link(id), ...op.old, ...data }
     const about = { key, membershipId: text(row.membership_id), departmentId: text(row.department_id) }
-    return op.op === 'DELETE'
-      ? [{ ...about, done: 'Removed from a department', refused: 'Not removed from a department' }]
-      : [{ ...about, done: 'Added to a department', refused: 'Not added to a department' }]
+    const [done, not] = op.op === 'DELETE' ? ['Removed from', 'Not removed from'] : ['Added to', 'Not added to']
+    return [
+      {
+        ...about,
+        done: (names) => `${done} ${names(about.departmentId) ?? HIDDEN_DEPARTMENT}`,
+        refused: (names) => `${not} ${names(about.departmentId) ?? HIDDEN_DEPARTMENT}`,
+      },
+    ]
   }
   const about =
     table === 'departments'
@@ -58,16 +93,24 @@ export function changesOf(op: Op, key: string, known: Known): Change[] {
           ? { membershipId: known.mine[0], own: true as const }
           : {}
   if (table === 'departments' && op.op === 'PUT') {
-    return [{ key, ...about, done: 'Department created', refused: 'Department not created' }]
+    return [
+      { key, ...about, name: text(data.name), done: () => 'Department created', refused: () => 'Department not created' },
+    ]
   }
   if (table === 'departments' && data.archived_at) {
-    return [{ key, ...about, done: 'Department archived', refused: 'Department not archived' }]
+    return [{ key, ...about, done: () => 'Department archived', refused: () => 'Department not archived' }]
   }
   return Object.keys(data)
     .filter((field) => FIELDS[table]?.[field])
     .map((field) => {
-      const name = FIELDS[table]![field]!
-      return { key: `${key}-${field}`, ...about, done: `${name} changed`, refused: `${name} not changed` }
+      const { name, refused } = FIELDS[table]![field]!
+      const value = text(data[field])
+      return {
+        key: `${key}-${field}`,
+        ...about,
+        done: () => `${name} changed`,
+        refused: (names) => refused(value, names),
+      }
     })
 }
 

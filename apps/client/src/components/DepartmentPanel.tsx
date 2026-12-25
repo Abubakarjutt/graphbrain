@@ -22,15 +22,13 @@ import {
   type Outcome,
 } from '../data/actions'
 import { companyPath, plural, useCompany } from '../lib/company'
-import { byName, NOT_SHOWN, useActor, withBelow, type Department, type Directory } from '../lib/directory'
+import { byName, useActor, withBelow, type Department, type Directory } from '../lib/directory'
 import { savedText, useDraft, useEditFocus } from '../lib/draft'
 import { useOffline } from '../lib/online'
+import { FormProblem } from './AuthPage'
 import { AboutChanges } from './ChangeLists'
 import { PeopleButtons } from './PersonPanel'
 import { PersonAvatar } from './PersonAvatar'
-
-const parentName = (department: Department) =>
-  department.path.at(-1) ?? (department.storedParentId ? NOT_SHOWN : 'Top level')
 
 /** One department: who leads it, what it is in, who is in it. Editing works offline. */
 export function DepartmentPanel({
@@ -177,7 +175,7 @@ export function DepartmentPanel({
             <option value="">Top level</option>
             {/* An archived one, until another is chosen. */}
             {draft.parent && !parents.some((one) => one.id === draft.parent) && (
-              <option value={draft.parent}>An archived department</option>
+              <option value={draft.parent}>{department.storedParentName}</option>
             )}
             {parents.map((one) => (
               <option key={one.id} value={one.id}>
@@ -218,12 +216,12 @@ export function DepartmentPanel({
             </dd>
             <dt>Inside</dt>
             <dd>
-              {department.parentId ? (
+              {department.parentId && department.parentId === department.storedParentId ? (
                 <button type="button" className="tag" onClick={() => onOpen(department.parentId!)}>
-                  {parentName(department)}
+                  {department.storedParentName}
                 </button>
               ) : (
-                parentName(department)
+                department.storedParentName
               )}
             </dd>
           </dl>
@@ -333,8 +331,9 @@ export function NewDepartmentDialog({
   const toast = useToast()
   const [name, setName] = useState('')
   const [parent, setParent] = useState(parentId ?? '')
-  const [error, setError] = useState<string>()
+  const [refused, setRefused] = useState<Extract<Outcome, { ok: false }> | null>(null)
   const field = useRef<HTMLInputElement>(null)
+  const inside = useRef<HTMLSelectElement>(null)
   const saving = useRef(false)
   async function create() {
     if (saving.current) return
@@ -342,8 +341,9 @@ export function NewDepartmentDialog({
     const outcome = await createDepartment(actor, { name, parentId: parent || null })
     saving.current = false
     if (!outcome.ok) {
-      setError(outcome.message)
-      field.current?.focus()
+      setRefused(outcome)
+      if (outcome.field === 'name') field.current?.focus()
+      if (outcome.field === 'parent') inside.current?.focus()
       return
     }
     onCreated(outcome.id)
@@ -367,23 +367,26 @@ export function NewDepartmentDialog({
         </>
       }
     >
+      <FormProblem>{refused && !refused.field && refused.message}</FormProblem>
       <Input
         ref={field}
         label="Name"
         autoComplete="off"
         value={name}
-        error={error}
+        error={refused?.field === 'name' ? refused.message : undefined}
         onChange={(e) => {
           setName(e.target.value)
-          setError(undefined)
+          setRefused(null)
         }}
       />
       <Select
+        ref={inside}
         label="Inside"
         value={parent}
+        error={refused?.field === 'parent' ? refused.message : undefined}
         onChange={(e) => {
           setParent(e.target.value)
-          setError(undefined)
+          setRefused(null)
         }}
       >
         <option value="">Top level</option>

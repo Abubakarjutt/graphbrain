@@ -61,7 +61,7 @@ const saved = (outcome: Outcome) => {
   return outcome
 }
 async function refused(outcome: Promise<Outcome>, message: RegExp) {
-  expect(await outcome).toEqual({ ok: false, message: expect.stringMatching(message) })
+  expect(await outcome).toMatchObject({ ok: false, message: expect.stringMatching(message) })
   expect(await ops()).toEqual([])
 }
 

@@ -576,6 +576,46 @@ describe('rules', () => {
   })
 })
 
+describe('the rules that the app also checks', () => {
+  const archived_at = '2026-12-25T10:00:00.000Z'
+
+  it('a department with open ones inside is not archived, until they are', async () => {
+    const parent = await addDepartment(orgId)
+    const child = randomUUID()
+    expect(await send(admin, [newDepartment(child, { parent_id: parent })])).toEqual(applied)
+    const [archiveParent, archiveChild] = [parent, child].map((id) => op('PATCH', 'departments', id, { archived_at }))
+    expect(await send(admin, [archiveParent])).toEqual(rejected('has_departments'))
+    expect((await department(parent))!.archived_at).toBeNull()
+    expect(await send(admin, [archiveChild, archiveParent])).toEqual(applied)
+  })
+
+  it('somebody deactivated becomes no lead, member or manager, but can stay one', async () => {
+    const gone = await addMember(orgId, 'member', 'deactivated')
+    const id = await addDepartment(orgId)
+    const { membershipId } = gone
+    for (const each of [
+      op('PATCH', 'departments', id, { lead_membership_id: membershipId }),
+      newDepartment(randomUUID(), { lead_membership_id: membershipId }),
+      addTo(id, membershipId),
+      op('PATCH', 'memberships', admin.membershipId, { manager_membership_id: membershipId }),
+    ]) {
+      expect(await send(admin, [each])).toEqual(rejected('deactivated'))
+    }
+    const old = await link(id, admin.membershipId)
+    expect(await send(admin, [op('PATCH', 'department_members', old, { membership_id: membershipId })])).toEqual(
+      rejected('deactivated'),
+    )
+    await sql`update departments set lead_membership_id = ${membershipId} where id = ${id}`
+    await sql`update memberships set manager_membership_id = ${membershipId} where id = ${admin.membershipId}`
+    expect(
+      await send(admin, [
+        op('PATCH', 'departments', id, { name: 'Renamed', lead_membership_id: membershipId }),
+        op('PATCH', 'memberships', admin.membershipId, { title: 'Boss', manager_membership_id: membershipId }),
+      ]),
+    ).toEqual(applied)
+  })
+})
+
 describe('archived departments', () => {
   const archive = (id: string) =>
     op('PATCH', 'departments', id, { archived_at: '2026-12-25T10:00:00.000Z' })

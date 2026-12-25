@@ -19,13 +19,22 @@ export type Actor = { db: CommonPowerSyncDatabase; userId: string; orgId: string
 export type Outcome =
   | { ok: true; id: string; changed: boolean }
   /** Nothing was written. `message` is for the person. */
-  | { ok: false; message: string }
+  | { ok: false; message: string; field?: 'name' | 'parent' }
 
-class Refused extends Error {}
+class Refused extends Error {
+  constructor(
+    message: string,
+    /** Where it is, for a form with more than one field. */
+    readonly field?: 'name' | 'parent',
+  ) {
+    super(message)
+  }
+}
 
 /**
- * One change to the local database, which works offline. The same rules as on the server, so
+ * One change to the local database, which works offline. It checks what the server checks, so
  * that most mistakes are told at once. The server has the last word: see write_rejections.
+ * Only here, nothing can be edited about somebody who has left.
  */
 async function change(
   { db, userId, orgId }: Actor,
@@ -43,7 +52,8 @@ async function change(
     })
     return { ok: true, ...done }
   } catch (error) {
-    if (error instanceof Refused || error instanceof TooLargeError || error instanceof SignedOutError) {
+    if (error instanceof Refused) return { ok: false, message: error.message, field: error.field }
+    if (error instanceof TooLargeError || error instanceof SignedOutError) {
       return { ok: false, message: error.message }
     }
     console.error('A change could not be saved:', error)
@@ -54,9 +64,9 @@ async function change(
 type Schema<T> = {
   safeParse(value: unknown): { success: true; data: T } | { success: false; error: { issues: { message: string }[] } }
 }
-function check<T>(schema: Schema<T>, value: unknown): T {
+function check<T>(schema: Schema<T>, value: unknown, field?: 'name'): T {
   const result = schema.safeParse(value)
-  if (!result.success) throw new Refused(result.error.issues[0]!.message)
+  if (!result.success) throw new Refused(result.error.issues[0]!.message, field)
   return result.data
 }
 
@@ -86,10 +96,10 @@ async function departmentsOf(tx: Transaction, orgId: string) {
   return new Map(rows.map((row) => [row.id, row]))
 }
 
-function openDepartment(departments: Map<string, Department>, id: string) {
+function openDepartment(departments: Map<string, Department>, id: string, field?: 'parent') {
   const department = departments.get(id)
-  if (!department) throw new Refused('This department no longer exists.')
-  if (department.archived_at) throw new Refused('This department is archived.')
+  if (!department) throw new Refused('This department no longer exists.', field)
+  if (department.archived_at) throw new Refused('This department is archived.', field)
   return department
 }
 
@@ -98,12 +108,12 @@ const parentsOf = <Row extends { id: string }>(rows: Iterable<Row>, parent: (row
 
 function checkPlace(departments: Map<string, Department>, id: string, parentId: string | null) {
   const parents = parentsOf(departments.values(), (row) => row.parent_id)
-  if (parentId !== null) openDepartment(departments, parentId)
+  if (parentId !== null) openDepartment(departments, parentId, 'parent')
   if (wouldCreateCycle(parents, id, parentId)) {
-    throw new Refused('A department cannot be inside itself or inside a department below it.')
+    throw new Refused('A department cannot be inside itself or inside a department below it.', 'parent')
   }
   if (depthAfterMove(parents, id, parentId) > MAX_DEPARTMENT_DEPTH) {
-    throw new Refused(`Departments can be at most ${MAX_DEPARTMENT_DEPTH} levels deep.`)
+    throw new Refused(`Departments can be at most ${MAX_DEPARTMENT_DEPTH} levels deep.`, 'parent')
   }
 }
 
@@ -113,7 +123,7 @@ export const createDepartment = (
 ): Promise<Outcome> =>
   change(actor, 'org.editStructure', async (tx) => {
     const id = crypto.randomUUID()
-    const checked = check(nameSchema, name)
+    const checked = check(nameSchema, name, 'name')
     checkPlace(await departmentsOf(tx, actor.orgId), id, parentId)
     await tx.execute('insert into departments (id, org_id, name, parent_id) values (?, ?, ?, ?)', [
       id,

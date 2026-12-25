@@ -26,5 +26,7 @@ export type RejectionCode =
   | 'too_deep'
   | 'last_admin'
   | 'archived'
+  | 'has_departments'
+  | 'deactivated'
   | 'not_found'
   | 'unknown_field'

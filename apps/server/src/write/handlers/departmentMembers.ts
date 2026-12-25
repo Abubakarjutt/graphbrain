@@ -4,6 +4,7 @@ import {
   findRow,
   readFields,
   Rejection,
+  requireActivePerson,
   requireOpenDepartment,
   requireRow,
   updateRow,
@@ -14,7 +15,7 @@ import {
 const putFields = z.strictObject({ org_id: uuid, department_id: uuid, membership_id: uuid })
 const patchFields = putFields.partial()
 
-type Row = { org_id: string; department_id: string }
+type Row = { org_id: string; department_id: string; membership_id: string }
 
 const TABLE = 'department_members'
 
@@ -42,6 +43,7 @@ export const departmentMembers: Handler = async (ctx, op) => {
           and membership_id = ${values.membership_id}`
       if (same) return
       await requireOpenDepartment(ctx, values.org_id, values.department_id)
+      await requireActivePerson(ctx, values.org_id, values.membership_id)
       await tx`insert into department_members ${tx({ id: op.id, ...values })}`
       return
     }
@@ -53,6 +55,9 @@ export const departmentMembers: Handler = async (ctx, op) => {
   if (orgId && orgId !== row.org_id) throw new Rejection('invalid')
   if (values.department_id && values.department_id !== row.department_id) {
     await requireOpenDepartment(ctx, row.org_id, values.department_id)
+  }
+  if (values.membership_id && values.membership_id !== row.membership_id) {
+    await requireActivePerson(ctx, row.org_id, values.membership_id)
   }
   await updateRow(ctx, TABLE, op.id, values)
 }

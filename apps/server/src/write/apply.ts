@@ -46,6 +46,8 @@ const messages: Record<RejectionCode, string> = {
   too_deep: 'Departments can be at most 6 levels deep.',
   last_admin: 'A company needs at least one active admin.',
   archived: 'This department is archived.',
+  has_departments: 'Move or archive the departments inside it first.',
+  deactivated: 'This person is deactivated.',
   not_found: 'This no longer exists.',
   unknown_field: 'This version of the app sent something the server does not accept.',
 }

@@ -71,7 +71,7 @@ test('shows what the server refused, and why, until it is dismissed', async ({ p
   await expect(row(page, 'Cat Moss')).toContainText('Bob Ray')
   await expect(row(page, 'Bob Ray')).not.toContainText('Cat Moss')
   await expect(row(page, 'Bob Ray')).toContainText('Designer') // the other change was fine
-  await expect(panel(page).getByText('Line manager not changed.')).toBeVisible()
+  await expect(panel(page).getByText('Line manager not changed to Cat Moss.')).toBeVisible()
   await page.keyboard.press('Escape')
   await badge(page).click()
   const details = page.getByRole('dialog', { name: 'Sync status' })
@@ -79,7 +79,7 @@ test('shows what the server refused, and why, until it is dismissed', async ({ p
   await expect(details.getByRole('listitem')).toContainText('Line manager not changed')
   await details.getByRole('button', { name: 'Open person' }).click()
   await panel(page).getByRole('button', { name: 'Dismiss' }).click()
-  await expect(panel(page).getByText('Line manager not changed.')).toHaveCount(0)
+  await expect(panel(page).getByText('Line manager not changed to Cat Moss.')).toHaveCount(0)
   await expect(badge(page)).toHaveText('Synced')
 })
 
@@ -107,6 +107,15 @@ test('uploads a photo, which stays after a reload', async ({ page, context }) =>
   expect(profile!.avatar_path).toMatch(new RegExp(`^${ann.id}/.+\\.jpg$`))
   await page.reload()
   await expect(row(page, 'Ann Lee').locator('img')).toHaveJSProperty('naturalWidth', 160)
+  const files = async () => (await sql`select name from storage.objects where name like ${`${ann.id}/%`}`).map((f) => f.name)
+  await page.keyboard.press('e')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  const current = async () => (await sql`select avatar_path from profiles where id = ${ann.id}`)[0]!.avatar_path
+  await expect.poll(current).not.toBe(profile!.avatar_path)
+  await expect.poll(files).toEqual([await current()]) // the old file goes when the new one is in use
+  await page.keyboard.press('Escape')
   await context.setOffline(true)
   await expect(badge(page)).toHaveText('Offline')
   await page.keyboard.press('e')

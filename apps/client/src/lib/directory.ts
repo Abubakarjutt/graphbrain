@@ -18,6 +18,8 @@ export type Department = {
   parentId: string | null
   /** As it is stored: this one may be archived, or not on this device. */
   storedParentId: string | null
+  /** For people: "Old (archived)", "Not shown to you", "Top level". */
+  storedParentName: string
   leadId: string | null
   leadName: string | null
   /** Active people, by name. */
@@ -149,6 +151,12 @@ export function build(
     return found
   }
 
+  function parentName({ parent_id }: DepartmentRow) {
+    if (parent_id === null) return 'Top level'
+    const parent = rows.get(parent_id)
+    return parent ? `${parent.name}${parent.archived_at ? ' (archived)' : ''}` : NOT_SHOWN
+  }
+
   const shown = departmentRows.filter((row) => !row.archived_at)
   const sameName = groupBy(shown, (row) => row.name)
   const departments = shown
@@ -161,6 +169,7 @@ export function build(
         label: sameName.get(row.name)!.length > 1 ? [...path, row.name].join(' / ') : row.name,
         parentId: over[0]?.id ?? null,
         storedParentId: row.parent_id,
+        storedParentName: parentName(row),
         leadId: row.lead,
         leadName: row.lead && (names.get(row.lead) ?? NOT_SHOWN),
         people: [],

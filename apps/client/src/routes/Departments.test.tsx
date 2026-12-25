@@ -58,6 +58,30 @@ it('tolerates parents and leads that are archived, missing or in a loop', async 
   ])
 })
 
+it('names an archived parent, and says when one is not shown', async () => {
+  const { user } = await departments('hr', '/b', [
+    department('a', 'Old', null, { archived_at: '2026-01-01T00:00:00Z' }),
+    department('b', 'Below it', 'a'),
+    department('c', 'Orphan', 'hidden'),
+  ])
+  expect(panel().getByText('Old (archived)')).toBeTruthy()
+  await user.click(screen.getByRole('treeitem', { name: /Orphan/ }))
+  expect(await panel().findByText('Not shown to you')).toBeTruthy()
+})
+
+it('marks the field that is wrong in a new department', async () => {
+  const deep = [2, 3, 4, 5, 6].map((n) => department(`e${n}`, `Level ${n}`, n === 2 ? 'd1' : `e${n - 1}`))
+  const { user } = await departments('hr', '', [...seed, ...deep])
+  await user.click(screen.getByRole('button', { name: 'New department' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'New department' }))
+  await user.selectOptions(dialog.getByLabelText('Inside'), 'Level 6')
+  await user.type(dialog.getByLabelText('Name'), 'Deep{Enter}')
+  expect(await dialog.findByText('Departments can be at most 6 levels deep.')).toBeTruthy()
+  expect(dialog.getByLabelText('Inside').getAttribute('aria-invalid')).toBe('true')
+  expect(dialog.getByLabelText('Name').getAttribute('aria-invalid')).toBeNull()
+  expect(document.activeElement).toBe(dialog.getByLabelText('Inside'))
+})
+
 it.each(['finance', 'member', 'guest'] as const)('a %s can only look', async (role) => {
   const { user } = await departments(role, '/d1')
   expect(screen.queryByRole('button', { name: 'New department' })).toBeNull()

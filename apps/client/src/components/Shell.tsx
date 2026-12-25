@@ -3,6 +3,7 @@ import { Icon, IconButton, type IconName } from '@graphbrain/ui'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { CompanyContext, companyPath, useCompanies, useCompaniesComplete, type Company } from '../lib/company'
+import { useOldPhotoCleanup } from '../lib/oldPhoto'
 import { useOffline } from '../lib/online'
 import { lastCompany, useSingleKeys } from '../lib/settings'
 import { useShortcuts } from '../lib/shortcuts'
@@ -96,6 +97,7 @@ function Shell({ company }: { company: Company }) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [menu])
 
+  useOldPhotoCleanup(company.userId)
   const offline = useOffline()
   const canInvite = can(company.role, 'people.invite')
   const goAndAsk = (asked: AskedOfPeople) => {

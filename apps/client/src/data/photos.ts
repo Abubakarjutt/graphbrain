@@ -3,6 +3,8 @@ import type { Session } from './session'
 
 const TIMEOUT_MS = 20_000
 const AT_ONCE = 6
+const RETRY_MS = 30_000
+const RETRIES = 5
 
 type Deps = { supabaseUrl: string; publishableKey: string; session: Session; fetch?: typeof fetch }
 
@@ -16,6 +18,7 @@ export class Photos {
   /** Object URLs. Null while loading, or when there was no photo. */
   #urls = new Map<string, string | null>()
   #waiting: string[] = []
+  #failures = new Map<string, number>()
   #loading = 0
   #listeners = new Set<() => void>()
 
@@ -57,13 +60,29 @@ export class Photos {
     const urls = this.#urls
     try {
       const res = await this.#send('GET', `authenticated/avatars/${path}`)
-      if (!res.ok) return // it was replaced, or is not for this person
+      if (res.status === 400 || res.status === 404) return // it was replaced, or is not for this person
+      if (!res.ok) {
+        if (urls === this.#urls) this.#retry(path)
+        return
+      }
       const blob = await res.blob()
       if (urls !== this.#urls) return // signed out meanwhile
       this.#keep(path, blob)
     } catch {
       urls.delete(path)
     }
+  }
+
+  /** The server has trouble. Asks again in a while, but not for ever. */
+  #retry(path: string) {
+    const urls = this.#urls
+    const failures = (this.#failures.get(path) ?? 0) + 1
+    this.#failures.set(path, failures)
+    urls.delete(path)
+    if (failures > RETRIES) return
+    setTimeout(() => {
+      if (urls === this.#urls) this.want(path)
+    }, RETRY_MS)
   }
 
   #keep(path: string, blob: Blob) {
@@ -89,6 +108,7 @@ export class Photos {
     for (const url of this.#urls.values()) if (url) URL.revokeObjectURL(url)
     this.#urls = new Map()
     this.#waiting = []
+    this.#failures.clear()
   }
 
   #send(method: 'GET' | 'POST' | 'DELETE', path: string, body?: Blob) {

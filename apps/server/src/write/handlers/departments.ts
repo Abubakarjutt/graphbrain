@@ -7,6 +7,7 @@ import {
   nullableUuid,
   readFields,
   Rejection,
+  requireActivePerson,
   requireOpenDepartment,
   requireRow,
   updateRow,
@@ -33,7 +34,12 @@ const putFields = z.strictObject({
   archived_at: nullableTime.default(null),
 })
 
-type Row = { org_id: string; parent_id: string | null }
+type Row = {
+  org_id: string
+  parent_id: string | null
+  lead_membership_id: string | null
+  archived_at: Date | null
+}
 
 export const departments: Handler = async (ctx, op) => {
   if (op.op === 'DELETE') throw new Rejection('forbidden') // they are archived instead
@@ -43,6 +49,7 @@ export const departments: Handler = async (ctx, op) => {
     const row = await findRow<Row>(ctx, 'departments', op.id)
     if (!row) {
       if (values.parent_id) await requireOpenDepartment(ctx, orgId, values.parent_id)
+      if (values.lead_membership_id) await requireActivePerson(ctx, orgId, values.lead_membership_id)
       await ctx.tx`insert into departments ${ctx.tx({ id: op.id, org_id: orgId, ...values })}`
       // Clients may set archived_at in an update only.
       if (archived_at) await updateRow(ctx, 'departments', op.id, { archived_at })
@@ -56,6 +63,14 @@ export const departments: Handler = async (ctx, op) => {
   if (orgId && orgId !== row.org_id) throw new Rejection('invalid')
   if (values.parent_id && values.parent_id !== row.parent_id && values.parent_id !== op.id) {
     await requireOpenDepartment(ctx, row.org_id, values.parent_id)
+  }
+  if (values.lead_membership_id && values.lead_membership_id !== row.lead_membership_id) {
+    await requireActivePerson(ctx, row.org_id, values.lead_membership_id)
+  }
+  if (values.archived_at && !row.archived_at) {
+    const inside = await ctx.tx`select from departments
+      where org_id = ${row.org_id} and parent_id = ${op.id} and archived_at is null limit 1`
+    if (inside.length > 0) throw new Rejection('has_departments')
   }
   await updateRow(ctx, 'departments', op.id, values)
 }

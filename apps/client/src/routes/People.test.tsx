@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Role } from '@graphbrain/domain'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { company, person, setOnline, setupApp } from '../../test/app'
 
@@ -203,16 +203,55 @@ it('shows what the server refused, and why, until it is dismissed', async () => 
         user_id: 'ann',
         message: 'This would make a loop.',
         payload: JSON.stringify({
-          ops: [{ op: 'PATCH', table: 'memberships', id: 'p2', data: { manager_membership_id: 'p9' } }],
+          ops: [{ op: 'PATCH', table: 'memberships', id: 'p2', data: { manager_membership_id: 'p1' } }],
         }),
       },
     ],
   ])
-  const note = (await panel().findByText('Line manager not changed.')).closest('.panel-note') as HTMLElement
+  const text = 'Line manager not changed to Sunniva Aldergate.'
+  const note = (await panel().findByText(text)).closest('.panel-note') as HTMLElement
   expect(note.textContent).toContain('This would make a loop.')
   await user.click(within(note).getByRole('button', { name: 'Dismiss' }))
-  await waitFor(() => expect(panel().queryByText('Line manager not changed.')).toBeNull())
+  await waitFor(() => expect(panel().queryByText(text)).toBeNull())
   expect(await db().get("select dismissed_at is not null as gone from write_rejections where id = 'r1'")).toEqual({ gone: 1 })
+})
+
+it('says what was typed in each refused change', async () => {
+  const refusal = (id: string, op: object): Row => [
+    'write_rejections',
+    { id, user_id: 'ann', message: `Reason ${id}.`, created_at: `2026-01-0${id}`, payload: JSON.stringify({ ops: [op] }) },
+  ]
+  const patch = (table: string, id: string, data: object) => ({ op: 'PATCH', table, id, data })
+  const added = { department_id: 'new', membership_id: 'p2' }
+  const { user } = await people('hr', '', [
+    refusal('1', patch('memberships', 'p2', { title: 'QA Lead', manager_membership_id: 'hidden' })),
+    refusal('2', patch('memberships', 'p2', { title: null, manager_membership_id: null })),
+    refusal('3', patch('profiles', 'ann', { full_name: 'Ann Low', timezone: 'America/New_York', avatar_path: 'x' })),
+    refusal('4', patch('departments', 'd1', { name: 'Studio', parent_id: 'd2', lead_membership_id: 'p1' })),
+    refusal('5', patch('departments', 'd1', { parent_id: null, lead_membership_id: null })),
+    refusal('6', { op: 'PUT', table: 'departments', id: 'new', data: { name: 'Research', org_id: 'o1' } }),
+    refusal('7', { op: 'PUT', table: 'department_members', id: 'x', data: added }),
+    refusal('8', { op: 'DELETE', table: 'department_members', id: 'p2-d2' }),
+  ])
+  const { syncStateStore } = await import('../data/status')
+  act(() => syncStateStore.set({ kind: 'attention', count: 8 }))
+  await user.click(screen.getByRole('button', { name: 'Needs attention' }))
+  const details = within(screen.getByRole('dialog', { name: 'Sync status' }))
+  await details.findByText('Research')
+  const items = details.getAllByRole('listitem').map((item) => [
+    item.querySelector('b')!.textContent,
+    item.querySelector('.changes-what')?.textContent,
+  ])
+  expect(items.reverse()).toEqual([
+    ['Philippa Dunn', 'Title not changed to "QA Lead", Line manager not changed to somebody not shown to you'],
+    ['Philippa Dunn', 'Title not removed, Line manager not removed'],
+    ['Ann Lee', 'Name not changed to "Ann Low", Time zone not changed to "America/New York", Photo not changed'],
+    ['Design', 'Name not changed to "Studio", Not moved into Sales, Lead not changed to Sunniva Aldergate'],
+    ['Design', 'Not moved to the top level, Lead not removed'],
+    ['Research', 'Department not created'],
+    ['Philippa Dunn', 'Not added to Research'],
+    ['Philippa Dunn', 'Not removed from Sales'],
+  ])
 })
 
 it('tolerates a manager and departments a guest cannot see', async () => {
@@ -257,6 +296,36 @@ describe('what the server does', () => {
     })
     await user.click(dialog.getByRole('button', { name: 'Done' }))
     expect(screen.getByRole('button', { name: /^Invited/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('stops sending invitations when asked, and reports once what went out', async () => {
+    const { user, backend } = await people('hr')
+    await user.keyboard('i')
+    const dialog = within(await screen.findByRole('dialog', { name: 'Invite people' }))
+    backend.api = () => {
+      if (backend.requests.length === 2) dialog.getByRole('button', { name: /Cancel|Stop/ }).click()
+      return { status: 201, body: { id: `n${backend.requests.length}`, expiresAt: inDays(7) } }
+    }
+    await user.type(dialog.getByLabelText('Email addresses'), 'a@example.com b@example.com c@example.com d@example.com')
+    await user.click(dialog.getByRole('button', { name: 'Send 4 invitations' }))
+    expect(await screen.findByText('2 invitations sent')).toBeTruthy()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(backend.requests).toHaveLength(2)
+    expect(document.querySelector('dialog')).toBeNull()
+  })
+
+  it('sends no more invitations once the page is left', async () => {
+    const { user, backend } = await people('hr')
+    await user.keyboard('i')
+    const dialog = within(await screen.findByRole('dialog', { name: 'Invite people' }))
+    backend.api = () => {
+      cleanup()
+      return { status: 201, body: { id: 'n1', expiresAt: inDays(7) } }
+    }
+    await user.type(dialog.getByLabelText('Email addresses'), 'a@example.com b@example.com')
+    await user.click(dialog.getByRole('button', { name: 'Send 2 invitations' }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(backend.requests).toHaveLength(1)
   })
 
   it('changes a role, and deactivates only after asking', async () => {

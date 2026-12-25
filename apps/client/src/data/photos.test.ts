@@ -55,6 +55,26 @@ it('loads each photo once, and again only after a lost connection', async () => 
   expect(sent).toHaveLength(2)
 })
 
+it.each([
+  [404, 1],
+  [400, 1],
+  [429, 2],
+  [500, 2],
+])('after status %i it is asked for %i times', async (status, times) => {
+  vi.useFakeTimers()
+  try {
+    answer = async () => new Response('{}', { status })
+    photos.want('bob/1.jpg')
+    await vi.advanceTimersByTimeAsync(10)
+    answer = async () => new Response(new Blob(['x']))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(sent).toHaveLength(times)
+  } finally {
+    vi.useRealTimers()
+  }
+  if (times === 2) await vi.waitFor(() => expect(photos.url('bob/1.jpg')).toBeTruthy())
+})
+
 it('forgets everything at sign-out, also what was still loading', async () => {
   let finish = (_: Response) => {}
   answer = () => new Promise((resolve) => (finish = resolve))

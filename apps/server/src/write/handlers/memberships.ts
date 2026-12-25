@@ -5,6 +5,7 @@ import {
   nullableUuid,
   readFields,
   Rejection,
+  requireActivePerson,
   requireRow,
   updateRow,
   type Handler,
@@ -18,7 +19,15 @@ const fields = z
 export const memberships: Handler = async (ctx, op) => {
   if (op.op !== 'PATCH') throw new Rejection('forbidden')
   const values = readFields(op, fields)
-  const row = await requireRow<{ org_id: string }>(ctx, 'memberships', op.id)
+  const row = await requireRow<{ org_id: string; manager_membership_id: string | null }>(
+    ctx,
+    'memberships',
+    op.id,
+  )
   authorize(ctx, row.org_id, 'org.editStructure')
+  const { manager_membership_id: manager } = values
+  if (manager && manager !== row.manager_membership_id && manager !== op.id) {
+    await requireActivePerson(ctx, row.org_id, manager)
+  }
   await updateRow(ctx, 'memberships', op.id, values)
 }

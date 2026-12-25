@@ -124,3 +124,10 @@ export async function requireOpenDepartment(ctx: WriteContext, orgId: string, id
   if (department.org_id !== orgId) throw new Rejection('not_found')
   if (department.archived_at) throw new Rejection('archived')
 }
+
+/** Nobody who has left gets a department or a report, or leads one. They can keep what they have. */
+export async function requireActivePerson(ctx: WriteContext, orgId: string, id: string) {
+  const person = await requireRow<{ org_id: string; status: string }>(ctx, 'memberships', id)
+  if (person.org_id !== orgId) throw new Rejection('not_found')
+  if (person.status !== 'active') throw new Rejection('deactivated')
+}

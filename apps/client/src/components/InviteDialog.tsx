@@ -37,6 +37,14 @@ function OpenInviteDialog({ directory, onClose, onSent }: Props) {
   const [busy, setBusy] = useState(false)
   /** Those that went out before one failed. */
   const sent = useRef<Sent[]>([])
+  /** Asked for by the person, or because the page is left. What is on its way still goes out. */
+  const stop = useRef(false)
+  const [stopping, setStopping] = useState(false)
+  const left = useRef(false)
+  useEffect(() => {
+    left.current = stop.current = false
+    return () => void (left.current = stop.current = true)
+  }, [])
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (error) field.current?.focus()
@@ -54,6 +62,19 @@ function OpenInviteDialog({ directory, onClose, onSent }: Props) {
     if (taken) return `${taken} is already in the company or has an open invitation.`
   }
 
+  /** Says what went out, once. */
+  function finish() {
+    if (left.current) return
+    if (sent.current.length > 0) onSent(sent.current)
+    else onClose()
+  }
+
+  function leave() {
+    if (!busy) return finish()
+    stop.current = true
+    setStopping(true)
+  }
+
   async function send() {
     if (busy) return
     setProblem(null)
@@ -61,23 +82,26 @@ function OpenInviteDialog({ directory, onClose, onSent }: Props) {
     setError(mistake)
     if (mistake) return field.current?.focus()
     setBusy(true)
-    let left = emails
+    setStopping(false)
+    stop.current = false
+    let rest = emails
     try {
       for (const email of emails) {
+        if (stop.current) break
         const { id } = await api.request<{ id: string }>('POST', `/orgs/${company.id}/invitations`, {
           email,
           role,
           ...(department ? { departmentId: department } : {}),
         })
         sent.current.push({ id, email })
-        left = left.filter((other) => other !== email)
+        rest = rest.filter((other) => other !== email)
       }
-      onSent(sent.current)
+      finish()
     } catch (failure) {
       // Only those that did not go out stay in the field.
-      setText(left.join(', '))
-      const done = emails.length - left.length
-      setProblem(`${done ? `${done} sent. ` : ''}${left[0]}: ${problemText(failure)}`)
+      setText(rest.join(', '))
+      const done = emails.length - rest.length
+      setProblem(`${done ? `${done} sent. ` : ''}${rest[0]}: ${problemText(failure)}`)
       setBusy(false)
     }
   }
@@ -87,16 +111,12 @@ function OpenInviteDialog({ directory, onClose, onSent }: Props) {
       open
       title="Invite people"
       initialFocus={field}
-      onClose={() => {
-        if (busy) return
-        if (sent.current.length > 0) onSent(sent.current)
-        else onClose()
-      }}
+      onClose={leave}
       onSubmit={() => void send()}
       footer={
         <>
-          <Button variant="quiet" onClick={() => (sent.current.length > 0 ? onSent(sent.current) : onClose())}>
-            {sent.current.length > 0 ? 'Done' : 'Cancel'}
+          <Button variant="quiet" busy={stopping && busy} onClick={leave}>
+            {busy ? (stopping ? 'Stopping…' : 'Stop') : sent.current.length > 0 ? 'Done' : 'Cancel'}
           </Button>
           <OnlineOnly reason={INVITING_NEEDS}>
             <Button type="submit" variant="primary" tip="Send (⌘↩)" busy={busy}>
