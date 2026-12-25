@@ -92,6 +92,7 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
       className="ui-dialog"
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
+      onSubmit={(e) => e.stopPropagation()} // a form around the dialog in React's tree
       onMouseDown={onMouseDown}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return // a file input's
@@ -111,7 +112,6 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
-            e.stopPropagation() // a form around the dialog in React's tree
             onSubmit()
           }}
         >

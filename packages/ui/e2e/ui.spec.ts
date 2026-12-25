@@ -221,3 +221,28 @@ test('focus stays in the list when its last person goes', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'People' })).toBeFocused()
   await expect(page.getByRole('heading', { name: 'No active people' })).toBeVisible()
 })
+
+test("a caller's own form in a dialog does not submit the panel around it", async ({ page }) => {
+  await openPeople(page)
+  await page.locator('tbody tr').first().click()
+  await button(page, 'Edit').click()
+  await page.getByRole('textbox', { name: 'Note' }).press('Enter')
+  // The panel's own message would have replaced this one.
+  await expect(page.locator('.ui-toast')).toHaveText('Note saved')
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Full name').press('Enter')
+  await expect(page.locator('.ui-toast')).toContainText('Panel saved')
+})
+
+test('a row that a dialog gave focus back to can be removed without losing focus', async ({ page }) => {
+  await openPeople(page)
+  const id = (n: number) => page.locator('tbody tr').nth(n).getAttribute('data-id')
+  const [third, fourth] = [await id(2), await id(3)]
+  await page.locator('tbody tr').nth(2).focus()
+  await page.evaluate(() => window.invite())
+  await expect(page.getByLabel('Email addresses')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(focusedRow(page)).toHaveAttribute('data-id', third!)
+  await page.evaluate((gone) => window.setPeople((all) => all.filter((p) => p.id !== gone)), third)
+  await expect(focusedRow(page)).toHaveAttribute('data-id', fourth!)
+})

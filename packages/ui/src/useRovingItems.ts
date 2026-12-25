@@ -105,11 +105,13 @@ export function useRovingItems<E extends HTMLElement>(
     if (openIsHere) find(openId)?.scrollIntoView({ block: 'nearest' })
   }, [openId, openIsHere])
 
-  // React sends no blur for a removed element, so `focused` still names it afterwards.
+  /** Just before this update. Not from focus events: React drops those that happen in an update. */
   const focused = useRef<string | null>(null)
   const wasInView = useRef(false)
   const watcher = createElement(BeforeUpdate, {
     run() {
+      const active = document.activeElement
+      focused.current = active && container.current?.contains(active) ? idOf(active) : null
       const item = focused.current !== null && find(focused.current)?.getBoundingClientRect()
       const view = scroller.current?.getBoundingClientRect()
       wasInView.current = Boolean(item && view && item.bottom > view.top && item.top < view.bottom)
@@ -121,7 +123,6 @@ export function useRovingItems<E extends HTMLElement>(
     shownIds.current = ids
     const id = focused.current
     if (id !== null && !ids.includes(id)) {
-      focused.current = null
       if (document.activeElement === document.body) focusItem()
     } else if (id !== null && changed && wasInView.current) {
       find(id)?.scrollIntoView({ block: 'nearest' }) // it may have been sorted elsewhere
@@ -164,12 +165,7 @@ export function useRovingItems<E extends HTMLElement>(
     props: {
       onFocus: (e: FocusEvent<E>) => {
         const id = idOf(e.target)
-        if (id === null) return // the empty list, or a dialog that an item renders
-        focused.current = id
-        setWanted(id)
-      },
-      onBlur: () => {
-        focused.current = null
+        if (id !== null) setWanted(id) // null: the empty list, or a dialog that an item renders
       },
       onClick: (e: MouseEvent<E>) => {
         const target = e.target as Element

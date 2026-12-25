@@ -81,11 +81,10 @@ export function SidePanel({
     const el = panel.current!
     const opener = document.activeElement
     return () => {
-      const active = document.activeElement
-      // Safari does not focus a button that is clicked, so the focus may be nowhere.
-      if (active !== document.body && !el.contains(active)) return
+      // After the commit: focus that was in here, or in a dialog that closed with it, is then nowhere.
       queueMicrotask(() => {
         if (el.isConnected) return // StrictMode's second run
+        if (document.activeElement !== document.body) return
         if (latest.current.returnFocus) latest.current.returnFocus()
         else if (opener instanceof HTMLElement) opener.focus()
       })

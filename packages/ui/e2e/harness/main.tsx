@@ -53,6 +53,7 @@ declare global {
     /** Stand for changes that sync brings while the person does something else. */
     setPeople: (change: (all: Person[]) => Person[]) => void
     toast: (text: string) => void
+    invite: () => void
   }
 }
 
@@ -65,10 +66,11 @@ function People() {
   useEffect(() => {
     window.setPeople = setPeople
     window.toast = toast
+    window.invite = () => setDialog('invite')
   }, [toast])
   const [sort, setSort] = useState<Sort>({ key: 'name', direction: 'ascending' })
   const [openId, setOpenId] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<'invite' | 'deactivate' | null>(null)
+  const [dialog, setDialog] = useState<'invite' | 'deactivate' | 'note' | null>(null)
   const [error, setError] = useState<string>()
   const rows = useMemo(() => {
     const key = sort.key as keyof Person
@@ -115,14 +117,48 @@ function People() {
             onStep={(by) => setOpenId((rows[index + by] ?? open).id)}
             onClose={() => setOpenId(null)}
             returnFocus={() => table.current?.focusRow()}
+            onSubmit={() => toast('Panel saved')}
             footer={
               <>
-                <Button icon="pencil">Edit</Button>
+                <Button icon="pencil" onClick={() => setDialog('note')}>Edit</Button>
                 <Button icon="ban" onClick={() => setDialog('deactivate')}>Deactivate</Button>
               </>
             }
           >
             <Input label="Full name" defaultValue={open.name} key={open.id} />
+            <Dialog
+              open={dialog === 'deactivate'}
+              title={`Deactivate ${open?.name}?`}
+              onClose={() => setDialog(null)}
+              footer={
+                <>
+                  <Button variant="quiet" onClick={() => setDialog(null)}>Keep active</Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      setDialog(null)
+                      setOpenId(null)
+                      setPeople(people.filter((p) => p.id !== openId))
+                      toast(`${open?.name} deactivated`)
+                    }}
+                  >
+                    Deactivate
+                  </Button>
+                </>
+              }
+            >
+              <p>They lose access, and the company's data is removed from their devices at the next sync.</p>
+            </Dialog>
+            <Dialog open={dialog === 'note'} title="Add a note" onClose={() => setDialog(null)} footer={<Button>Done</Button>}>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  toast('Note saved')
+                }}
+              >
+                <Input label="Note" />
+              </form>
+            </Dialog>
           </SidePanel>
         )}
       </div>
@@ -144,30 +180,6 @@ function People() {
           <option>Member</option>
           <option>HR</option>
         </Select>
-      </Dialog>
-      <Dialog
-        open={dialog === 'deactivate'}
-        title={`Deactivate ${open?.name}?`}
-        onClose={() => setDialog(null)}
-        returnFocus={() => table.current?.focusRow()}
-        footer={
-          <>
-            <Button variant="quiet" onClick={() => setDialog(null)}>Keep active</Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setDialog(null)
-                setOpenId(null)
-                setPeople(people.filter((p) => p.id !== openId))
-                toast(`${open?.name} deactivated`)
-              }}
-            >
-              Deactivate
-            </Button>
-          </>
-        }
-      >
-        <p>They lose access, and the company's data is removed from their devices at the next sync.</p>
       </Dialog>
     </>
   )
