@@ -218,3 +218,25 @@ describe('Connector as the authenticator', () => {
     expect(await one.resolveCredentials()).toBe(second)
   })
 })
+
+describe('a sign-in while an upload is refused', () => {
+  it('is kept, and used for the next attempt', async () => {
+    const { backend, session, connector, db } = await setup()
+    await addDepartment(db, 'a')
+    const fresh = grant('ann')
+    backend.answers = [{ status: 401 }, { status: 401 }]
+    const send = backend.fetch
+    let sent = 0
+    backend.fetch = async (input, init) => {
+      const res = await send(input, init)
+      if (String(input).endsWith('/sync/transactions') && (sent += 1) === 2) await session.adopt(fresh)
+      return res
+    }
+    const one = connector()
+    await expect(one.upload({ database: db })).rejects.not.toBeInstanceOf(SignInNeededError)
+    expect(session.signInNeeded).toBe(false)
+    await one.upload({ database: db })
+    expect(backend.uploads.at(-1)!.token).toBe(fresh.access_token)
+    expect(await queued(db)).toEqual([])
+  })
+})

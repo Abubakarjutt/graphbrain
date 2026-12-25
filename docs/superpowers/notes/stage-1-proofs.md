@@ -78,6 +78,7 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 
 - **WebKit delays small updates over HTTP.** It holds back a short streamed response until more follows, here until the service's keepalive after 20 seconds: a first sync of a few rows took 18 to 20 seconds, over WebSocket 0.1. The client uses `connectionMethod: 'web-socket'` on WebKit. Measured in Playwright's WebKit 26.5, not in Safari.
 - **Private windows in WebKit have no OPFS**, so the database does not open there.
+- **Playwright's WebKit shares one OPFS between profiles**, also temporary ones. Tests must delete their own files and search for unique text.
 
 ### To check by hand: Safari
 

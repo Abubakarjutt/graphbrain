@@ -121,10 +121,11 @@ export class Connector implements Authenticator {
 
   async #send(upload: Upload, abort?: AbortSignal): Promise<200 | 400 | 413> {
     const { session, userId } = this.#deps
-    const token = await session.accessToken(userId)
+    let token = await session.accessToken(userId)
     let res = await this.#post(upload, token, abort)
     if (res.status === 401) {
-      res = await this.#post(upload, await session.refresh(userId, token), abort)
+      token = await session.refresh(userId, token)
+      res = await this.#post(upload, token, abort)
     }
     switch (res.status) {
       case 200: {
@@ -140,8 +141,8 @@ export class Connector implements Authenticator {
       case 413:
         return res.status
       case 401:
-        await session.requireSignIn(userId)
-        throw new SignInNeededError()
+        if (await session.requireSignIn(userId, token)) throw new SignInNeededError()
+        throw new TemporaryError('The sign-in changed while this was sent.')
       case 426:
         this.#updateRequired = true
         for (const listener of [...this.#listeners]) listener()

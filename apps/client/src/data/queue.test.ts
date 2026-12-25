@@ -1,6 +1,6 @@
 import { MAX_TRANSACTION_OPS } from '@graphbrain/domain'
 import { describe, expect, it } from 'vitest'
-import { addDepartment, device, queued } from '../../test/db'
+import { addDepartment, device, queued, rootPage } from '../../test/db'
 import {
   nextUpload,
   pendingChanges,
@@ -104,7 +104,7 @@ describe('rescueQueue and restoreQueue', () => {
 
     const fresh = disk.open('new.db')
     await fresh.init()
-    await restoreQueue(fresh, (await rescueQueue(old))!)
+    await restoreQueue(fresh, await rescueQueue(old))
     const moved = (await nextUpload(fresh))!
     expect(moved.body).toEqual(sent)
     await moved.complete()
@@ -113,5 +113,74 @@ describe('rescueQueue and restoreQueue', () => {
     expect(next.body.ops.map((op) => op.id)).toEqual(['b'])
     expect(await fresh.getAll('select reason from unsent_changes')).toEqual([{ reason: 'invalid' }])
     expect(await queued(fresh)).toEqual(['b', 'c'])
+  })
+  it.each(['upload_ids', 'unsent_changes'])('keeps the queue when only %s is damaged', async (table) => {
+    const disk = await device()
+    const old = disk.open('old.db')
+    await addDepartment(old, 'a')
+    const page = await rootPage(old, `ps_data_local__${table}`)
+    await old.close()
+    await disk.damage('old.db', [page])
+    const again = disk.open('old.db')
+    await again.init()
+    const rescued = await rescueQueue(again)
+    expect(rescued.lost).toBe('partly')
+    const fresh = disk.open('new.db')
+    await restoreQueue(fresh, rescued)
+    expect(await queued(fresh)).toEqual(['a'])
+  })
+
+  it('keeps the changes around a damaged page, and never queues half of one', async () => {
+    const disk = await device()
+    const old = disk.open('old.db')
+    const ids = Array.from({ length: 60 }, (_, n) => `d${String(n).padStart(2, '0')}`)
+    for (let n = 0; n < ids.length; n += 2) {
+      await writeChanges(old, async (tx) => {
+        for (const id of ids.slice(n, n + 2)) {
+          await tx.execute('insert into departments (id, org_id, name) values (?, ?, ?)', [
+            id,
+            'o',
+            'x'.repeat(300),
+          ])
+        }
+      })
+    }
+    const pages = await old.getAll<{ pageno: number }>(
+      "select pageno from dbstat where name = 'ps_crud' and pagetype = 'leaf' order by path",
+    )
+    expect(pages.length).toBeGreaterThan(3)
+    await old.close()
+    await disk.damage('old.db', [pages[2]!.pageno])
+    const again = disk.open('old.db')
+    await again.init()
+    const rescued = await rescueQueue(again)
+    expect(rescued.lost).toBe('partly')
+
+    const fresh = disk.open('new.db')
+    await restoreQueue(fresh, rescued)
+    const kept = await queued(fresh)
+    expect(kept).toEqual(expect.arrayContaining(['d00', 'd01', 'd58', 'd59']))
+    expect(kept.length % 2).toBe(0)
+    for (const id of kept) {
+      const n = ids.indexOf(id)
+      expect(kept).toContain(ids[n % 2 ? n - 1 : n + 1])
+    }
+    // What was next to the gap may be half a change: shown to its author, not sent.
+    const aside = await fresh.getAll<{ reason: string; payload: string }>('select * from unsent_changes')
+    expect(aside.length).toBeGreaterThan(0)
+    expect(aside.every(({ reason }) => reason === 'incomplete')).toBe(true)
+    expect(JSON.parse(aside[0]!.payload).ops[0].data.name).toBe('x'.repeat(300))
+  })
+
+  it('says when nothing could be read', async () => {
+    const disk = await device()
+    const old = disk.open('old.db')
+    await addDepartment(old, 'a')
+    const page = await rootPage(old, 'ps_crud')
+    await old.close()
+    await disk.damage('old.db', [page])
+    const again = disk.open('old.db')
+    await again.init()
+    expect(await rescueQueue(again)).toMatchObject({ lost: 'all', queue: [] })
   })
 })

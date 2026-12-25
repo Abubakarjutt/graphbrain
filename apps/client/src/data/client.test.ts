@@ -10,11 +10,11 @@ import {
   memoryStorage,
   memoryTokenStore,
 } from '../../test/backend'
-import { addDepartment, device, queued } from '../../test/db'
+import { addDepartment, device, queued, rootPage } from '../../test/db'
 import { createStore } from './browser'
 import { DataClient } from './client'
 import { dbFilename } from './db'
-import { nextUpload } from './queue'
+import { nextUpload, writeChanges } from './queue'
 import { Session } from './session'
 import type { SyncState } from './status'
 
@@ -56,9 +56,9 @@ async function setup() {
       remove: async (file) => {
         removed.push(file)
         await disk.remove(file)
-        return true
+        return !(await disk.list()).includes(file)
       },
-      removeAll: async () => {},
+      list: () => disk.list(),
       storageStatus: async () => 'persistent',
       fetch: backend.fetch,
       lock,
@@ -66,7 +66,7 @@ async function setup() {
     clients.push(client)
     return { session, client }
   }
-  return { ...tab(), tab, disk, backend, clock, removed }
+  return { ...tab(), tab, disk, backend, clock, removed, storage, tokens }
 }
 
 function openDb(client: DataClient): CommonPowerSyncDatabase {
@@ -109,7 +109,7 @@ describe('DataClient', () => {
     await client.start()
     const db = openDb(client)
     await addDepartment(db, 'a')
-    await session.requireSignIn('ann')
+    await session.requireSignIn('ann', await session.accessToken('ann'))
     await vi.waitFor(() => expect(client.state.get()).toMatchObject({ signInNeeded: true }))
     await vi.waitFor(() =>
       expect(client.syncState.get()).toEqual({ kind: 'attention', count: 1 }),
@@ -186,12 +186,14 @@ describe('signOut', () => {
     await session.adopt(grant('ann'))
     await client.start()
     const breakDb = () => {
-      openDb(client).disconnectAndClear = async () => {
+      openDb(client).writeTransaction = async () => {
         throw new Error('disk I/O error')
       }
     }
     breakDb()
-    expect(await client.signOut({ discardPending: false })).toEqual({ done: true, pending: 0 })
+    expect(await client.signOut({ discardPending: false })).toEqual({ done: false, pending: null })
+    expect(removed).toEqual([])
+    expect(await client.signOut({ discardPending: true })).toMatchObject({ done: true })
     expect(removed).toContain(dbFilename('ann', 0))
     expect(client.state.get()).toEqual({ phase: 'signed_out' })
 
@@ -201,8 +203,105 @@ describe('signOut', () => {
     disk.remove = async () => {
       throw new Error('in use')
     }
-    await expect(client.signOut({ discardPending: false })).rejects.toThrow('could not be deleted')
+    await expect(client.signOut({ discardPending: true })).rejects.toThrow('could not be deleted')
     expect(session.account).toBeNull()
+  })
+
+  it('keeps a change that another tab saves at the last moment', async () => {
+    const { client, session, tab } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    const other = tab()
+    await other.client.start()
+    const db = openDb(client)
+    const late = () => addDepartment(openDb(other.client), 'late')
+    const clear = db.disconnectAndClear.bind(db)
+    db.disconnectAndClear = async (options) => {
+      await late()
+      await clear(options)
+    }
+    const write = db.writeTransaction.bind(db)
+    db.writeTransaction = async (...args) => {
+      db.writeTransaction = write
+      await late()
+      return write(...args) as never
+    }
+    expect(await client.signOut({ discardPending: false })).toEqual({ done: false, pending: 1 })
+    expect(await queued(db)).toEqual(['late'])
+    expect(session.account?.userId).toBe('ann')
+  })
+
+  it('never signs out the next person, who signed in while it waited', async () => {
+    const { client, session, tab } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    const other = tab()
+    await other.client.start()
+    const db = openDb(other.client)
+    const get = db.get.bind(db)
+    db.get = async (...args) => {
+      db.get = get
+      const result = await get(...args)
+      await client.signOut({ discardPending: false })
+      await session.adopt(grant('bob'))
+      return result as never
+    }
+    await other.client.signOut({ discardPending: false })
+    expect(session.account?.userId).toBe('bob')
+  })
+
+  it('makes later writes of a tab that has not noticed fail instead of losing them', async () => {
+    const { client, session, tab } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    const other = tab()
+    await other.client.start()
+    const db = openDb(other.client)
+    expect(await client.signOut({ discardPending: false })).toEqual({ done: true, pending: 0 })
+    await expect(
+      writeChanges(db, (tx) => tx.execute("insert into departments (id, name) values ('a', 'n')")),
+    ).rejects.toThrow('signed out')
+  })
+
+  it('lets the same person write again when the old file could not be deleted', async () => {
+    const { client, session, disk } = await setup()
+    disk.remove = async () => {}
+    await session.adopt(grant('ann'))
+    await client.start()
+    await client.signOut({ discardPending: false })
+    await session.adopt(grant('ann'))
+    await vi.waitFor(() => expect(client.state.get().phase).toBe('open'))
+    const db = openDb(client)
+    await writeChanges(db, (tx) =>
+      tx.execute("insert into departments (id, org_id, name) values ('a', 'o', 'n')"),
+    )
+    expect(await queued(db)).toEqual(['a'])
+  })
+
+  it('is finished by the next start when the app closed after clearing', async () => {
+    const { client, session, tab, disk } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    session.clear = async () => {
+      throw new Error('the app closed')
+    }
+    await expect(client.signOut({ discardPending: false })).rejects.toThrow('the app closed')
+    const again = tab()
+    await again.client.start()
+    expect(again.client.state.get()).toEqual({ phase: 'signed_out' })
+    expect(again.session.account).toBeNull()
+    expect(await disk.list()).toEqual([])
+  })
+
+  it('does not leave the sync state of the last person', async () => {
+    const { client, session } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    await addDepartment(openDb(client), 'a')
+    await session.requireSignIn('ann', await session.accessToken('ann'))
+    await vi.waitFor(() => expect(client.syncState.get().kind).toBe('attention'))
+    await client.signOut({ discardPending: true })
+    expect(client.syncState.get()).toEqual({ kind: 'syncing' })
   })
 
   it('closes the other tabs too', async () => {
@@ -236,14 +335,29 @@ describe('a damaged database', () => {
     }
   }
 
+  /** An account whose file has bad pages where these tables are. */
+  async function damaged(...tables: string[]) {
+    const all = await setup()
+    await all.session.adopt(grant('ann'))
+    await all.client.start()
+    await addDepartment(openDb(all.client), 'a')
+    await nextUpload(openDb(all.client))
+    const pages = await Promise.all(tables.map((table) => rootPage(openDb(all.client), table)))
+    await all.client.stop()
+    await all.disk.damage(dbFilename('ann', 0), pages)
+    return { ...all, ...all.tab() }
+  }
+
   it('is replaced, with the queue and its transaction ids kept', async () => {
     const { client, session, disk, removed, tab } = await setup()
     await session.adopt(grant('ann'))
     await client.start()
     await addDepartment(openDb(client), 'a')
     const sent = (await nextUpload(openDb(client)))!.body
+    const page = await rootPage(openDb(client), 'ps_data__orgs')
     await client.stop()
 
+    await disk.damage(dbFilename('ann', 0), [page])
     disk.open = breakFirst(disk.open, 'database disk image is malformed') as typeof disk.open
     const again = tab()
     await again.client.start()
@@ -253,17 +367,19 @@ describe('a damaged database', () => {
     expect(removed).toContain(dbFilename('ann', 0))
   })
 
-  it('is replaced while the app runs when syncing finds the damage', async () => {
-    const { client, session } = await setup()
-    await session.adopt(grant('ann'))
-    await client.start()
-    const db = openDb(client)
-    await addDepartment(db, 'a')
+  const report = (db: CommonPowerSyncDatabase, message: string) => {
     const sdk = db as unknown as {
       iterateListeners(fn: (listener: { statusChanged?: (status: unknown) => void }) => void): void
     }
-    const downloadError = new Error('database disk image is malformed')
+    const downloadError = new Error(message)
     sdk.iterateListeners((listener) => listener.statusChanged?.({ downloadError }))
+  }
+
+  it('is replaced while the app runs when syncing finds the damage', async () => {
+    const { client } = await damaged('ps_data__orgs')
+    await client.start()
+    const db = openDb(client)
+    report(db, 'database disk image is malformed')
     await vi.waitFor(() =>
       expect(client.state.get()).toMatchObject({ phase: 'open', recovery: { queueLost: false } }),
     )
@@ -271,15 +387,89 @@ describe('a damaged database', () => {
     expect(await queued(openDb(client))).toEqual(['a'])
   })
 
-  it('says so when the queue could not be read, and keeps the file until sign-out', async () => {
-    const { client, session, disk, removed } = await setup()
+  it.each([
+    'malformed JSON',
+    'not a database', // what the SDK's SQLite says about a closed connection
+    'The server answered: database disk image is malformed',
+  ])('is not assumed when a healthy one reports "%s"', async (message) => {
+    const { client, session, removed } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    const db = openDb(client)
+    report(db, message)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(openDb(client)).toBe(db)
+    expect(session.account?.generation).toBe(0)
+    expect(removed).toEqual([])
+  })
+
+  it('warns about a lost queue until that is acknowledged, also after a restart', async () => {
+    const { client, session, disk, removed, tab } = await setup()
     await session.adopt(grant('ann'))
     await writeFile(disk.path(dbFilename('ann', 0)), 'not SQLite at all '.repeat(1000))
     await client.start()
-    expect(client.state.get()).toMatchObject({ phase: 'open', recovery: { queueLost: true } })
+    expect(client.state.get()).toMatchObject({ phase: 'open', recovery: { queueLost: 'all' } })
+    await client.stop()
+
+    const again = tab()
+    await again.client.start()
+    expect(again.client.state.get()).toMatchObject({ recovery: { queueLost: 'all' } })
+    expect(await again.client.signOut({ discardPending: false })).toEqual({
+      done: false,
+      pending: 0,
+      queueLost: 'all',
+    })
     expect(removed).not.toContain(dbFilename('ann', 0))
-    await client.signOut({ discardPending: false })
+    await again.session.adopt(grant('ann')) // signing in again is no answer
+    expect(again.session.account?.queueLost).toBe('all')
+
+    await again.client.dismissRecovery()
+    expect(again.client.state.get()).toMatchObject({ phase: 'open', recovery: null })
+    expect(await again.client.signOut({ discardPending: false })).toEqual({ done: true, pending: 0 })
     expect(removed).toContain(dbFilename('ann', 0))
+    expect(await disk.list()).toEqual([])
+  })
+
+  it('does not stop a sign-out that discards', async () => {
+    const { client, session, disk } = await damaged('ps_crud', 'ps_data_local__unsent_changes')
+    // Opens, because nothing read the bad pages yet.
+    disk.open = ((open) => (file?: string) => {
+      const db = open(file)
+      const getAll = db.getAll.bind(db)
+      db.getAll = (sql: string, ...rest) =>
+        sql.includes('ps_crud limit 1') ? (Promise.resolve([]) as never) : getAll(sql, ...rest)
+      return db
+    })(disk.open) as typeof disk.open
+    await client.start()
+    expect(session.account?.generation).toBe(0)
+    expect(await client.signOut({ discardPending: true })).toEqual({ done: true, pending: null })
+    expect(session.account).toBeNull()
+    expect(await disk.list()).toEqual([])
+  })
+
+  it('is replaced when a sign-out that may not discard finds the damage', async () => {
+    const { client, session } = await damaged('ps_data_local__unsent_changes')
+    await client.start()
+    expect(await client.signOut({ discardPending: false })).toEqual({ done: false, pending: null })
+    expect(session.account).toMatchObject({ generation: 1, queueLost: 'partly' })
+    expect(await queued(openDb(client))).toEqual(['a'])
+  })
+
+  it('is recovered from the start when the last attempt stopped halfway', async () => {
+    const { client, session, disk } = await damaged('ps_data__orgs')
+    disk.open = breakFirst(disk.open, 'database disk image is malformed') as typeof disk.open
+    // Left by that attempt, and still in use.
+    const left = disk.open(dbFilename('ann', 1))
+    await left.init().catch(() => {})
+    await addDepartment(left, 'a')
+    disk.open = breakFirst(disk.open, 'database disk image is malformed') as typeof disk.open
+    const remove = disk.remove
+    disk.remove = async (file) => {
+      if (file !== dbFilename('ann', 1)) await remove(file)
+    }
+    await client.start()
+    expect(await queued(openDb(client))).toEqual(['a'])
+    expect(session.account?.generation).toBe(2)
   })
 
   it('is left alone when it only could not be opened', async () => {
@@ -292,5 +482,76 @@ describe('a damaged database', () => {
     expect(removed).toEqual([])
     await client.retry()
     expect(client.state.get().phase).toBe('open')
+  })
+})
+
+describe('the account record', () => {
+  it('keeps the files when it is gone, and finds them after signing in', async () => {
+    const { client, session, disk, removed, storage, tab } = await setup()
+    await session.adopt(grant('ann'))
+    session.useGeneration('ann', 2)
+    await client.start()
+    await addDepartment(openDb(client), 'a')
+    await client.stop()
+    storage.clear()
+
+    const again = tab()
+    await again.client.start()
+    expect(again.client.state.get()).toEqual({ phase: 'signed_out' })
+    expect(removed).toEqual([])
+    expect(await disk.list()).toEqual([dbFilename('ann', 2)])
+    await again.session.adopt(grant('ann'))
+    await vi.waitFor(() => expect(again.client.state.get().phase).toBe('open'))
+    expect(await queued(openDb(again.client))).toEqual(['a'])
+  })
+
+  it.each(['{"userId":', '{"userId":7}', 'null'])(
+    'is not taken for a sign-out when it cannot be read: %s',
+    async (json) => {
+      const { client, session, removed, storage, tab } = await setup()
+      await session.adopt(grant('ann'))
+      await client.start()
+      await addDepartment(openDb(client), 'a')
+      await client.stop()
+      storage.setItem('graphbrain.account', json)
+
+      const again = tab()
+      await again.client.start()
+      expect(again.client.state.get()).toMatchObject({ phase: 'failed', userId: null })
+      expect(await again.client.signOut({ discardPending: false })).toEqual({
+        done: false,
+        pending: null,
+      })
+      expect(removed).toEqual([])
+      await again.session.adopt(grant('ann'))
+      await vi.waitFor(() => expect(again.client.state.get().phase).toBe('open'))
+      expect(await queued(openDb(again.client))).toEqual(['a'])
+    },
+  )
+
+  it('can be given up with all data when it cannot be read', async () => {
+    const { client, session, storage, disk } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    await client.stop()
+    storage.setItem('graphbrain.account', '{')
+    await client.start()
+    expect(await client.signOut({ discardPending: true })).toEqual({ done: true, pending: null })
+    expect(client.state.get()).toEqual({ phase: 'signed_out' })
+    expect(await disk.list()).toEqual([])
+    expect(storage.length).toBe(0)
+  })
+
+  it('survives a disconnect that fails', async () => {
+    const { client, session } = await setup()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await session.adopt(grant('ann'))
+    await client.start()
+    openDb(client).disconnect = async () => {
+      throw new Error('disconnect failed')
+    }
+    await session.requireSignIn('ann', await session.accessToken('ann'))
+    await vi.waitFor(() => expect(log).toHaveBeenCalled())
+    log.mockRestore()
   })
 })

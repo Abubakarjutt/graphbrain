@@ -1,4 +1,5 @@
 import { browserLock, type Lock } from './browser'
+import type { Lost } from './queue'
 
 /** Where the tokens are kept, as one opaque string. The desktop app supplies its own. */
 export interface TokenStore {
@@ -9,6 +10,7 @@ export interface TokenStore {
 
 const TOKENS_KEY = 'graphbrain.tokens'
 const ACCOUNT_KEY = 'graphbrain.account'
+const DELETE_KEY = 'graphbrain.delete'
 
 export const webTokenStore: TokenStore = {
   get: async () => localStorage.getItem(TOKENS_KEY),
@@ -36,6 +38,13 @@ export class OtherAccountError extends Error {
   }
 }
 
+/** Somebody is signed in, but who cannot be read. This is not the same as signed out. */
+export class AccountUnreadableError extends Error {
+  constructor() {
+    super('The saved sign-in on this device cannot be read. Sign in again with the same account.')
+  }
+}
+
 /** Supabase Auth refused, for example a wrong password. */
 export class AuthError extends Error {
   constructor(
@@ -58,8 +67,13 @@ export type Account = {
   email: string
   lastContactAt: number
   signInNeeded: boolean
-  /** Which database file is in use. Goes up when a damaged one is replaced. */
-  generation: number
+  /**
+   * Which database file is in use. Goes up when a damaged one is replaced. Null after a
+   * sign-in, until the files on the device have been looked at.
+   */
+  generation: number | null
+  /** Changes that a damaged database lost, until the person has acknowledged it. */
+  queueLost?: Lost
 }
 
 export type SessionDeps = {
@@ -98,16 +112,34 @@ export class Session {
     }
   }
 
+  /** Null when signed out. Throws AccountUnreadableError when the record is broken. */
   get account(): Account | null {
     const json = this.#deps.storage.getItem(ACCOUNT_KEY)
-    return json ? (JSON.parse(json) as Account) : null
+    if (json === null) return null
+    const account = parse<Account>(json)
+    if (typeof account?.userId !== 'string' || typeof account.lastContactAt !== 'number') {
+      throw new AccountUnreadableError()
+    }
+    return { ...account, generation: account.generation ?? null }
+  }
+
+  #accountIfReadable(): Account | null {
+    try {
+      return this.account
+    } catch {
+      return null
+    }
   }
 
   get signInNeeded(): boolean {
-    const { account } = this
+    const account = this.#accountIfReadable()
     if (!account) return true
     const { lastContactAt, signInNeeded } = account
     return signInNeeded || sessionNeedsSignIn(new Date(lastContactAt), new Date(this.#deps.now()))
+  }
+
+  get queueLost(): Lost {
+    return this.#accountIfReadable()?.queueLost ?? false
   }
 
   /** Called when the account changes, also from another tab after `followOtherTabs`. */
@@ -131,6 +163,10 @@ export class Session {
    */
   async accessToken(userId: string): Promise<string> {
     const tokens = await this.#readTokens(userId)
+    if (!tokens) {
+      if (await this.requireSignIn(userId, null)) throw new SignInNeededError()
+      return this.accessToken(userId) // somebody just signed in
+    }
     if (tokens.expiresAt - this.#deps.now() > EXPIRY_MARGIN_MS) return tokens.access
     return this.refresh(userId, tokens.access)
   }
@@ -139,6 +175,10 @@ export class Session {
   refresh(userId: string, stale: string): Promise<string> {
     return this.#deps.lock('session', async () => {
       const tokens = await this.#readTokens(userId)
+      if (!tokens) {
+        await this.#dropTokens(userId)
+        throw new SignInNeededError()
+      }
       if (tokens.access !== stale) return tokens.access // another tab was faster
       let grant: Grant
       try {
@@ -148,7 +188,7 @@ export class Session {
         if (!grant.access_token) throw new Error('This was not an answer from Supabase Auth.')
       } catch (error) {
         if (error instanceof AuthError && [400, 401, 403].includes(error.status)) {
-          await this.requireSignIn(userId)
+          await this.#dropTokens(userId)
           throw new SignInNeededError()
         }
         throw error
@@ -161,13 +201,28 @@ export class Session {
 
   /** Records that the server knows this session, which starts the 14 days again. */
   noteContact() {
-    const { account } = this
+    const account = this.#accountIfReadable()
     const now = this.#deps.now()
     if (!account || this.signInNeeded || now - account.lastContactAt < CONTACT_INTERVAL_MS) return
     this.#saveAccount({ ...account, lastContactAt: now })
   }
 
-  async requireSignIn(userId: string) {
+  /**
+   * For when the server refused the token `refused`, or there is none (null). False, with
+   * nothing changed, when the tokens are others by now: a late answer must not undo a new sign-in.
+   */
+  requireSignIn(userId: string, refused: string | null): Promise<boolean> {
+    return this.#deps.lock('session', async () => {
+      const tokens = await this.#storedTokens()
+      const current = tokens?.userId === userId ? tokens.access : null
+      if (current !== refused) return false
+      await this.#dropTokens(userId)
+      return true
+    })
+  }
+
+  /** Under the session lock. */
+  async #dropTokens(userId: string) {
     if (this.account?.userId !== userId) return
     await this.#deps.tokens.clear()
     const { account } = this // another tab may have signed out in the meantime
@@ -184,47 +239,86 @@ export class Session {
   async adopt(grant: Grant) {
     await this.#deps.lock('session', async () => {
       const claims = readClaims(grant.access_token)
-      const { account } = this
-      if (account && account.userId !== claims.sub) throw new OtherAccountError(account.email)
+      const account = await this.#accountFor(claims.sub)
       await this.#saveTokens(grant)
       this.#saveAccount({
         userId: claims.sub,
         email: claims.email ?? '',
         lastContactAt: this.#deps.now(),
         signInNeeded: false,
-        generation: account?.generation ?? 0,
+        generation: account?.generation ?? null,
+        ...(account?.queueLost ? { queueLost: account.queueLost } : {}),
       })
     })
     this.#notify()
   }
 
-  useGeneration(userId: string, generation: number) {
-    const { account } = this
-    if (account?.userId === userId) this.#saveAccount({ ...account, generation })
+  /** The account that signs in again, or null for a new one. Throws if it is somebody else's turn. */
+  async #accountFor(userId: string): Promise<Account | null> {
+    try {
+      const { account } = this
+      if (account && account.userId !== userId) throw new OtherAccountError(account.email)
+      return account
+    } catch (error) {
+      // The tokens also tell whose device this is.
+      const known = error instanceof AccountUnreadableError && (await this.#storedTokens())
+      if (known && known.userId === userId) return null
+      throw error
+    }
   }
 
-  /** Forgets the account. Works offline; then the server keeps the session until it ends by itself. */
-  async clear() {
+  /** A loss stays recorded when a later replacement loses nothing. */
+  useGeneration(userId: string, generation: number, queueLost: Lost = false) {
+    const { account } = this
+    if (account?.userId !== userId) return
+    const lost = account.queueLost === 'all' ? 'all' : queueLost || account.queueLost
+    this.#saveAccount({ ...account, generation, ...(lost ? { queueLost: lost } : {}) })
+  }
+
+  acknowledgeLoss() {
+    const { account } = this
+    if (!account?.queueLost) return
+    this.#saveAccount({ ...account, queueLost: false })
+    this.#notify()
+  }
+
+  /** Database files of accounts that signed out. Any other file may hold unsent changes. */
+  get filesToDelete(): string[] {
+    const files = parse<string[]>(this.#deps.storage.getItem(DELETE_KEY))
+    return Array.isArray(files) ? files : []
+  }
+
+  setFilesToDelete(files: string[]) {
+    const { storage } = this.#deps
+    if (files.length === 0) storage.removeItem(DELETE_KEY)
+    else storage.setItem(DELETE_KEY, JSON.stringify([...new Set(files)]))
+  }
+
+  /**
+   * Forgets the account, and records which files are to be deleted for it. Works offline;
+   * then the server keeps the session until it ends by itself.
+   */
+  async clear(files: string[] = []) {
     await this.#deps.lock('session', async () => {
-      const json = await this.#deps.tokens.get()
-      // The account first: with it, other tabs would take missing tokens for a refused sign-in.
+      const tokens = await this.#storedTokens()
+      if (files.length > 0) this.setFilesToDelete([...this.filesToDelete, ...files])
+      // Before the tokens: with it, other tabs would take missing tokens for a refused sign-in.
       this.#deps.storage.removeItem(ACCOUNT_KEY)
       await this.#deps.tokens.clear()
-      if (!json) return
-      const { access } = JSON.parse(json) as Tokens
-      void this.#request('logout?scope=local', {}, access).catch(() => {})
+      if (tokens) void this.#request('logout?scope=local', {}, tokens.access).catch(() => {})
     })
     this.#notify()
   }
 
-  async #readTokens(userId: string): Promise<Tokens> {
+  async #storedTokens(): Promise<Tokens | null> {
+    return parse<Tokens>(await this.#deps.tokens.get())
+  }
+
+  /** Null when that user is signed in, but without tokens. */
+  async #readTokens(userId: string): Promise<Tokens | null> {
     if (this.account?.userId !== userId || this.signInNeeded) throw new SignInNeededError()
-    const json = await this.#deps.tokens.get()
-    const tokens = json ? (JSON.parse(json) as Tokens) : null
-    if (tokens?.userId === userId) return tokens
-    // Also when another tab just changed the account, which requireSignIn checks.
-    await this.requireSignIn(userId)
-    throw new SignInNeededError()
+    const tokens = await this.#storedTokens()
+    return tokens?.userId === userId ? tokens : null
   }
 
   async #saveTokens(grant: Grant) {
@@ -260,6 +354,14 @@ export class Session {
     if (res.ok) return (res.status === 204 ? null : await res.json()) as T
     const problem = (await res.json().catch(() => ({}))) as { error_code?: string; msg?: string }
     throw new AuthError(res.status, problem.error_code, problem.msg ?? 'Sign-in failed. Try again.')
+  }
+}
+
+function parse<T>(json: string | null): T | null {
+  try {
+    return json === null ? null : (JSON.parse(json) as T)
+  } catch {
+    return null
   }
 }
 

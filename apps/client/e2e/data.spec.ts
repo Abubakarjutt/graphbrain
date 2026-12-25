@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
-import { createAdmin, network, sql, type Person } from './stack'
+import { createAdmin, createdIds, network, sql, type Person } from './stack'
 
 type Network = Awaited<ReturnType<typeof network>>
 
@@ -13,6 +13,20 @@ const test = base.extend<{ net: Network; uploads: string[]; open: () => Promise<
     const profile = await mkdtemp(join(tmpdir(), 'graphbrain-profile-'))
     const context = await playwright[browserName].launchPersistentContext(profile, { baseURL })
     await use(context)
+    // All of these WebKit profiles share one OPFS, so the files would pile up in it.
+    const page = await blankPage(context)
+    for (const other of context.pages()) if (other !== page) await other.close()
+    await page.evaluate(async (ids) => {
+      const root = await navigator.storage.getDirectory()
+      const folder = await root.getDirectoryHandle('powersync').catch(() => null)
+      for (const directory of folder ? [root, folder] : [root]) {
+        const names: string[] = []
+        for await (const name of directory.keys()) names.push(name)
+        for (const name of names.filter((one) => ids.some((id) => one.includes(id)))) {
+          await directory.removeEntry(name, { recursive: true }).catch(() => {})
+        }
+      }
+    }, createdIds.splice(0))
     await context.close()
     await rm(profile, { recursive: true, force: true })
   },
@@ -40,6 +54,14 @@ const test = base.extend<{ net: Network; uploads: string[]; open: () => Promise<
     })
   },
 })
+
+/** A page of the same origin that does not run the app. */
+async function blankPage(context: BrowserContext) {
+  const page = await context.newPage()
+  await page.route('/', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
+  await page.goto('/')
+  return page
+}
 
 test.afterAll(() => sql.end())
 
@@ -218,18 +240,16 @@ test('a refused change needs attention until it is dismissed', async ({ open }) 
 
 test('a damaged database is replaced and downloaded again', async ({ open }) => {
   const ann = await createAdmin('Acme')
+  const marker = `Design-${randomUUID()}`
   const page = await open()
   await signIn(page, ann)
-  await add(page, ann, 'Design')
-  await expect.poll(() => onServer(ann)).toEqual(['Design'])
+  await add(page, ann, marker)
+  await expect.poll(() => onServer(ann)).toEqual([marker])
   await expect(sync(page)).toHaveText('synced')
   const context = page.context()
   await page.close()
 
-  // A page that does not run the app, so that nothing holds the file.
-  const other = await context.newPage()
-  await other.route('/', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
-  await other.goto('/')
+  const other = await blankPage(context) // so that nothing holds the file
   await other.evaluate(async (userId) => {
     // In a worker: WebKit has no createWritable.
     const work = `onmessage = async ({ data }) => {
@@ -267,7 +287,20 @@ test('a damaged database is replaced and downloaded again', async ({ open }) => 
 
   const again = await open()
   await expect(phase(again)).toHaveText('open')
-  await expect(again.getByTestId('details')).toContainText('"recovery":{"queueLost":true}')
+  await expect(again.getByTestId('details')).toContainText('"recovery":{"queueLost":"all"}')
   await expect(sync(again)).toHaveText('synced')
-  expect(await names(again)).toEqual(['Design'])
+  expect(await names(again)).toEqual([marker])
+  // The warning lasts, and signing out needs a choice.
+  await again.reload()
+  await expect(again.getByTestId('details')).toContainText('"queueLost":"all"')
+  expect(await again.evaluate(() => window.app.signOut({ discardPending: false }))).toEqual({
+    done: false,
+    pending: 0,
+    queueLost: 'all',
+  })
+  expect(await again.evaluate(() => window.app.signOut({ discardPending: true }))).toMatchObject({
+    done: true,
+  })
+  expect(await onDisk(context, again, marker)).toBe(false)
+  expect(await again.evaluate(() => localStorage.length)).toBe(0)
 })

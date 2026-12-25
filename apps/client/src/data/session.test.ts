@@ -128,6 +128,19 @@ describe('Session', () => {
     expect(session.account?.userId).toBe('bob')
   })
 
+  it('keeps a sign-in that is newer than the refused token', async () => {
+    const { session } = await setup()
+    await session.adopt(grant('ann'))
+    const refused = await session.accessToken('ann')
+    const fresh = grant('ann')
+    await session.adopt(fresh)
+    expect(await session.requireSignIn('ann', refused)).toBe(false)
+    expect(session.signInNeeded).toBe(false)
+    expect(await session.accessToken('ann')).toBe(fresh.access_token)
+    expect(await session.requireSignIn('ann', fresh.access_token)).toBe(true)
+    expect(session.signInNeeded).toBe(true)
+  })
+
   it('leaves nothing behind when cleared, also offline', async () => {
     const { session, deps } = setup()
     await session.adopt(grant('ann'))

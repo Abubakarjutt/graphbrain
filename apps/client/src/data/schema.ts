@@ -86,8 +86,9 @@ export const appSchema = new Schema({
   // Below: this device only, never uploaded.
 
   /**
-   * Changes the server could not even record as refused. `reason` is `invalid` or
-   * `too_large`, `payload` as in write_rejections, and the id is the clientTxId.
+   * Changes that cannot be uploaded. `reason` is `invalid` or `too_large` when the server
+   * could not even record it as refused, or `incomplete` when a damaged database may have
+   * lost a part of it. `payload` is as in write_rejections, and the id is the clientTxId.
    */
   unsent_changes: new Table(
     { reason: text, payload: text, created_at: text, dismissed_at: text },
@@ -95,6 +96,8 @@ export const appSchema = new Schema({
   ),
   /** The clientTxId of a transaction that may have been sent. The id is its first ps_crud id. */
   upload_ids: new Table({ client_tx_id: text }, { localOnly: true }),
+  /** Has the row `signed_out` once a sign-out cleared this database. It is never used again. */
+  device_state: new Table({ at: text }, { localOnly: true }),
 })
 
 export type AppDatabase = (typeof appSchema)['types']

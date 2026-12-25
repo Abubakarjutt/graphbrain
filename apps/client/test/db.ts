@@ -1,8 +1,10 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, open as openFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CommonPowerSyncDatabase } from '@powersync/common'
 import { PowerSyncDatabase } from '@powersync/node'
+// @ts-expect-error It has no types, and one use does not need them.
+import Database from 'better-sqlite3'
 import { afterEach } from 'vitest'
 import { closeDb } from '../src/data/db'
 import { appSchema } from '../src/data/schema'
@@ -32,6 +34,16 @@ export async function device() {
       opened.push(db)
       return db
     },
+    list: async () => [...new Set((await readdir(directory)).map((name) => name.replace(/\.db.*$/, '.db')))],
+    /** Overwrites pages of a closed database, as a failing disk would. */
+    async damage(file: string, pages: number[]) {
+      const sqlite = new Database(join(directory, file))
+      sqlite.pragma('wal_checkpoint(TRUNCATE)') // the log would hide the damage
+      sqlite.close()
+      const handle = await openFile(join(directory, file), 'r+')
+      for (const page of pages) await handle.write(Buffer.alloc(4096, 65), 0, 4096, (page - 1) * 4096)
+      await handle.close()
+    },
     async remove(file: string) {
       for (const suffix of ['', '-wal', '-shm', '-journal']) {
         await rm(join(directory, file + suffix), { force: true })
@@ -46,3 +58,8 @@ export const addDepartment = (db: CommonPowerSyncDatabase, id: string, name = 'D
 export const queued = async (db: CommonPowerSyncDatabase) =>
   (await db.getAll<{ id: string }>("select data ->> 'id' as id from ps_crud order by ps_crud.id"))
     .map((row) => row.id)
+
+/** The first page of a table. */
+export const rootPage = async (db: CommonPowerSyncDatabase, table: string) =>
+  (await db.get<{ rootpage: number }>('select rootpage from sqlite_master where name = ?', [table]))
+    .rootpage

@@ -1,7 +1,7 @@
 import type { CommonPowerSyncDatabase } from '@powersync/common'
 import { PowerSyncDatabase, WASQLiteVFS, type WebDBAdapter } from '@powersync/web'
 import { isWebKit } from './browser'
-import { rescueQueue, restoreQueue } from './queue'
+import { isSignedOut, rescueQueue, restoreQueue, type Lost } from './queue'
 import { appSchema } from './schema'
 
 const PREFIX = 'graphbrain-'
@@ -23,21 +23,43 @@ export function openDb(userId: string, generation = 0): PowerSyncDatabase {
   })
 }
 
-/**
- * True when SQLite says that the file itself is damaged. Any other failure, such as
- * a file in use, can pass, and replacing the database for it would lose data.
- */
-export const isDamaged = (error: unknown) =>
-  /malformed|not a database|SQLITE_(CORRUPT|NOTADB)/i.test(String((error as Error)?.message ?? error))
+/** The generation of one of that user's files, or null for any other file. */
+export function generationOf(userId: string, file: string): number | null {
+  const start = `${PREFIX}${userId}`
+  const rest = file.startsWith(start) && /^(?:-(\d+))?\.db$/.exec(file.slice(start.length))
+  return rest ? Number(rest[1] ?? 0) : null
+}
 
-/** `queueLost`: changes that were not uploaded yet could not be read either. */
-export type Recovery = { queueLost: boolean }
+/**
+ * True for what SQLite says when the file itself is damaged. Only a reason to look with
+ * `isDamaged`, because the text may come from elsewhere. Not "not a database" alone,
+ * which the SDK's SQLite says about a closed connection.
+ */
+export const soundsDamaged = (error: unknown) =>
+  /database disk image is malformed|malformed database schema|file is not a database|SQLITE_(CORRUPT|NOTADB)/.test(
+    String((error as Error | undefined)?.message ?? error),
+  )
+
+/** Asks SQLite to check the file. Null when it could not, for example because it is in use. */
+export async function isDamaged(db: CommonPowerSyncDatabase): Promise<boolean | null> {
+  try {
+    const [row] = await db.database.getAll<Record<string, unknown>>('pragma quick_check(1)')
+    return row ? Object.values(row)[0] !== 'ok' : null
+  } catch (error) {
+    return soundsDamaged(error) || null
+  }
+}
+
+/** `queueLost`: how much of what was not uploaded yet could not be read either. */
+export type Recovery = { queueLost: Lost }
 
 type Open = (userId: string, generation: number) => CommonPowerSyncDatabase
 export type OpenedDb = {
   db: CommonPowerSyncDatabase
   generation: number
   recovery: Recovery | null
+  /** A sign-out cleared it. */
+  signedOut: boolean
 }
 
 /** Opens the account's database, or a new one with the same queue if it is damaged. */
@@ -45,19 +67,20 @@ export async function openOrRecover(
   userId: string,
   generation: number,
   open: Open,
-  remove: (file: string) => Promise<unknown>,
+  remove: (file: string) => Promise<boolean>,
 ): Promise<OpenedDb> {
   const db = open(userId, generation)
   try {
     await db.init()
     await db.getAll('select id from ps_crud limit 1')
-    return { db, generation, recovery: null }
+    return { db, generation, recovery: null, signedOut: await isSignedOut(db) }
   } catch (error) {
-    if (!isDamaged(error)) {
-      await closeDb(db)
-      throw error
+    // A file that is too damaged to open cannot be checked. This error is SQLite's own.
+    if (soundsDamaged(error) && (await isDamaged(db)) !== false) {
+      return recover(db, userId, generation, open, remove)
     }
-    return recover(db, userId, generation, open, remove)
+    await closeDb(db)
+    throw error
   }
 }
 
@@ -70,16 +93,25 @@ export async function recover(
   userId: string,
   generation: number,
   open: Open,
-  remove: (file: string) => Promise<unknown>,
+  remove: (file: string) => Promise<boolean>,
 ): Promise<OpenedDb> {
   const rescued = await rescueQueue(damaged)
   await closeDb(damaged)
-  const next = generation + 1
-  await remove(dbFilename(userId, next)) // from an attempt that did not finish
+  // Never into a file that an unfinished attempt left: it may hold the same changes already.
+  let next = generation + 1
+  while (!(await remove(dbFilename(userId, next)).catch(() => false))) {
+    next += 1
+    if (next > generation + 20) throw new Error('Old database files could not be deleted.')
+  }
   const db = open(userId, next)
-  await db.init()
-  if (rescued) await restoreQueue(db, rescued)
-  return { db, generation: next, recovery: { queueLost: !rescued } }
+  try {
+    await db.init()
+    await restoreQueue(db, rescued)
+  } catch (error) {
+    await closeDb(db)
+    throw error
+  }
+  return { db, generation: next, recovery: { queueLost: rescued.lost }, signedOut: false }
 }
 
 /** Also closes a database that failed to start, which close() alone refuses. */
@@ -107,10 +139,10 @@ export async function removeDb(file: string): Promise<boolean> {
   return false
 }
 
-/** Deletes what an interrupted sign-out left behind. */
-export async function removeAllDbs() {
+/** The files of all accounts on this device. */
+export async function listDbs(): Promise<string[]> {
   const root = await opfsRoot()
-  if (!root) return
+  if (!root) return []
   const folder = await root.getDirectoryHandle('powersync').catch(() => null)
   const files = new Set<string>()
   for (const directory of folder ? [root, folder] : [root]) {
@@ -118,7 +150,7 @@ export async function removeAllDbs() {
       if (name.startsWith(PREFIX)) files.add(name.replace(/\.db.*$/, '.db'))
     }
   }
-  await Promise.all([...files].map(removeDb))
+  return [...files]
 }
 
 const removeEntry = (directory: FileSystemDirectoryHandle, name: string) =>

@@ -17,6 +17,9 @@ export const sql = postgres(STACK.databaseUrl, { onnotice: () => {} })
 
 export type Person = { id: string; email: string; password: string; orgId: string }
 
+/** For cleaning up after a test. */
+export const createdIds: string[] = []
+
 /** A new account that is the admin of a new company called `company`. */
 export async function createAdmin(company: string): Promise<Person> {
   const email = `client-${randomUUID()}@example.com`
@@ -28,6 +31,7 @@ export async function createAdmin(company: string): Promise<Person> {
   })
   if (!res.ok) throw new Error(`signup failed: ${res.status} ${await res.text()}`)
   const { user } = (await res.json()) as { user: { id: string } }
+  createdIds.push(user.id)
   const orgId = randomUUID()
   await sql.begin(async (tx) => {
     await tx`insert into orgs (id, name, slug, timezone, currency)

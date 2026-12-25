@@ -6,19 +6,21 @@ import { Connector } from './connector'
 import {
   closeDb,
   dbFilename,
+  generationOf,
   isDamaged,
+  listDbs,
   openDb,
   openOrRecover,
   recover,
-  removeAllDbs,
   removeDb,
   requestPersistentStorage,
+  soundsDamaged,
   type OpenedDb,
   type Recovery,
   type StorageStatus,
 } from './db'
-import { pendingChanges } from './queue'
-import { Session, type TokenStore } from './session'
+import { clearForSignOut, countUnsent, type Lost } from './queue'
+import { AccountUnreadableError, Session, type Account, type TokenStore } from './session'
 import { syncStateStore, watchSyncState, type SyncState } from './status'
 
 export type DataState =
@@ -33,19 +35,27 @@ export type DataState =
       updateRequired: boolean
       /** Null until the browser, or the person it asks, has answered. */
       storage: StorageStatus | null
-      /** Set when the database was damaged and replaced since the app started. */
+      /**
+       * Set when the database was damaged and replaced: since the app started, or with
+       * `queueLost` until `dismissRecovery`, also after a restart.
+       */
       recovery: Recovery | null
     }
-  /** The database did not open. Its files are untouched. */
-  | { phase: 'failed'; userId: string; error: unknown }
+  /**
+   * The database did not open. Its files are untouched. `userId` is null when the record
+   * of who is signed in cannot be read: signing in with the same account repairs that.
+   */
+  | { phase: 'failed'; userId: string | null; error: unknown }
 
 export type SignOutResult = {
   done: boolean
   /**
    * Changes that only exist on this device: queued, or set aside and not dismissed.
-   * When done, they were discarded. 0 while not done means that they could not be counted.
+   * When done, they were discarded. Null if they could not be counted.
    */
-  pending: number
+  pending: number | null
+  /** Not done, because the person has not acknowledged yet that changes were lost. */
+  queueLost?: Lost
 }
 
 export type DataClientDeps = {
@@ -54,14 +64,14 @@ export type DataClientDeps = {
   syncState?: Store<SyncState>
   open?: (userId: string, generation: number) => CommonPowerSyncDatabase
   remove?: (file: string) => Promise<boolean>
-  removeAll?: () => Promise<void>
+  list?: () => Promise<string[]>
   storageStatus?: (db: CommonPowerSyncDatabase) => Promise<StorageStatus>
   fetch?: typeof fetch
   lock?: Lock
   online?: () => boolean
 }
 
-type OpenAccount = OpenedDb & {
+type OpenAccount = Omit<OpenedDb, 'signedOut'> & {
   userId: string
   connector: Connector
   connected: boolean
@@ -82,13 +92,14 @@ export class DataClient {
   #account: OpenAccount | null = null
   #queue: Promise<unknown> = Promise.resolve()
   #unsubscribe: (() => void) | null = null
+  #checking = false
 
   constructor(deps: DataClientDeps) {
     this.#deps = {
       syncState: syncStateStore,
       open: openDb,
       remove: removeDb,
-      removeAll: removeAllDbs,
+      list: listDbs,
       storageStatus: requestPersistentStorage,
       lock: browserLock,
       online: () => navigator.onLine !== false,
@@ -122,97 +133,219 @@ export class DataClient {
     void this.#account?.watch.update()
   }
 
+  /** The person has seen that changes were lost. */
+  dismissRecovery(): Promise<void> {
+    return this.#inTurn(async () => {
+      this.session.acknowledgeLoss()
+      if (this.#account) this.#account.recovery = null
+      this.#publish()
+    })
+  }
+
   /**
-   * Deletes this account's data from the device. With changes that are not uploaded
-   * it does nothing, unless `discardPending` says that the person chose to lose them.
+   * Deletes this account's data from the device. It does nothing with changes that are
+   * not uploaded, that cannot be counted, or whose loss is not acknowledged yet, unless
+   * `discardPending` says that the person chose to lose them.
    * Throws when signed out but with data left on the device; the next start tries again.
    */
   signOut({ discardPending }: { discardPending: boolean }): Promise<SignOutResult> {
     return this.#inTurn(async () => {
-      const { account } = this.session
+      let account: Account | null
+      try {
+        account = this.session.account
+      } catch (error) {
+        if (!(error instanceof AccountUnreadableError)) throw error
+        if (!discardPending) return { done: false, pending: null }
+        // Whose files they are is not known, so all of them go.
+        await this.#close()
+        await this.#forget(await this.#deps.list(), null)
+        return { done: true, pending: null }
+      }
       if (!account) return { done: true, pending: 0 }
-      const open = this.#account
-      if (!open && !discardPending) return { done: false, pending: 0 }
 
-      let pending = 0
-      let cleared = false
-      if (open) {
-        pending = await countUnsent(open.db)
-        if (pending > 0 && !discardPending) return { done: false, pending }
-        await open.db.disconnect()
-        pending = await countUnsent(open.db) // another tab may have saved something
-        if (pending > 0 && !discardPending) {
+      const open = this.#account
+      const { userId, queueLost } = account
+      if (!discardPending) {
+        if (!open) return { done: false, pending: null }
+        const pending = await countUnsent(open.db).catch(() => null)
+        if (queueLost) return { done: false, pending, queueLost }
+        if (pending) return { done: false, pending }
+      }
+
+      // Not while another tab opens or replaces the file.
+      const result = await this.#deps.lock('databases', async () => {
+        if (this.session.account?.userId !== userId) {
+          await this.#close() // another tab was faster, and somebody else may be signed in
+          return { done: true, pending: 0 }
+        }
+        let outcome: { cleared: boolean; pending: number | null } = { cleared: false, pending: null }
+        if (open) {
+          await open.db.disconnect().catch(logError)
           open.connected = false
-          this.#connect(open)
-          return { done: false, pending }
+          // First of all, because other tabs can keep the file from being deleted.
+          outcome = await clearForSignOut(open.db, discardPending).catch(() => outcome)
+          if (!outcome.cleared && !discardPending) return { done: false, pending: outcome.pending }
+          await open.db.execute('vacuum').catch(() => {})
         }
-        // First of all, because other tabs can keep the file from being deleted.
-        cleared = await open.db.disconnectAndClear().then(
-          () => true,
-          () => false, // damaged: deleting the file has to do
+        await this.#close()
+        // Only the open one was cleared.
+        await this.#forget(
+          await this.#filesOf(userId, account.generation),
+          outcome.cleared && open ? dbFilename(userId, open.generation) : null,
+          false,
         )
-        await open.db.execute('vacuum').catch(() => {})
+        return { done: true, pending: outcome.pending }
+      })
+      if (!result.done && open) {
+        if (result.pending === null && (await isDamaged(open.db))) await this.#replace(open)
+        else this.#connect(open)
       }
-      await this.#close()
-      await this.session.clear() // other tabs close their database
-      this.state.set({ phase: 'signed_out' })
-      for (let generation = 0; generation <= account.generation; generation += 1) {
-        const file = dbFilename(account.userId, generation)
-        const deleted = await this.#deps.remove(file).catch(() => false)
-        // Only the last one was cleared.
-        if (!deleted && !(cleared && generation === account.generation)) {
-          throw new Error('You are signed out, but some data on this device could not be deleted.')
-        }
-      }
-      return { done: true, pending }
+      return result
     })
+  }
+
+  /** Signs out and deletes the files. `cleared` is one that holds no rows any more. */
+  async #forget(files: string[], cleared: string | null, takeLock = true) {
+    const forget = async () => {
+      await this.session.clear(files) // other tabs close their database
+      this.#showSignedOut()
+      const left = await this.#deleteFiles()
+      if (left.some((file) => files.includes(file) && file !== cleared)) {
+        throw new Error('You are signed out, but some data on this device could not be deleted.')
+      }
+    }
+    await (takeLock ? this.#deps.lock('databases', forget) : forget())
+  }
+
+  #showSignedOut() {
+    this.state.set({ phase: 'signed_out' })
+    this.syncState.set({ kind: 'syncing' }) // the last person's is not for the next
+  }
+
+  async #filesOf(userId: string, generation: number | null): Promise<string[]> {
+    const listed = await this.#deps.list().catch(() => [])
+    const known = Array.from({ length: (generation ?? 0) + 1 }, (_, n) => dbFilename(userId, n))
+    return [...new Set([...known, ...listed.filter((file) => generationOf(userId, file) !== null)])]
+  }
+
+  /**
+   * Deletes the files of accounts that signed out, and no others: a missing account
+   * record alone does not mean that anybody chose to delete their changes.
+   * Returns what is still there. Under the `databases` lock.
+   */
+  async #deleteFiles(): Promise<string[]> {
+    const { session } = this
+    const left: string[] = []
+    for (const file of session.filesToDelete) {
+      if (!(await this.#deps.remove(file).catch(() => false))) left.push(file)
+    }
+    session.setFilesToDelete(left)
+    return left
   }
 
   /** Makes what is open match the session. */
   #follow(): Promise<void> {
     return this.#inTurn(async () => {
-      const { account } = this.session
+      let account: Account | null
+      try {
+        account = this.session.account
+      } catch (error) {
+        await this.#close()
+        this.state.set({ phase: 'failed', userId: null, error })
+        return
+      }
       const open = this.#account
       if (open && (open.userId !== account?.userId || open.generation !== account.generation)) {
         await this.#close()
       }
-      if (!account) {
-        this.state.set({ phase: 'signed_out' })
-        await this.#deps.removeAll().catch(() => {})
-        return
+      if (account) await this.#show(account.userId)
+      else this.#showSignedOut()
+      if (this.session.filesToDelete.length > 0) {
+        await this.#deps.lock('databases', () => this.#deleteFiles())
       }
-      if (!this.#account) {
-        try {
-          await this.#open(account.userId)
-        } catch (error) {
-          this.state.set({ phase: 'failed', userId: account.userId, error })
-          return
-        }
-      }
-      this.#connect(this.#account!)
-      this.#publish()
-      await this.#account!.watch.update()
-    })
+    }).catch(logError)
   }
 
-  async #open(userId: string, damaged?: OpenAccount) {
-    const { open, remove, lock, session, storageStatus } = this.#deps
-    // One tab at a time, so that two do not replace the same damaged file.
-    const opened = await lock(`open-${userId}`, async () => {
-      const current = session.account?.generation ?? 0
-      const mine = damaged?.generation === current
-      if (damaged && !mine) await closeDb(damaged.db) // another tab replaced it
-      const result =
-        damaged && mine
-          ? await recover(damaged.db, userId, current, open, remove)
-          : await openOrRecover(userId, current, open, remove)
-      if (result.recovery) {
-        session.useGeneration(userId, result.generation)
-        // An unreadable queue may still be saved by hand, so that file stays until sign-out.
-        if (!result.recovery.queueLost) await remove(dbFilename(userId, current))
+  /** Opens the database if it is not open, and shows it. */
+  async #show(userId: string, damaged?: OpenAccount) {
+    if (!this.#account) {
+      try {
+        if (!(await this.#open(userId, damaged))) return this.#showSignedOut()
+      } catch (error) {
+        this.state.set({ phase: 'failed', userId, error })
+        return
       }
-      return result
-    })
+    }
+    this.#connect(this.#account!)
+    this.#publish()
+    await this.#account!.watch.update()
+  }
+
+  /** Under the `databases` lock. Null when the person signed out in the meantime. */
+  async #openFile(userId: string, damaged?: OpenAccount): Promise<OpenedDb | null> {
+    const { session } = this
+    const { open } = this.#deps
+    const { account } = session
+    if (account?.userId !== userId) {
+      if (damaged) await closeDb(damaged.db)
+      return null
+    }
+    const remove = async (file: string) =>
+      !session.filesToDelete.includes(file) && (await this.#deps.remove(file))
+    const chosen = account.generation === null ? await this.#chooseGeneration(userId) : null
+    const current = account.generation ?? chosen!.generation
+    const mine = damaged?.generation === current
+    if (damaged && !mine) await closeDb(damaged.db) // another tab replaced it
+    let result =
+      damaged && mine
+        ? await recover(damaged.db, userId, current, open, remove)
+        : await openOrRecover(userId, current, open, remove)
+
+    if (result.signedOut) {
+      await closeDb(result.db)
+      if (!chosen) {
+        // The app closed in the middle of a sign-out, so finish it.
+        await session.clear(await this.#filesOf(userId, current))
+        await this.#deleteFiles()
+        return null
+      }
+      // Left by an earlier sign-in.
+      session.setFilesToDelete([...session.filesToDelete, dbFilename(userId, current)])
+      result = await openOrRecover(userId, current + 1, open, remove)
+    }
+    const { generation, recovery } = result
+    if (generation !== account.generation) {
+      session.useGeneration(userId, generation, recovery?.queueLost || (chosen?.queueLost ?? false))
+    }
+    // What could not be read may still be saved by hand, so that file stays until sign-out.
+    if (recovery && !recovery.queueLost) {
+      session.setFilesToDelete([...session.filesToDelete, dbFilename(userId, current)])
+      await this.#deleteFiles()
+    }
+    return result
+  }
+
+  /** After a sign-in: the newest file of that person, if there is one that was not signed out. */
+  async #chooseGeneration(userId: string): Promise<{ generation: number; queueLost: Lost }> {
+    const toDelete = this.session.filesToDelete
+    const generations = (files: string[]) =>
+      files.map((file) => generationOf(userId, file)).filter((n) => n !== null)
+    const kept = generations((await this.#deps.list()).filter((file) => !toDelete.includes(file)))
+    const newest = Math.max(-1, ...kept)
+    const newestToDelete = Math.max(-1, ...generations(toDelete))
+    return {
+      generation: newest > newestToDelete ? newest : newestToDelete + 1,
+      // An older file is only kept when it holds changes that could not be read.
+      queueLost: kept.length > 1 && 'partly',
+    }
+  }
+
+  /** False when the person signed out in the meantime. */
+  async #open(userId: string, damaged?: OpenAccount): Promise<boolean> {
+    const { lock, session, storageStatus } = this.#deps
+    // One tab at a time, so that two do not replace the same damaged file.
+    const opened = await lock('databases', () => this.#openFile(userId, damaged))
+    if (!opened) return false
 
     const connector = new Connector({
       userId,
@@ -235,7 +368,9 @@ export class DataClient {
       db.registerListener({
         statusChanged: ({ connected, downloadError, uploadError }) => {
           if (connected) session.noteContact()
-          if (isDamaged(downloadError) || isDamaged(uploadError)) void this.#replaceDamaged(db)
+          if (soundsDamaged(downloadError) || soundsDamaged(uploadError)) {
+            void this.#checkDamage(db).catch(logError)
+          }
         },
       }),
     ]
@@ -255,24 +390,28 @@ export class DataClient {
         account.storage = storage
         this.#publish()
       })
+    return true
   }
 
-  #replaceDamaged(db: CommonPowerSyncDatabase): Promise<void> {
-    return this.#inTurn(async () => {
-      const damaged = this.#account
-      if (damaged?.db !== db) return // already replaced
-      damaged.stop()
-      this.#account = null
-      this.state.set({ phase: 'starting' })
-      try {
-        await this.#open(damaged.userId, damaged)
-      } catch (error) {
-        this.state.set({ phase: 'failed', userId: damaged.userId, error })
-        return
-      }
-      this.#connect(this.#account!)
-      this.#publish()
-    })
+  /** Replaces the database, but only if SQLite confirms that it is damaged. */
+  async #checkDamage(db: CommonPowerSyncDatabase) {
+    if (this.#checking) return
+    this.#checking = true
+    try {
+      if (!(await isDamaged(db))) return
+      await this.#inTurn(async () => {
+        if (this.#account?.db === db) await this.#replace(this.#account)
+      })
+    } finally {
+      this.#checking = false
+    }
+  }
+
+  async #replace(damaged: OpenAccount) {
+    damaged.stop()
+    this.#account = null
+    this.state.set({ phase: 'starting' })
+    await this.#show(damaged.userId, damaged)
   }
 
   #connect(open: OpenAccount) {
@@ -280,7 +419,7 @@ export class DataClient {
       if (!open.connected) return
       open.connected = false
       // Not awaited: this can run inside an upload, which disconnecting waits for.
-      void open.db.disconnect()
+      void open.db.disconnect().catch(logError)
       return
     }
     if (open.connected) return
@@ -302,7 +441,10 @@ export class DataClient {
   #publish() {
     const open = this.#account
     if (!open) return
-    const { userId, db, connector, storage, recovery } = open
+    const { userId, db, connector, storage } = open
+    const lost = this.session.queueLost
+    if (lost !== (open.recovery?.queueLost ?? false)) open.recovery = lost ? { queueLost: lost } : null
+    const { recovery } = open
     const next: DataState = {
       phase: 'open',
       userId,
@@ -332,12 +474,7 @@ export class DataClient {
   }
 }
 
-async function countUnsent(db: CommonPowerSyncDatabase): Promise<number> {
-  const { n } = await db.get<{ n: number }>(
-    'select count(*) as n from unsent_changes where dismissed_at is null',
-  )
-  return n + (await pendingChanges(db))
-}
+const logError = (error: unknown) => console.error('The local data client failed:', error)
 
 let current: DataClient | null = null
 
@@ -373,3 +510,5 @@ export function useDataState(): DataState {
 
 export const signOut = (opts: { discardPending: boolean }): Promise<SignOutResult> =>
   started().signOut(opts)
+
+export const dismissRecovery = (): Promise<void> => started().dismissRecovery()
