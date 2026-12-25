@@ -172,6 +172,27 @@ describe('rescueQueue and restoreQueue', () => {
     expect(JSON.parse(aside[0]!.payload).ops[0].data.name).toBe('x'.repeat(300))
   })
 
+  it('lists a change once when the app closed while setting it aside, next to a damaged row', async () => {
+    const disk = await device()
+    const old = disk.open('old.db')
+    await addDepartment(old, 'a')
+    await addDepartment(old, 'b')
+    const upload = (await nextUpload(old))!
+    const closed = new Error('the app closed')
+    const complete = () => Promise.reject(closed)
+    await expect(setAside(old, { ...upload, complete }, 'invalid')).rejects.toBe(closed)
+    await old.execute("update ps_crud set data = 'damaged' where data ->> 'id' = 'b'")
+
+    const rescued = await rescueQueue(old)
+    expect(rescued.lost).toBe('partly')
+    const fresh = disk.open('new.db')
+    await restoreQueue(fresh, rescued)
+    expect(await fresh.getAll('select id, reason, payload from unsent_changes')).toEqual([
+      { id: upload.body.clientTxId, reason: 'invalid', payload: upload.json },
+    ])
+    expect(await queued(fresh)).toEqual([])
+  })
+
   it('says when nothing could be read', async () => {
     const disk = await device()
     const old = disk.open('old.db')

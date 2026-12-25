@@ -194,6 +194,8 @@ export async function rescueQueue(db: { database: DBAdapter }): Promise<RescuedQ
       const now = new Date().toISOString()
       return { id, reason: 'incomplete', payload, created_at: now, dismissed_at: null }
     })
+    // Already listed if the app closed between the two steps of setAside.
+    .filter(({ id }) => !unsent?.some((row) => row.id === id))
   return {
     queue: rows.filter((row) => !incomplete.has(row.tx_id)),
     uploadIds: uploadIds ?? [],
