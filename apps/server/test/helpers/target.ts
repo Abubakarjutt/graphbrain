@@ -1,5 +1,11 @@
 export type Target = { databaseUrl: string; supabaseUrl: string }
 
+/** PowerSync in infra/test-stack/powersync. Not configurable: it only serves the test stack. */
+export const TEST_POWERSYNC = {
+  url: 'http://127.0.0.1:55328',
+  container: 'graphbrain-test-powersync-powersync-1',
+}
+
 /** The throwaway stack in infra/test-stack, started with `npm run stack:start`. */
 const TEST_STACK: Target = {
   databaseUrl: 'postgresql://postgres:postgres@127.0.0.1:55322/postgres',

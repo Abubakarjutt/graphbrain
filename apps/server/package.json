@@ -7,8 +7,8 @@
     "dev": "tsx watch --env-file=.env src/index.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "stack:start": "supabase start --workdir ../../infra/test-stack -x postgrest,storage-api,imgproxy && supabase migration up --local --workdir ../../infra/test-stack",
-    "stack:stop": "supabase stop --no-backup --workdir ../../infra/test-stack"
+    "stack:start": "../../infra/test-stack/start.sh",
+    "stack:stop": "../../infra/test-stack/stop.sh"
   },
   "dependencies": {
     "@graphbrain/domain": "*",
@@ -20,7 +20,10 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@powersync/common": "^2.5.1",
+    "@powersync/node": "^1.4.1",
     "@types/node": "^20",
+    "better-sqlite3": "^13.2.0",
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^4.1.10"

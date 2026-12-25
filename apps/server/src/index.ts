@@ -3,6 +3,7 @@ import postgres from 'postgres'
 import { createApp } from './app'
 import { createTokenVerifier } from './auth'
 import { readEnv } from './env'
+import { startAgeAudit } from './jobs/ageAudit'
 import { createMailer } from './mail'
 
 const env = readEnv(process.env)
@@ -23,8 +24,11 @@ const server = serve(
   ({ port }) => console.log(`Listening on http://localhost:${port}`),
 )
 
+const stopAgeAudit = startAgeAudit(sql)
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
+    stopAgeAudit()
     server.close(() => void sql.end({ timeout: 5 }).then(() => process.exit(0)))
   })
 }

@@ -1,0 +1,111 @@
+# What each device receives. docs/superpowers/specs/2026-12-25-stage-1-foundation-design.md,
+# sections 4-6.
+#
+# Streams bypass row-level security, so this file repeats the select policies in
+# supabase/migrations/20261226000004_stage1_rls.sql. Change both together:
+# apps/server/test/streams.test.ts compares them. The one difference is the audit log,
+# which RLS shows in full and devices receive for 90 days (`synced`, see ageAudit).
+#
+# - Every query about a company starts from an active membership of the signed-in user.
+#   Deactivating it therefore removes the company's rows at the next sync.
+# - Columns are listed one by one, so a new column stays on the server until it is added
+#   here. Left out on purpose: invitations.token_hash and invited_by_membership_id,
+#   memberships.deactivated_at. department_closure and applied_transactions never sync.
+# - Roles are listed too: a role added later receives nothing until somebody decides.
+config:
+  edition: 3
+
+streams:
+  # My profile, my memberships and my refused changes. The refused changes stay
+  # after deactivation: the app has to show them.
+  own:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, email, full_name, avatar_path, timezone, created_at, updated_at
+        FROM profiles WHERE id = auth.user_id()
+      - |
+        SELECT id, org_id, user_id, role, status, title, manager_membership_id,
+          full_name, email, avatar_path, timezone, created_at, updated_at
+        FROM memberships WHERE user_id = auth.user_id() AND status = 'active'
+      - |
+        SELECT id, user_id, org_id, client_tx_id, reason_code, message, payload,
+          dismissed_at, created_at, updated_at
+        FROM write_rejections WHERE user_id = auth.user_id()
+
+  # Everything everybody but guests sees. One bucket per company.
+  company:
+    auto_subscribe: true
+    with:
+      member_orgs: |
+        SELECT org_id FROM memberships
+        WHERE user_id = auth.user_id() AND status = 'active'
+          AND role IN ARRAY['admin', 'hr', 'finance', 'member']
+    queries:
+      - |
+        SELECT id, name, slug, timezone, currency, created_at, updated_at
+        FROM orgs WHERE id IN member_orgs
+      # Deactivated people too, so that history keeps names.
+      - |
+        SELECT id, org_id, user_id, role, status, title, manager_membership_id,
+          full_name, email, avatar_path, timezone, created_at, updated_at
+        FROM memberships WHERE org_id IN member_orgs
+      - |
+        SELECT id, org_id, name, parent_id, lead_membership_id, archived_at,
+          created_at, updated_at
+        FROM departments WHERE org_id IN member_orgs
+      - |
+        SELECT id, org_id, department_id, membership_id, created_at, updated_at
+        FROM department_members WHERE org_id IN member_orgs
+
+  # Guests see the company itself, their departments and the people in them. A
+  # parent_id, lead_membership_id or manager_membership_id can point at a row they
+  # do not have.
+  #
+  # One bucket per company, department and person: a membership row does not say
+  # which departments it is in. See apps/server/test/scale.test.ts for the counts.
+  guest:
+    auto_subscribe: true
+    with:
+      guest_orgs: |
+        SELECT org_id FROM memberships
+        WHERE user_id = auth.user_id() AND status = 'active' AND role = 'guest'
+      guest_departments: |
+        SELECT mine.department_id FROM memberships me
+          JOIN department_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'guest'
+      guest_people: |
+        SELECT theirs.membership_id FROM memberships me
+          JOIN department_members mine ON mine.membership_id = me.id
+          JOIN department_members theirs ON theirs.department_id = mine.department_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'guest'
+    queries:
+      - |
+        SELECT id, name, slug, timezone, currency, created_at, updated_at
+        FROM orgs WHERE id IN guest_orgs
+      - |
+        SELECT id, org_id, name, parent_id, lead_membership_id, archived_at,
+          created_at, updated_at
+        FROM departments WHERE id IN guest_departments
+      - |
+        SELECT id, org_id, department_id, membership_id, created_at, updated_at
+        FROM department_members WHERE department_id IN guest_departments
+      - |
+        SELECT id, org_id, user_id, role, status, title, manager_membership_id,
+          full_name, email, avatar_path, timezone, created_at, updated_at
+        FROM memberships WHERE id IN guest_people
+
+  admin:
+    auto_subscribe: true
+    with:
+      admin_orgs: |
+        SELECT org_id FROM memberships
+        WHERE user_id = auth.user_id() AND status = 'active' AND role = 'admin'
+    queries:
+      - |
+        SELECT id, org_id, email, role, department_id, expires_at, accepted_at,
+          revoked_at, created_at, updated_at
+        FROM invitations WHERE org_id IN admin_orgs
+      - |
+        SELECT id, org_id, actor_id, action, entity, entity_id, before, after, at
+        FROM audit_events WHERE org_id IN admin_orgs AND synced = true

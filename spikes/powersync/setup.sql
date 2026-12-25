@@ -11,12 +11,17 @@ create policy "owner" on public.spike_items for all to authenticated
   using (owner_id = (select auth.uid()))
   with check (owner_id = (select auth.uid()));
 
+-- Migration 20261226000009 may have made the role (without a password) and the publication first.
 do $$ begin
   if not exists (select from pg_roles where rolname = 'powersync_role') then
-    create role powersync_role with replication bypassrls login password 'powersync_local';
+    create role powersync_role with replication bypassrls login;
   end if;
+  alter role powersync_role password 'powersync_local';
   if not exists (select from pg_publication where pubname = 'powersync') then
-    create publication powersync for table public.spike_items;
+    create publication powersync;
+  end if;
+  if not exists (select from pg_publication_tables where pubname = 'powersync' and tablename = 'spike_items') then
+    alter publication powersync add table public.spike_items;
   end if;
 end $$;
 grant usage on schema public to powersync_role;
