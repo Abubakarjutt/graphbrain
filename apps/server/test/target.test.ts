@@ -26,4 +26,13 @@ describe('resolveTarget', () => {
     }
     expect(() => resolveTarget(env)).toThrow('never')
   })
+
+  it('refuses a database URL with a query string, which can override the host', () => {
+    const env = {
+      TEST_DATABASE_URL:
+        'postgresql://postgres:postgres@127.0.0.1:55322/postgres?host=db.example.com',
+      TEST_ALLOW_OTHER_STACK: '1',
+    }
+    expect(() => resolveTarget(env)).toThrow('query string')
+  })
 })

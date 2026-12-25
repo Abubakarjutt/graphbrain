@@ -15,6 +15,10 @@ export function resolveTarget(env: Record<string, string | undefined>): Target {
     databaseUrl: env.TEST_DATABASE_URL ?? TEST_STACK.databaseUrl,
     supabaseUrl: env.TEST_SUPABASE_URL ?? TEST_STACK.supabaseUrl,
   }
+  // The driver lets parameters such as ?host= override the host checked below.
+  if (new URL(target.databaseUrl).search) {
+    throw new Error('The test database URL cannot have a query string.')
+  }
   for (const key of ['databaseUrl', 'supabaseUrl'] as const) {
     const { hostname, port } = new URL(target[key])
     if (!['127.0.0.1', 'localhost'].includes(hostname)) {

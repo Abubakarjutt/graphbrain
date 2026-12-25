@@ -235,11 +235,15 @@ describe('company boundaries', () => {
     const invitation = randomUUID()
     await sql`insert into invitations (id, org_id, email, role, token_hash, expires_at)
       values (${invitation}, ${orgId}, 'a@example.com', 'member', ${randomUUID()}, now())`
+    const [rejection] = await sql`insert into write_rejections
+      (user_id, org_id, client_tx_id, reason_code, message, payload)
+      values (${admin.id}, ${orgId}, ${randomUUID()}, 'forbidden', 'No', '{}') returning id`
     for (const [table, id] of [
       ['departments', department],
       ['memberships', member.id],
       ['department_members', link],
       ['invitations', invitation],
+      ['write_rejections', rejection!.id as string],
     ] as const) {
       await expect(
         sql`update ${sql(table)} set id = ${randomUUID()} where id = ${id}`,
