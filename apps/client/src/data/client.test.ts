@@ -84,10 +84,7 @@ describe('DataClient', () => {
     await vi.waitFor(() => expect(client.state.get().phase).toBe('open'))
   })
 
-  it.each([
-    ['an expired token', 2, false],
-    ['more than 14 days without contact', 15 * 24, true],
-  ])('opens the local data offline with %s', async (_, hours, signInNeeded) => {
+  it('opens the local data offline with an expired token', async () => {
     const { client, session, tab, backend, clock } = await setup()
     await session.adopt(grant('ann'))
     await client.start()
@@ -95,12 +92,38 @@ describe('DataClient', () => {
     await client.stop()
 
     backend.refresh = () => 'offline'
-    clock.now += hours * 60 * 60 * 1000
+    clock.now += 2 * 60 * 60 * 1000
     const { client: restarted } = tab()
     await restarted.start()
-    expect(restarted.state.get()).toMatchObject({ phase: 'open', signInNeeded })
+    expect(restarted.state.get()).toMatchObject({ phase: 'open', signInNeeded: false })
     expect(await openDb(restarted).getAll('select id from departments')).toEqual([{ id: 'a' }])
     expect(await queued(openDb(restarted))).toEqual(['a'])
+  })
+
+  it('hides the data after 14 days without contact, and keeps the queue for the next sign-in', async () => {
+    const { client, session, tab, clock } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    await addDepartment(openDb(client), 'a')
+    clock.now += 14 * 24 * 60 * 60 * 1000
+    await client.check()
+    expect(client.state.get().phase).toBe('open')
+    clock.now += 1
+    await client.check() // while the app is open
+    const locked = { phase: 'locked', userId: 'ann', email: 'ann@example.com' }
+    expect(client.state.get()).toEqual(locked)
+    await client.stop()
+
+    const again = tab()
+    await again.client.start()
+    expect(again.client.state.get()).toEqual(locked)
+    expect(await again.client.signOut({ discardPending: false })).toEqual({ done: false, pending: 1 })
+    expect(again.client.state.get()).toEqual(locked)
+    await again.session.adopt(grant('ann'))
+    await vi.waitFor(() =>
+      expect(again.client.state.get()).toMatchObject({ phase: 'open', signInNeeded: false }),
+    )
+    expect(await queued(openDb(again.client))).toEqual(['a'])
   })
 
   it('keeps the data and the queue when the sign-in is refused, and carries on after signing in', async () => {
@@ -291,6 +314,61 @@ describe('signOut', () => {
     expect(again.client.state.get()).toEqual({ phase: 'signed_out' })
     expect(again.session.account).toBeNull()
     expect(await disk.list()).toEqual([])
+  })
+
+  /** The tab closes between clearing the rows and forgetting the account. */
+  async function interruptedSignOut() {
+    const all = await setup()
+    await all.session.adopt(grant('ann'))
+    await all.client.start()
+    const other = all.tab()
+    await other.client.start()
+    all.session.clear = async () => {
+      throw new Error('the tab closed')
+    }
+    await expect(all.client.signOut({ discardPending: false })).rejects.toThrow('the tab closed')
+    await all.client.stop()
+    return { ...all, other }
+  }
+  const write = (client: DataClient) =>
+    writeChanges(openDb(client), (tx) =>
+      tx.execute("insert into departments (id, org_id, name) values ('a', 'o', 'n')"),
+    )
+
+  it('is finished by another open tab when the first one closed halfway', async () => {
+    const { other, disk } = await interruptedSignOut()
+    await other.client.check()
+    expect(other.client.state.get()).toEqual({ phase: 'signed_out' })
+    expect(other.session.account).toBeNull()
+    expect(await disk.list()).toEqual([])
+  })
+
+  it('halfway does not undo a later sign-in or stop its changes', async () => {
+    const { other, tab } = await interruptedSignOut()
+    await other.session.adopt(grant('ann')) // before the other tab noticed
+    await vi.waitFor(() => expect(other.session.account?.generation).toBe(1))
+    await vi.waitFor(() => expect(other.client.state.get().phase).toBe('open'))
+    await write(other.client)
+    expect(await queued(openDb(other.client))).toEqual(['a'])
+    await other.client.stop()
+
+    const again = tab()
+    await again.client.start()
+    expect(again.session.account?.userId).toBe('ann')
+    expect(await queued(openDb(again.client))).toEqual(['a'])
+  })
+
+  it('halfway does not undo a sign-in that comes while another tab finishes it', async () => {
+    const { other } = await interruptedSignOut()
+    const clear = other.session.clear.bind(other.session)
+    other.session.clear = async (...args) => {
+      await other.session.adopt(grant('ann'))
+      return clear(...args)
+    }
+    await other.client.check()
+    await vi.waitFor(() => expect(other.client.state.get().phase).toBe('open'))
+    expect(other.session.account?.userId).toBe('ann')
+    await write(other.client)
   })
 
   it('does not leave the sync state of the last person', async () => {

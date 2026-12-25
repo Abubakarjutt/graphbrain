@@ -19,7 +19,7 @@ import {
   type Recovery,
   type StorageStatus,
 } from './db'
-import { clearForSignOut, countUnsent, type Lost } from './queue'
+import { clearForSignOut, countUnsent, signOutMark, type Lost } from './queue'
 import { AccountUnreadableError, Session, type Account, type TokenStore } from './session'
 import { syncStateStore, watchSyncState, type SyncState } from './status'
 
@@ -42,8 +42,13 @@ export type DataState =
       recovery: Recovery | null
     }
   /**
+   * More than 14 days without contact. The data and the queue are kept, but there is no
+   * `db` here, so that nothing can show them before the person signs in again.
+   */
+  | { phase: 'locked'; userId: string; email: string }
+  /**
    * The database did not open. Its files are untouched. `userId` is null when the record
-   * of who is signed in cannot be read: signing in with the same account repairs that.
+   * of who is signed in cannot be read: signing in with the same account may repair that.
    */
   | { phase: 'failed'; userId: string | null; error: unknown }
 
@@ -115,6 +120,14 @@ export class DataClient {
     return this.#follow()
   }
 
+  /**
+   * Looks for what no event tells: that the 14 days are over, or that another tab closed
+   * in the middle of a sign-out. Call it now and then.
+   */
+  async check(): Promise<void> {
+    if (this.#account) await this.#follow()
+  }
+
   /** After `failed`. */
   retry(): Promise<void> {
     return this.#follow()
@@ -183,7 +196,7 @@ export class DataClient {
           await open.db.disconnect().catch(logError)
           open.connected = false
           // First of all, because other tabs can keep the file from being deleted.
-          outcome = await clearForSignOut(open.db, discardPending).catch(() => outcome)
+          outcome = await clearForSignOut(open.db, discardPending, this.session.account.signIn ?? null).catch(() => outcome)
           if (!outcome.cleared && !discardPending) return { done: false, pending: outcome.pending }
           await open.db.execute('vacuum').catch(() => {})
         }
@@ -255,7 +268,13 @@ export class DataClient {
         return
       }
       const open = this.#account
-      if (open && (open.userId !== account?.userId || open.generation !== account.generation)) {
+      if (
+        open &&
+        (open.userId !== account?.userId ||
+          open.generation !== account.generation ||
+          // Another tab cleared it. Opening again finds out what that means.
+          (await signOutMark(open.db).catch(() => null)))
+      ) {
         await this.#close()
       }
       if (account) await this.#show(account.userId)
@@ -303,15 +322,21 @@ export class DataClient {
 
     if (result.signedOut) {
       await closeDb(result.db)
-      if (!chosen) {
+      if ((account.signIn ?? null) === result.signedOut.signIn) {
         // The app closed in the middle of a sign-out, so finish it.
-        await session.clear(await this.#filesOf(userId, current))
+        const files = await this.#filesOf(userId, current)
+        if (!(await session.clear(files, result.signedOut))) return this.#openFile(userId)
         await this.#deleteFiles()
         return null
       }
       // Left by an earlier sign-in.
       session.setFilesToDelete([...session.filesToDelete, dbFilename(userId, current)])
-      result = await openOrRecover(userId, current + 1, open, remove)
+      let next = current + 1
+      while (!(await remove(dbFilename(userId, next)).catch(() => false))) {
+        next += 1
+        if (next > current + 20) throw new Error('Old database files could not be deleted.')
+      }
+      result = await openOrRecover(userId, next, open, remove)
     }
     const { generation, recovery } = result
     if (generation !== account.generation) {
@@ -373,6 +398,11 @@ export class DataClient {
           }
         },
       }),
+      // A sign-out in another tab. That tab normally finishes it, and #openFile waits for it.
+      db.onChange(
+        { onChange: () => this.check() },
+        { tables: ['device_state'] },
+      ),
     ]
     const account: OpenAccount = {
       ...opened,
@@ -441,6 +471,12 @@ export class DataClient {
   #publish() {
     const open = this.#account
     if (!open) return
+    if (this.session.expired) {
+      const { userId } = open
+      if (this.state.get().phase === 'locked') return
+      this.state.set({ phase: 'locked', userId, email: this.session.account?.email ?? '' })
+      return
+    }
     const { userId, db, connector, storage } = open
     const lost = this.session.queueLost
     if (lost !== (open.recovery?.queueLost ?? false)) open.recovery = lost ? { queueLost: lost } : null
@@ -476,6 +512,8 @@ export class DataClient {
 
 const logError = (error: unknown) => console.error('The local data client failed:', error)
 
+const CHECK_INTERVAL_MS = 60_000
+
 let current: DataClient | null = null
 
 /** Starts the app's one client. The desktop app passes its own token store. */
@@ -491,6 +529,9 @@ export function startDataClient(config: Config, tokens?: TokenStore): DataClient
   })
   current = client
   client.session.followOtherTabs()
+  const check = () => void client.check()
+  setInterval(check, CHECK_INTERVAL_MS)
+  document.addEventListener('visibilitychange', check)
   for (const event of ['online', 'offline']) {
     window.addEventListener(event, () => client.networkChanged())
   }

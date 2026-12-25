@@ -141,6 +141,19 @@ describe('Session', () => {
     expect(session.signInNeeded).toBe(true)
   })
 
+  it('keeps a database generation that changed while somebody signed in again', async () => {
+    const { session, deps } = setup()
+    await session.adopt(grant('ann'))
+    session.useGeneration('ann', 0)
+    const set = deps.tokens.set
+    deps.tokens.set = async (value) => {
+      await set(value)
+      new Session(deps).useGeneration('ann', 1, 'partly') // another tab replaced a damaged file
+    }
+    await session.adopt(grant('ann'))
+    expect(session.account).toMatchObject({ generation: 1, queueLost: 'partly' })
+  })
+
   it('leaves nothing behind when cleared, also offline', async () => {
     const { session, deps } = setup()
     await session.adopt(grant('ann'))

@@ -1,5 +1,5 @@
 import { browserLock, type Lock } from './browser'
-import type { Lost } from './queue'
+import type { Lost, SignOutMark } from './queue'
 
 /** Where the tokens are kept, as one opaque string. The desktop app supplies its own. */
 export interface TokenStore {
@@ -38,10 +38,14 @@ export class OtherAccountError extends Error {
   }
 }
 
-/** Somebody is signed in, but who cannot be read. This is not the same as signed out. */
+/**
+ * Somebody is signed in, but who cannot be read. This is not the same as signed out.
+ * Signing in with the same account repairs it, but only if the tokens can still be read:
+ * they tell whose device this is. `adopt` throws this too when it could not.
+ */
 export class AccountUnreadableError extends Error {
   constructor() {
-    super('The saved sign-in on this device cannot be read. Sign in again with the same account.')
+    super('The saved sign-in on this device cannot be read.')
   }
 }
 
@@ -65,6 +69,8 @@ type Tokens = { userId: string; access: string; refresh: string; expiresAt: numb
 export type Account = {
   userId: string
   email: string
+  /** Another one for every sign-in, so that an unfinished sign-out ends only its own. */
+  signIn?: string
   lastContactAt: number
   signInNeeded: boolean
   /**
@@ -132,10 +138,16 @@ export class Session {
   }
 
   get signInNeeded(): boolean {
+    return this.expired || (this.#accountIfReadable()?.signInNeeded ?? true)
+  }
+
+  /** Too long without contact: the local data may not be shown before they sign in. */
+  get expired(): boolean {
     const account = this.#accountIfReadable()
-    if (!account) return true
-    const { lastContactAt, signInNeeded } = account
-    return signInNeeded || sessionNeedsSignIn(new Date(lastContactAt), new Date(this.#deps.now()))
+    return (
+      account !== null &&
+      sessionNeedsSignIn(new Date(account.lastContactAt), new Date(this.#deps.now()))
+    )
   }
 
   get queueLost(): Lost {
@@ -239,11 +251,14 @@ export class Session {
   async adopt(grant: Grant) {
     await this.#deps.lock('session', async () => {
       const claims = readClaims(grant.access_token)
-      const account = await this.#accountFor(claims.sub)
+      await this.#refuseOthers(claims.sub)
       await this.#saveTokens(grant)
+      // Read only now: the data client can change these while the tokens are saved.
+      const account = this.#accountIfReadable()
       this.#saveAccount({
         userId: claims.sub,
         email: claims.email ?? '',
+        signIn: crypto.randomUUID(),
         lastContactAt: this.#deps.now(),
         signInNeeded: false,
         generation: account?.generation ?? null,
@@ -253,17 +268,15 @@ export class Session {
     this.#notify()
   }
 
-  /** The account that signs in again, or null for a new one. Throws if it is somebody else's turn. */
-  async #accountFor(userId: string): Promise<Account | null> {
+  /** Throws while this device belongs to somebody else, or may do so. */
+  async #refuseOthers(userId: string) {
     try {
       const { account } = this
       if (account && account.userId !== userId) throw new OtherAccountError(account.email)
-      return account
     } catch (error) {
       // The tokens also tell whose device this is.
       const known = error instanceof AccountUnreadableError && (await this.#storedTokens())
-      if (known && known.userId === userId) return null
-      throw error
+      if (!known || known.userId !== userId) throw error
     }
   }
 
@@ -297,17 +310,21 @@ export class Session {
   /**
    * Forgets the account, and records which files are to be deleted for it. Works offline;
    * then the server keeps the session until it ends by itself.
+   * With `only`, it does nothing and returns false if that sign-in is not the current one.
    */
-  async clear(files: string[] = []) {
-    await this.#deps.lock('session', async () => {
+  async clear(files: string[] = [], only?: SignOutMark): Promise<boolean> {
+    const cleared = await this.#deps.lock('session', async () => {
+      if (only && (this.account?.signIn ?? null) !== only.signIn) return false
       const tokens = await this.#storedTokens()
       if (files.length > 0) this.setFilesToDelete([...this.filesToDelete, ...files])
       // Before the tokens: with it, other tabs would take missing tokens for a refused sign-in.
       this.#deps.storage.removeItem(ACCOUNT_KEY)
       await this.#deps.tokens.clear()
       if (tokens) void this.#request('logout?scope=local', {}, tokens.access).catch(() => {})
+      return true
     })
-    this.#notify()
+    if (cleared) this.#notify()
+    return cleared
   }
 
   async #storedTokens(): Promise<Tokens | null> {

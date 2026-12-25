@@ -96,8 +96,11 @@ export const appSchema = new Schema({
   ),
   /** The clientTxId of a transaction that may have been sent. The id is its first ps_crud id. */
   upload_ids: new Table({ client_tx_id: text }, { localOnly: true }),
-  /** Has the row `signed_out` once a sign-out cleared this database. It is never used again. */
-  device_state: new Table({ at: text }, { localOnly: true }),
+  /**
+   * Has the row `signed_out` once a sign-out cleared this database. It is never used again.
+   * `sign_in` is the Account.signIn that ended, or null for an account without one.
+   */
+  device_state: new Table({ at: text, sign_in: text }, { localOnly: true }),
 })
 
 export type AppDatabase = (typeof appSchema)['types']

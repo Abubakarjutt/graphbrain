@@ -1,7 +1,7 @@
 import type { CommonPowerSyncDatabase } from '@powersync/common'
 import { PowerSyncDatabase, WASQLiteVFS, type WebDBAdapter } from '@powersync/web'
 import { isWebKit } from './browser'
-import { isSignedOut, rescueQueue, restoreQueue, type Lost } from './queue'
+import { rescueQueue, restoreQueue, signOutMark, type Lost, type SignOutMark } from './queue'
 import { appSchema } from './schema'
 
 const PREFIX = 'graphbrain-'
@@ -58,8 +58,8 @@ export type OpenedDb = {
   db: CommonPowerSyncDatabase
   generation: number
   recovery: Recovery | null
-  /** A sign-out cleared it. */
-  signedOut: boolean
+  /** Set when a sign-out cleared it. */
+  signedOut: SignOutMark | null
 }
 
 /** Opens the account's database, or a new one with the same queue if it is damaged. */
@@ -73,7 +73,7 @@ export async function openOrRecover(
   try {
     await db.init()
     await db.getAll('select id from ps_crud limit 1')
-    return { db, generation, recovery: null, signedOut: await isSignedOut(db) }
+    return { db, generation, recovery: null, signedOut: await signOutMark(db) }
   } catch (error) {
     // A file that is too damaged to open cannot be checked. This error is SQLite's own.
     if (soundsDamaged(error) && (await isDamaged(db)) !== false) {
@@ -111,7 +111,7 @@ export async function recover(
     await closeDb(db)
     throw error
   }
-  return { db, generation: next, recovery: { queueLost: rescued.lost }, signedOut: false }
+  return { db, generation: next, recovery: { queueLost: rescued.lost }, signedOut: null }
 }
 
 /** Also closes a database that failed to start, which close() alone refuses. */

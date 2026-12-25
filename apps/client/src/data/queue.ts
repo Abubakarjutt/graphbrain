@@ -19,10 +19,13 @@ export class SignedOutError extends Error {
   }
 }
 
-const SIGNED_OUT = "select id from device_state where id = 'signed_out'"
+/** Which sign-in ended when this database was cleared. Null when it is still in use. */
+export type SignOutMark = { signIn: string | null }
 
-export const isSignedOut = async (db: Pick<Transaction, 'getOptional'>) =>
-  (await db.getOptional(SIGNED_OUT)) !== null
+export const signOutMark = (db: Pick<Transaction, 'getOptional'>): Promise<SignOutMark | null> =>
+  db.getOptional<SignOutMark>(
+    "select sign_in as signIn from device_state where id = 'signed_out'",
+  )
 
 /**
  * Every local write goes through this. What `fn` writes is saved, uploaded and
@@ -34,7 +37,7 @@ export function writeChanges<T>(
   fn: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
   return db.writeTransaction(async (tx) => {
-    if (await isSignedOut(tx)) throw new SignedOutError()
+    if (await signOutMark(tx)) throw new SignedOutError()
     const { last } = await tx.get<{ last: number }>('select ifnull(max(id), 0) as last from ps_crud')
     const result = await fn(tx)
     const { ops, bytes } = await tx.get<{ ops: number; bytes: number }>(
@@ -65,10 +68,12 @@ export async function countUnsent(db: Pick<Transaction, 'get'>): Promise<number>
  * Deletes every row for a sign-out, and makes later writes fail. Counts in the same
  * transaction, so that no other tab can save a change in between: with any unsent
  * change it does nothing, unless `discard`. `pending` is null if they cannot be counted.
+ * `signIn` is the Account.signIn that ends.
  */
 export function clearForSignOut(
   db: CommonPowerSyncDatabase,
   discard: boolean,
+  signIn: string | null,
 ): Promise<{ cleared: boolean; pending: number | null }> {
   return db.writeTransaction(async (tx) => {
     const pending = await countUnsent(tx).catch((error: unknown) => {
@@ -77,8 +82,9 @@ export function clearForSignOut(
     })
     if (pending && !discard) return { cleared: false, pending }
     await tx.execute('select powersync_clear(1)') // 1: also the local-only tables
-    await tx.execute("insert into device_state (id, at) values ('signed_out', ?)", [
+    await tx.execute("insert into device_state (id, at, sign_in) values ('signed_out', ?, ?)", [
       new Date().toISOString(),
+      signIn,
     ])
     return { cleared: true, pending }
   })
@@ -138,7 +144,7 @@ export type UnsentReason = 'invalid' | 'too_large' | 'incomplete'
 export async function setAside(db: CommonPowerSyncDatabase, upload: Upload, reason: UnsentReason) {
   const { clientTxId: id } = upload.body
   await db.writeTransaction(async (tx) => {
-    if (await isSignedOut(tx)) throw new SignedOutError()
+    if (await signOutMark(tx)) throw new SignedOutError()
     // The app may have closed between the two steps last time.
     if (await tx.getOptional('select id from unsent_changes where id = ?', [id])) return
     await tx.execute(
