@@ -177,6 +177,52 @@ test('two tabs upload each change once', async ({ net, open, uploads }) => {
   expect(uploads).toHaveLength(6)
 })
 
+test('two tabs that create the database at the same moment both work', async ({
+  context,
+  net,
+  open,
+  uploads,
+}) => {
+  const ann = await createAdmin('Acme')
+  const page = await open()
+  await signIn(page, ann)
+
+  // Signed in, but without a file, as after the browser cleared it.
+  const blank = await blankPage(context)
+  await page.close()
+  await expect(async () => {
+    const left = await blank.evaluate(async (id) => {
+      const root = await navigator.storage.getDirectory()
+      const folder = await root.getDirectoryHandle('powersync').catch(() => null)
+      let found = 0
+      for (const directory of folder ? [root, folder] : [root]) {
+        const names: string[] = []
+        for await (const name of directory.keys()) if (name.includes(id)) names.push(name)
+        for (const name of names) await directory.removeEntry(name, { recursive: true })
+        found += names.length
+      }
+      return found
+    }, ann.id)
+    expect(left).toBe(0) // it looked again after deleting
+  }).toPass()
+
+  const tabs = await Promise.all([open(), open()])
+  for (const tab of tabs) await expect(phase(tab)).toHaveText('open')
+  net.unplug()
+  await Promise.all(
+    tabs.flatMap((tab, t) => [1, 2, 3].map((n) => add(tab, ann, `${'AB'[t]}${n}`))),
+  )
+  net.plug()
+  const all = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3']
+  await expect.poll(() => onServer(ann), { timeout: 60_000 }).toEqual(all)
+  for (const tab of tabs) {
+    await expect(sync(tab)).toHaveText('synced', { timeout: 60_000 })
+    expect(await names(tab)).toEqual(all)
+  }
+  expect(await appliedCount(ann)).toBe(6)
+  expect(new Set(uploads).size).toBe(6)
+})
+
 test('the next person finds nothing of the one who signed out', async ({ context, open }) => {
   const [ann, bob] = [await createAdmin('Acme'), await createAdmin('Bobs')]
   const marker = `Secret-${randomUUID()}`

@@ -185,6 +185,7 @@ describe('Connector.upload', () => {
 
   it('uploads each transaction once from two tabs', async () => {
     const { backend, connector, db, disk } = await setup()
+    await db.init()
     const otherTab = disk.open()
     for (const id of ['a', 'b']) await addDepartment(db, id)
     for (const id of ['c', 'd']) await addDepartment(otherTab, id)

@@ -23,15 +23,25 @@ afterEach(async () => {
 export async function device() {
   const directory = await mkdtemp(join(tmpdir(), 'graphbrain-client-'))
   directories.push(directory)
+  const starting = new Set<string>()
   return {
     path: (file: string) => join(directory, file),
+    /**
+     * For a second tab, wait for `init()` of the first. In browsers the app and the SDK open one
+     * at a time (Web Locks). @powersync/node does not: two that create the same file at once both
+     * switch it to WAL, and SQLite refuses one of them with "database is locked".
+     */
     open(file = 'test.db'): CommonPowerSyncDatabase {
+      if (starting.has(file)) throw new Error(`${file} is still being opened. Wait for init() first.`)
       const db = new PowerSyncDatabase({
         schema: appSchema,
         database: { dbFilename: file, dbLocation: directory, readWorkerCount: 1 },
         logger: { log() {} },
       })
       opened.push(db)
+      starting.add(file)
+      const started = () => void starting.delete(file)
+      db.init().then(started, started)
       return db
     },
     list: async () => [...new Set((await readdir(directory)).map((name) => name.replace(/\.db.*$/, '.db')))],
