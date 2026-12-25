@@ -1,0 +1,33 @@
+{
+  "clients": [
+    "chromium",
+    "webkit"
+  ],
+  "cases": {
+    "online: both clients start from the same seed": {
+      "pass": true
+    },
+    "offline: each client inserts its own text": {
+      "pass": true,
+      "detail": {
+        "A": "[start by A] The very-73349cc9-A quick brown fox.",
+        "B": "The very-73349cc9-B quick brown fox. [end by B]"
+      }
+    },
+    "reconnect: identical text on both, with every insertion": {
+      "pass": true,
+      "detail": {
+        "text": "[start by A] The very-73349cc9-A very-73349cc9-B quick brown fox. [end by B]",
+        "updateRows": 5
+      }
+    },
+    "control: without Yjs, the same check catches a lost edit": {
+      "pass": true,
+      "detail": {
+        "converged": "The very-73349cc9-B quick brown fox. [end by B]",
+        "caught": "lost [\"very-73349cc9-A \",\"[start by A] \"] from \"The very-73349cc9-B quick brown fox. [end by B]\""
+      }
+    }
+  },
+  "ok": true
+}

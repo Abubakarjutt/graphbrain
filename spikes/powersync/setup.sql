@@ -21,3 +21,26 @@ do $$ begin
 end $$;
 grant usage on schema public to powersync_role;
 grant select on public.spike_items to powersync_role;
+
+-- Yjs updates, base64, append-only: authenticated may read and insert, never update or delete.
+create table if not exists public.spike_updates (
+  id uuid primary key,
+  doc_id uuid not null,
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  data text not null
+);
+alter table public.spike_updates enable row level security;
+revoke all on public.spike_updates from anon, authenticated;
+grant select, insert on public.spike_updates to authenticated;
+drop policy if exists "owner reads" on public.spike_updates;
+create policy "owner reads" on public.spike_updates for select to authenticated
+  using (owner_id = (select auth.uid()));
+drop policy if exists "owner appends" on public.spike_updates;
+create policy "owner appends" on public.spike_updates for insert to authenticated
+  with check (owner_id = (select auth.uid()));
+grant select on public.spike_updates to powersync_role;
+do $$ begin
+  if not exists (select from pg_publication_tables where pubname = 'powersync' and tablename = 'spike_updates') then
+    alter publication powersync add table public.spike_updates;
+  end if;
+end $$;

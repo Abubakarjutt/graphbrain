@@ -1,0 +1,24 @@
+{
+  "keystrokes": 1000,
+  "keysPerSecond": 10,
+  "typedSeconds": 100,
+  "textChars": 900,
+  "modes": {
+    "one row per keystroke": {
+      "rows": 1000,
+      "yjsBytes": 19287,
+      "base64Chars": 26888,
+      "postgresRowBytes": 99885,
+      "oneMergedUpdateBytes": 9531,
+      "snapshotBytes": 1946
+    },
+    "one row per 500 ms": {
+      "rows": 200,
+      "yjsBytes": 11788,
+      "base64Chars": 15788,
+      "postgresRowBytes": 30388,
+      "oneMergedUpdateBytes": 9531,
+      "snapshotBytes": 1946
+    }
+  }
+}

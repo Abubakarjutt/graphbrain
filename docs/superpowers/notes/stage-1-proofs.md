@@ -136,3 +136,53 @@ npx vite build
 `all.sh` saves its output in `results/` and exits with an error if any run fails. For one run: `node scripts/prove.mjs electron auto`, or `node scripts/install-chrome.mjs`. These scripts empty the `spike_items` table, so do not run them during a hand check.
 
 `setup.sql` is applied directly to the local database and is not a migration. `supabase db reset` removes the table, so run it again afterwards.
+
+## Proof 3: offline text merging with Yjs (2026-12-25)
+
+**Result: passed. Two clients that edited the same text offline ended with identical text containing every insertion.** This does not close the open Safari item above; WebKit here is Playwright's build.
+
+`spike_updates(id, doc_id, owner_id, data)` holds base64 Yjs (13.6.33) updates. `owner_id` is extra to the plan, for row security and the sync stream. `authenticated` may select and insert only; update and delete are refused. The upload retries with `ignoreDuplicates`, because a plain upsert needs update rights.
+
+`node scripts/converge.mjs <browserA> <browserB>`, run as Chromium + Chromium and Chromium + WebKit:
+
+1. Both clients sync the seed `The quick brown fox.`
+2. The PowerSync, Supabase gateway and web server processes are stopped. Both clients insert at index 4, and each inserts once more elsewhere. Both reload, so the edits come back from disk. Neither has the other's text and Postgres has only the seed.
+3. Back online, both local databases give `[start by A] The very-…-A very-…-B quick brown fox. [end by B]`, with no duplicates. Rebuilding from the Postgres rows gives the same.
+
+**Control:** the same edits to a plain text column (no Yjs) also converge, but A's two insertions are lost, and the same check catches it. So PowerSync alone is last-write-wins here; the merge comes from Yjs.
+
+This was one account on two devices with insertions only. Concurrent deletions, rich text, several users and compaction during offline edits were not tested.
+
+### Update log size after 1,000 keystrokes
+
+Prose typed at the end of the text, every 20th key a backspace (900 characters left), in real time in Chromium, synced, then measured in Postgres. Batching merges the updates of each 500 ms into one row.
+
+| | Rows | Yjs bytes | base64 characters | Postgres row bytes |
+|---|---|---|---|---|
+| One row per keystroke | 1,000 | 19,287 | 26,888 | 99,885 |
+| Every 500 ms, 5 keys a second | 400 | 13,761 | 18,720 | 47,917 |
+| Every 500 ms, 10 keys a second | 200 | 11,788 | 15,788 | 30,388 |
+
+- All rows merged into one update: 9,531 bytes. A snapshot of the document (`encodeStateAsUpdate`): 1,946 bytes.
+- "Row bytes" is `sum(pg_column_size(row))`. Indexes, page overhead, PowerSync's bucket storage and the client's local copy come on top and were not measured.
+- **For stage 2:** batch, and compact. Each row costs about 80 bytes beyond its data. Keep one `Y.Doc` per open page, and flush the batch when the page is hidden or closed (the spike does not).
+
+Run it: `node scripts/size.mjs 5` (about 4 minutes) or `10`. Re-apply `setup.sql` and restart the PowerSync container after pulling these changes.
+
+## Proof 4: PowerSync licence (read 2026-12-25)
+
+**Finding: the service version we run, 1.32.4, is Apache License 2.0. Its text has no restriction on self-hosting it inside a paid product.** This is a reading of the licence, not legal advice.
+
+- Source: [LICENSE at v1.32.4](https://github.com/powersync-ja/powersync-service/blob/v1.32.4/LICENSE), identical to `main` on this date. All 25 `LICENSE` files in the repository at that tag are Apache 2.0, and the Docker image is labelled `Apache-2.0`.
+- Section 2 grants "a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work". Section 3 grants a patent licence to "make, have made, use, offer to sell, sell, import" it, which ends if you bring a patent claim over the Work.
+- Conditions: section 4 applies when you **distribute** copies (include the licence, mark changed files, keep notices). Section 6 grants no trademark rights.
+- **Do not go below 1.28.0.** Releases up to 1.27.2 are under the Functional Source License (FSL-1.1-ALv2), which forbids competing commercial use. The change was [commit 574ddbd6](https://github.com/powersync-ja/powersync-service/commit/574ddbd6), 3 November 2026; 1.28.0 is the first tagged release checked that carries Apache 2.0. PowerSync's [licensing terms](https://www.powersync.com/legal/licensing-terms) say the same: "The PowerSync Service in the Open Edition is open source under the Apache 2.0 license." Older blog posts still describe FSL.
+- Client side: `@powersync/web`, `common`, `shared-internals` and the [SQLite core](https://github.com/powersync-ja/powersync-sqlite-core) are Apache 2.0; `@journeyapps/wa-sqlite` and `yjs` are MIT.
+
+**For a lawyer to check**
+
+1. That Apache 2.0 covers our use, including the patent termination clause.
+2. Notices to ship with the desktop and web apps, which do distribute the client libraries (Apache 2.0 and MIT).
+3. If we ever hand the service to customers (on-premises), what to include: we saw no `LICENSE` file in the image's `/app` folder.
+4. The service image's third-party dependencies, which were not audited.
+5. Enterprise-only features and PowerSync Cloud are under a separate commercial agreement. We use neither.

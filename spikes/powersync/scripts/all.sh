@@ -18,6 +18,9 @@ matrix() {
   for v in auto OPFSCoopSyncVFS; do run scripts/prove.mjs webkit $v; done
   unset RELOADS
   run scripts/install-chrome.mjs
+  # Offline text merging with Yjs.
+  run scripts/converge.mjs chromium chromium
+  run scripts/converge.mjs chromium webkit
   if [ $failed = 0 ]; then echo "ALL RUNS PASSED"; else echo "SOME RUNS FAILED"; fi
   return $failed
 }
