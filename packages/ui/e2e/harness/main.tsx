@@ -18,7 +18,7 @@ import {
   type Sort,
   type TableHandle,
   type TreeNode,
-} from '../../src/ui'
+} from '@graphbrain/ui'
 
 // Every component on one page, wired the way the People and Departments screens will be.
 

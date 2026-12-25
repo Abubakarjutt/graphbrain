@@ -6,11 +6,11 @@
   "scripts": {
     "test": "vitest run",
     "test:browser": "playwright test",
-    "test:ui": "playwright test --config playwright.ui.config.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@graphbrain/domain": "*",
+    "@graphbrain/ui": "*",
     "@powersync/common": "^2.5.1",
     "@powersync/web": "^2.7.2",
     "react": "^19.2.4",
@@ -20,7 +20,6 @@
     "@playwright/test": "^1.62.0",
     "@powersync/node": "^1.4.1",
     "@testing-library/react": "^16.3.2",
-    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

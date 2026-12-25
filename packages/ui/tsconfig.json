@@ -6,9 +6,16 @@
       "DOM",
       "DOM.Iterable"
     ],
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "types": [
+      "node",
+      "vite/client"
+    ]
   },
   "include": [
-    "src"
+    "src",
+    "test",
+    "e2e",
+    "*.config.ts"
   ]
 }

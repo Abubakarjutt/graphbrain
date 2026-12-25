@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import '../../test/dom'
+import '../test/dom'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { EmptyState } from './EmptyState'

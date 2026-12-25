@@ -72,7 +72,7 @@ it('defines the same tokens in both themes', () => {
 })
 
 it('keeps the colours the user approved', () => {
-  const mockup = read('../../../../docs/superpowers/mockups/stage-1-people.html')
+  const mockup = read('../../../docs/superpowers/mockups/stage-1-people.html')
   const approved = { light: theme(mockup, ':root'), dark: theme(mockup, '[data-theme=dark]') }
   const compact = (t: Theme) => JSON.stringify(t).replace(/, /g, ',')
   expect(compact(themes.light)).toBe(compact(approved.light))

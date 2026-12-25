@@ -2,7 +2,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 // jsdom has no modal dialogs, popovers or scrolling. These only cover opening and closing.
-// What the browser does with them is tested in e2e-ui/.
+// What the browser does with them is tested in e2e/.
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true
 }

@@ -1,3 +1,4 @@
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({})
+// Real browsers test the rest: e2e/.
+export default defineConfig({ test: { include: ['src/**/*.test.{ts,tsx}'] } })

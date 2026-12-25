@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import '../../test/dom'
+import '../test/dom'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, useState } from 'react'
