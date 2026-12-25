@@ -23,12 +23,19 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
   })
 
   /** Sends a request, signed in when `token` is given. `body` is the parsed JSON, or null. */
-  async function call(method: string, path: string, token?: string | null, body?: unknown) {
+  async function call(
+    method: string,
+    path: string,
+    token?: string | null,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) {
     const res = await app.request(path, {
       method,
       headers: {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })

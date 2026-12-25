@@ -73,6 +73,7 @@ describe('access tokens', () => {
     ['POST', '/invitations/x/accept'],
     ['PATCH', '/orgs/x/members/x/role'],
     ['POST', '/orgs/x/members/x/deactivate'],
+    ['POST', '/sync/transactions'],
   ])('%s %s needs one', async (method, path) => {
     for (const token of [null, 'nonsense']) {
       const res = await call(method, path, token)

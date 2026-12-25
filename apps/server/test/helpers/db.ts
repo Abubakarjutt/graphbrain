@@ -3,7 +3,7 @@ import postgres from 'postgres'
 import { resolveTarget } from './target'
 
 const { databaseUrl, supabaseUrl } = resolveTarget(process.env)
-export { supabaseUrl }
+export { databaseUrl, supabaseUrl }
 /** The test stack's mail catcher: where to send, and where to read what arrived. */
 export const smtpUrl = 'smtp://127.0.0.1:55325'
 export const mailUrl = 'http://127.0.0.1:55324'
