@@ -1,0 +1,19 @@
+{
+  "name": "spike-powersync",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway proof: PowerSync web SDK offline in Electron and browsers. Not a workspace.",
+  "main": "electron/main.cjs",
+  "dependencies": {
+    "@powersync/common": "^2.5.1",
+    "@powersync/shared-internals": "^1.6.1",
+    "@powersync/web": "^2.7.2",
+    "@supabase/supabase-js": "^2.121.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "playwright": "^1.66.1",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

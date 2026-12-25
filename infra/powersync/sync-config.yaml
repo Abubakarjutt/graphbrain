@@ -1,0 +1,8 @@
+config:
+  edition: 3
+
+streams:
+  # Stage 1 proof only: the signed-in user's own rows.
+  my_spike_items:
+    auto_subscribe: true
+    query: SELECT id, owner_id, body FROM spike_items WHERE owner_id = auth.user_id()

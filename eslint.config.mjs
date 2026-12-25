@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Workspaces have their own checks.
     "apps/**",
     "packages/**",
+    // Throwaway proofs.
+    "spikes/**",
   ]),
 ]);
 

@@ -1,0 +1,48 @@
+# Self-hosted PowerSync service for LOCAL development, next to `supabase start`.
+#   docker compose -f infra/powersync/docker-compose.yml up -d
+# Every credential here is a local-only default. Do not reuse this file for production.
+name: graphbrain-powersync
+
+services:
+  storage:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: powersync_storage
+      POSTGRES_PASSWORD: powersync_storage
+      POSTGRES_DB: powersync_storage
+    volumes:
+      - storage:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U powersync_storage"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  powersync:
+    image: journeyapps/powersync-service:1.32.4
+    command: ["start", "-r", "unified"]
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      # Supabase's containers are reachable by name on its own network.
+      PS_SOURCE_URI: postgresql://powersync_role:powersync_local@supabase_db_graphbrain:5432/postgres
+      PS_STORAGE_URI: postgresql://powersync_storage:powersync_storage@storage:5432/powersync_storage
+      PS_JWKS_URI: http://supabase_kong_graphbrain:8000/auth/v1/.well-known/jwks.json
+    volumes:
+      - ./:/config:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - default
+      - supabase
+
+volumes:
+  storage:
+
+networks:
+  supabase:
+    # Created by `supabase start`: supabase_network_<project_id>
+    name: supabase_network_graphbrain
+    external: true
