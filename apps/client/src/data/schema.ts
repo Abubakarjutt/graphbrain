@@ -1,0 +1,100 @@
+import { column, Schema, Table } from '@powersync/common'
+
+const { text } = column
+const times = { created_at: text, updated_at: text }
+
+/**
+ * The local database. The synced tables have the columns that
+ * infra/powersync/sync-streams.yaml sends.
+ *
+ * - created_at and updated_at are set by the server, which refuses writes that hold them.
+ * - Times are ISO text. before, after and payload are JSON text.
+ * - Guests get ids of departments and people whose rows they do not have.
+ */
+export const appSchema = new Schema({
+  profiles: new Table({ email: text, full_name: text, avatar_path: text, timezone: text, ...times }),
+  orgs: new Table({ name: text, slug: text, timezone: text, currency: text, ...times }),
+  memberships: new Table(
+    {
+      org_id: text,
+      user_id: text,
+      role: text,
+      status: text,
+      title: text,
+      manager_membership_id: text,
+      full_name: text,
+      email: text,
+      avatar_path: text,
+      timezone: text,
+      ...times,
+    },
+    { indexes: { org: ['org_id'] } },
+  ),
+  departments: new Table(
+    {
+      org_id: text,
+      name: text,
+      parent_id: text,
+      lead_membership_id: text,
+      archived_at: text,
+      ...times,
+    },
+    { indexes: { org: ['org_id'] } },
+  ),
+  department_members: new Table(
+    { org_id: text, department_id: text, membership_id: text, ...times },
+    { indexes: { department: ['department_id'], membership: ['membership_id'] } },
+  ),
+  invitations: new Table(
+    {
+      org_id: text,
+      email: text,
+      role: text,
+      department_id: text,
+      expires_at: text,
+      accepted_at: text,
+      revoked_at: text,
+      ...times,
+    },
+    { indexes: { org: ['org_id'] } },
+  ),
+  audit_events: new Table(
+    {
+      org_id: text,
+      actor_id: text,
+      action: text,
+      entity: text,
+      entity_id: text,
+      before: text,
+      after: text,
+      at: text,
+    },
+    { indexes: { org: ['org_id', 'at'] } },
+  ),
+  /** Changes the server refused. `payload` is the transaction as it was sent. */
+  write_rejections: new Table({
+    user_id: text,
+    org_id: text,
+    client_tx_id: text,
+    reason_code: text,
+    message: text,
+    payload: text,
+    dismissed_at: text,
+    ...times,
+  }),
+
+  // Below: this device only, never uploaded.
+
+  /**
+   * Changes the server could not even record as refused. `reason` is `invalid` or
+   * `too_large`, `payload` as in write_rejections, and the id is the clientTxId.
+   */
+  unsent_changes: new Table(
+    { reason: text, payload: text, created_at: text, dismissed_at: text },
+    { localOnly: true },
+  ),
+  /** The clientTxId of a transaction that may have been sent. The id is its first ps_crud id. */
+  upload_ids: new Table({ client_tx_id: text }, { localOnly: true }),
+})
+
+export type AppDatabase = (typeof appSchema)['types']

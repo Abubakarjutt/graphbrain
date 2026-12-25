@@ -74,6 +74,11 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 - Vite needs `optimizeDeps.exclude: ['@powersync/web']` and `worker.format: 'es'`. The service worker's file size limit must be raised above 2 MiB for the WASM files.
 - Playwright's Firefox would not start under this Mac's real home folder ("Could not find profile folder"), before any page loaded. The script gives it a throwaway home folder. This is a test-tool problem, not a PowerSync one.
 
+### Found later, while building the client
+
+- **WebKit delays small updates over HTTP.** It holds back a short streamed response until more follows, here until the service's keepalive after 20 seconds: a first sync of a few rows took 18 to 20 seconds, over WebSocket 0.1. The client uses `connectionMethod: 'web-socket'` on WebKit. Measured in Playwright's WebKit 26.5, not in Safari.
+- **Private windows in WebKit have no OPFS**, so the database does not open there.
+
 ### To check by hand: Safari
 
 This takes about 10 minutes on a Mac with macOS 14 or later. Do the setup in "Run it again" first, up to and including `npx vite build`. Then open Terminal in the `spikes/powersync` folder.
@@ -116,8 +121,7 @@ Also worth one pass, in a tab, in a normal Firefox release.
 
 - iPhone and iPad, where web apps are installed from the Share menu.
 - A packaged, signed Electron build (`asar`), Windows or Linux.
-- Several windows or tabs writing at once.
-- Starting offline after the sign-in token has expired (one hour by default). Every run finished within that hour. Test this before relying on multi-day offline use.
+- Several windows or tabs writing at once, and starting offline after the sign-in token has expired. Both are now tested in `apps/client/e2e` (Playwright's Chromium and WebKit).
 - Browsers clearing stored data, large databases, and conflicting edits.
 
 ### Run it again

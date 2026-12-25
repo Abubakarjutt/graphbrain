@@ -1,1 +1,5 @@
-export {}
+export { signOut, startDataClient, useDataState, type DataState } from './data/client'
+export { readConfig } from './data/config'
+export { TooLargeError, writeChanges } from './data/queue'
+export type { TokenStore } from './data/session'
+export { useSyncState, type SyncState } from './data/status'

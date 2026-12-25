@@ -1,0 +1,142 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  AUTH_URL,
+  fakeBackend,
+  grant,
+  memoryLocks,
+  memoryStorage,
+  memoryTokenStore,
+} from '../../test/backend'
+import { OtherAccountError, Session, sessionNeedsSignIn, SignInNeededError } from './session'
+
+const DAY = 24 * 60 * 60 * 1000
+
+function setup() {
+  const backend = fakeBackend('ann')
+  const clock = { now: Date.parse('2026-12-26T10:00:00Z') }
+  const deps = {
+    authUrl: AUTH_URL,
+    publishableKey: 'key',
+    tokens: memoryTokenStore(),
+    storage: memoryStorage(),
+    now: () => clock.now,
+    fetch: backend.fetch,
+    lock: memoryLocks(),
+  }
+  return { backend, clock, deps, session: new Session(deps) }
+}
+
+describe('sessionNeedsSignIn', () => {
+  const now = new Date('2026-12-26T10:00:00Z')
+  it('is false at 14 days and true after', () => {
+    expect(sessionNeedsSignIn(new Date(now.getTime() - 14 * DAY), now)).toBe(false)
+    expect(sessionNeedsSignIn(new Date(now.getTime() - 14 * DAY - 1), now)).toBe(true)
+  })
+})
+
+describe('Session', () => {
+  it('knows the account after a restart without any request', async () => {
+    const { deps, session, backend } = setup()
+    await session.adopt(grant('ann'))
+    const restarted = new Session(deps)
+    expect(restarted.account).toMatchObject({ userId: 'ann', email: 'ann@example.com' })
+    expect(restarted.signInNeeded).toBe(false)
+    expect(backend.calls).toEqual([])
+  })
+
+  it('stays signed in when an expired token cannot be refreshed offline', async () => {
+    const { session, clock, backend } = setup()
+    await session.adopt(grant('ann'))
+    clock.now += 2 * 60 * 60 * 1000
+    backend.refresh = () => 'offline'
+    await expect(session.accessToken('ann')).rejects.not.toBeInstanceOf(SignInNeededError)
+    expect(session.signInNeeded).toBe(false)
+    backend.refresh = () => ({ status: 200, body: grant('ann') })
+    await expect(session.accessToken('ann')).resolves.toBeTypeOf('string')
+  })
+
+  it.each([429, 500, 503])('stays signed in when a refresh answers %i', async (status) => {
+    const { session, clock, backend } = setup()
+    await session.adopt(grant('ann'))
+    clock.now += 2 * 60 * 60 * 1000
+    backend.refresh = () => ({ status, body: {} })
+    await expect(session.accessToken('ann')).rejects.not.toBeInstanceOf(SignInNeededError)
+    expect(session.signInNeeded).toBe(false)
+  })
+
+  it('asks for sign-in when the refresh is refused, and remembers it', async () => {
+    const { session, clock, backend, deps } = setup()
+    const changed = vi.fn()
+    session.subscribe(changed)
+    await session.adopt(grant('ann'))
+    changed.mockClear()
+    clock.now += 2 * 60 * 60 * 1000
+    backend.refresh = () => ({ status: 400, body: { error_code: 'refresh_token_not_found' } })
+    await expect(session.accessToken('ann')).rejects.toBeInstanceOf(SignInNeededError)
+    expect(changed).toHaveBeenCalled()
+    expect(new Session(deps).signInNeeded).toBe(true)
+    expect(new Session(deps).account?.userId).toBe('ann')
+  })
+
+  it('refreshes once for two tabs that ask at the same time', async () => {
+    const { session, clock, backend, deps } = setup()
+    await session.adopt(grant('ann'))
+    clock.now += 2 * 60 * 60 * 1000
+    const [a, b] = await Promise.all([
+      session.accessToken('ann'),
+      new Session(deps).accessToken('ann'),
+    ])
+    expect(a).toBe(b)
+    expect(backend.calls).toHaveLength(1)
+  })
+
+  it('needs sign-in after more than 14 days without contact, without trying a refresh', async () => {
+    const { session, clock, backend } = setup()
+    await session.adopt(grant('ann'))
+    clock.now += 14 * DAY + 1
+    expect(session.signInNeeded).toBe(true)
+    session.noteContact() // too late
+    await expect(session.accessToken('ann')).rejects.toBeInstanceOf(SignInNeededError)
+    expect(backend.calls).toEqual([])
+    await session.adopt(grant('ann'))
+    expect(session.signInNeeded).toBe(false)
+  })
+
+  it('counts the 14 days from the last contact', async () => {
+    const { session, clock } = setup()
+    await session.adopt(grant('ann'))
+    clock.now += 10 * DAY
+    session.noteContact()
+    clock.now += 10 * DAY
+    expect(session.signInNeeded).toBe(false)
+  })
+
+  it('never hands one account the token of another', async () => {
+    const { session } = setup()
+    await session.adopt(grant('ann'))
+    await expect(session.accessToken('bob')).rejects.toBeInstanceOf(SignInNeededError)
+    expect(session.signInNeeded).toBe(false)
+  })
+
+  it('refuses another account until the first one signs out', async () => {
+    const { session } = setup()
+    await session.adopt(grant('ann'))
+    await expect(session.adopt(grant('bob'))).rejects.toBeInstanceOf(OtherAccountError)
+    await expect(session.accessToken('ann')).resolves.toBeTypeOf('string')
+    await session.clear()
+    await session.adopt(grant('bob'))
+    expect(session.account?.userId).toBe('bob')
+  })
+
+  it('leaves nothing behind when cleared, also offline', async () => {
+    const { session, deps } = setup()
+    await session.adopt(grant('ann'))
+    deps.fetch = async () => {
+      throw new TypeError('Failed to fetch')
+    }
+    await session.clear()
+    expect(session.account).toBeNull()
+    expect(await deps.tokens.get()).toBeNull()
+    expect(deps.storage.length).toBe(0)
+  })
+})
