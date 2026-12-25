@@ -416,6 +416,7 @@ describe('privileges', () => {
     const closed = rows.map((r) => r.col as string)
     expect(closed.filter((c) => !/^(department_closure|applied_transactions)\./.test(c))).toEqual([
       'invitations.token_hash',
+      'invitations.invited_by_membership_id',
     ])
     for (const table of ['department_closure', 'applied_transactions']) {
       expect(await attempt(users.admin, (tx) => tx`select from ${tx(table)}`)).toBe(DENIED)

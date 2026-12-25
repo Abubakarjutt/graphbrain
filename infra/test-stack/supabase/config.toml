@@ -1,4 +1,4 @@
-# Throwaway Supabase for automated tests: Postgres, Auth and the gateway in
+# Throwaway Supabase for automated tests: Postgres, Auth, a mail catcher and the gateway in
 # front of Auth, nothing else. It runs beside the main local stack
 # (/supabase, ports 543xx), which holds real data and must not be used by tests.
 #   npm run stack:start -w @graphbrain/server
@@ -6,6 +6,7 @@
 # migrations/ is a link to /supabase/migrations.
 #
 # From the host: Postgres 127.0.0.1:55322, Auth http://127.0.0.1:55321/auth/v1.
+# Caught mail: http://127.0.0.1:55324, SMTP on 55325.
 # From a container such as PowerSync, join supabase_network_graphbrain-test:
 # Postgres supabase_db_graphbrain-test:5432, keys at
 # http://supabase_kong_graphbrain-test:8000/auth/v1/.well-known/jwks.json.
@@ -41,7 +42,9 @@ enabled = false
 enabled = false
 
 [local_smtp]
-enabled = false
+enabled = true
+port = 55324
+smtp_port = 55325
 
 # An old migration writes to the storage schema, which only exists when this is
 # on. The storage container itself is left out by the start script.

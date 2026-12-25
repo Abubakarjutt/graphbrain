@@ -3,6 +3,10 @@ import postgres from 'postgres'
 import { resolveTarget } from './target'
 
 const { databaseUrl, supabaseUrl } = resolveTarget(process.env)
+export { supabaseUrl }
+/** The test stack's mail catcher: where to send, and where to read what arrived. */
+export const smtpUrl = 'smtp://127.0.0.1:55325'
+export const mailUrl = 'http://127.0.0.1:55324'
 // The publishable key every local `supabase start` uses, not a secret.
 const SUPABASE_KEY =
   process.env.TEST_SUPABASE_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
