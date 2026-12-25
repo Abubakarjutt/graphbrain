@@ -2,7 +2,8 @@
 # sections 4-6.
 #
 # Streams bypass row-level security, so this file repeats the select policies in
-# supabase/migrations/20261226000004_stage1_rls.sql. Change both together:
+# supabase/migrations/20261226000004_stage1_rls.sql and, for invitations,
+# 20261226000014_stage1_hr_invitations.sql. Change both together:
 # apps/server/test/streams.test.ts compares them. The one difference is the audit log,
 # which RLS shows in full and devices receive for 90 days (`synced`, see ageAudit).
 #
@@ -99,6 +100,19 @@ streams:
           created_at, updated_at
         FROM department_people AS memberships WHERE department_id IN guest_departments
 
+  # Whoever may invite sees what is pending.
+  invitations:
+    auto_subscribe: true
+    with:
+      inviter_orgs: |
+        SELECT org_id FROM memberships
+        WHERE user_id = auth.user_id() AND status = 'active' AND role IN ARRAY['admin', 'hr']
+    queries:
+      - |
+        SELECT id, org_id, email, role, department_id, expires_at, accepted_at,
+          revoked_at, created_at, updated_at
+        FROM invitations WHERE org_id IN inviter_orgs
+
   admin:
     auto_subscribe: true
     with:
@@ -106,10 +120,6 @@ streams:
         SELECT org_id FROM memberships
         WHERE user_id = auth.user_id() AND status = 'active' AND role = 'admin'
     queries:
-      - |
-        SELECT id, org_id, email, role, department_id, expires_at, accepted_at,
-          revoked_at, created_at, updated_at
-        FROM invitations WHERE org_id IN admin_orgs
       - |
         SELECT id, org_id, actor_id, action, entity, entity_id, before, after, at
         FROM audit_events WHERE org_id IN admin_orgs AND synced = true

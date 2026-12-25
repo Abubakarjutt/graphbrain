@@ -154,7 +154,7 @@ describe('what each role receives', () => {
       invitations: [invitation],
       audit_events: await auditOf(orgId),
     }),
-    hr: async () => directory(),
+    hr: async () => ({ ...directory(), invitations: [invitation] }),
     finance: async () => directory(),
     member: async () => ({ ...directory(), write_rejections: [rejections.member] }),
     guest: async () => {
@@ -244,6 +244,17 @@ describe('columns', () => {
     }
   })
 
+  it('of an invitation are the same for HR as for an admin', async () => {
+    const [hr, admin] = [await deviceOf(people.hr), await deviceOf(people.admin)]
+    const rows = await hr.rows('invitations')
+    expect(rows).toHaveLength(1)
+    expect(rows).toEqual(await admin.rows('invitations'))
+    for (const { data } of await hr.received()) {
+      expect(data).not.toContain('token_hash')
+      expect(data).not.toContain(SECRET)
+    }
+  })
+
   it('come from exactly the tables the service may read', async () => {
     const published = await sql`select tablename from pg_publication_tables
       where pubname = 'powersync' and schemaname = 'public'`
@@ -263,11 +274,13 @@ describe('the streams', () => {
 
   // The tests here only see what a device receives by itself. A stream it has to
   // ask for, or that trusts what it sends, would go unnoticed without this.
-  it('are these four, all automatic, and depend on the signed-in user alone', async () => {
+  it('are these five, all automatic, and depend on the signed-in user alone', async () => {
     const file = new URL('../../../infra/powersync/sync-streams.yaml', import.meta.url)
     const config = parse(await readFile(file, 'utf8')) as { streams: Record<string, Stream> }
     expect(Object.keys(config).sort()).toEqual(['config', 'streams'])
-    expect(Object.keys(config.streams).sort()).toEqual(['admin', 'company', 'guest', 'own'])
+    expect(Object.keys(config.streams).sort()).toEqual(
+      ['admin', 'company', 'guest', 'invitations', 'own'],
+    )
     for (const [name, stream] of Object.entries(config.streams)) {
       expect(stream.auto_subscribe, name).toBe(true)
       const known = ['auto_subscribe', 'queries', 'with']
@@ -297,7 +310,8 @@ describe('the streams', () => {
       devices.push(device)
       // Offline, because each new subscription would restart the connection.
       await device.goOffline()
-      for (const name of ['own', 'company', 'guest', 'admin', 'memberships', 'department_people']) {
+      const names = ['own', 'company', 'guest', 'invitations', 'admin']
+      for (const name of [...names, 'memberships', 'department_people']) {
         await device.subscribe(name, claims)
       }
       await device.goOnline()
@@ -362,6 +376,8 @@ describe('changes in access, at the next sync', () => {
     const device = await deviceOf(person)
     expect(await ids(device, 'orgs')).toEqual(sorted(org, stays))
     expect((await device.rows('memberships')).filter((r) => r.org_id === org)).toHaveLength(2)
+    const invites = role === 'admin' || role === 'hr'
+    expect(await ids(device, 'invitations')).toHaveLength(invites ? 1 : 0)
 
     // The device is away while it happens.
     await device.goOffline()
@@ -380,6 +396,20 @@ describe('changes in access, at the next sync', () => {
     expect(await colleague.rows('memberships')).toContainEqual(
       expect.objectContaining({ id: person.membershipId, status: 'deactivated' }),
     )
+  })
+
+  it.each(['finance', 'member', 'guest'] as const)('HR who becomes %s loses the invitations', async (role) => {
+    const { orgId: org } = await newOrg()
+    const person = await addMember(org, 'hr')
+    const pending = await addInvitation(org)
+    const device = await deviceOf(person)
+    expect(await ids(device, 'invitations')).toEqual([pending])
+
+    await sql`update memberships set role = ${role} where id = ${person.membershipId}`
+    await device.waitForSync()
+    expect(await ids(device, 'invitations')).toEqual([])
+    expect((await device.received()).filter((r) => r.data.includes(pending))).toEqual([])
+    expect(await ids(device, 'orgs')).toEqual([org])
   })
 
   it('follow role and department changes while connected', async () => {

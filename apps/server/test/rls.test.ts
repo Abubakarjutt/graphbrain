@@ -153,16 +153,35 @@ describe('reading', () => {
     expect([...(await as(lonely, (tx) => tx`select id from memberships`))]).toEqual([{ id: own }])
   })
 
-  it('shows invitations and the audit log to admins only', async () => {
+  it('shows invitations to admins and HR, and the audit log to admins only', async () => {
     const [{ count }] = (await sql`select count(*)::int from audit_events
       where org_id = ${orgId}`) as unknown as [{ count: number }]
     expect(count).toBeGreaterThan(0)
     expect(await visible(users.admin, 'audit_events')).toHaveLength(count)
-    expect(await visible(users.admin, 'invitations')).toEqual([invitation])
     for (const role of ['hr', 'finance', 'member', 'guest'] as const) {
       expect(await visible(users[role], 'audit_events'), role).toEqual([])
+    }
+    for (const role of ['admin', 'hr'] as const) {
+      expect(await visible(users[role], 'invitations'), role).toEqual([invitation])
+    }
+    for (const role of ['finance', 'member', 'guest'] as const) {
       expect(await visible(users[role], 'invitations'), role).toEqual([])
     }
+  })
+
+  it.each([
+    ['demoted', { role: 'member' }],
+    ['deactivated', { status: 'deactivated' }],
+  ])('hides invitations from %s HR', async (_, change) => {
+    const user = await newUser('former-hr')
+    const { orgId: org } = await createOrg(await newUser('admin'))
+    const membership = await addMembership(org, user, 'hr')
+    await sql`insert into invitations (org_id, email, role, token_hash, expires_at)
+      values (${org}, 'new@example.com', 'member', ${randomUUID()}, now())`
+    const invitations = () => as(user, (tx) => tx`select id from invitations`)
+    expect(await invitations()).toHaveLength(1)
+    await sql`update memberships set ${sql(change)} where id = ${membership}`
+    expect(await invitations()).toHaveLength(0)
   })
 
   it('shows a profile and a rejected change to their owner only', async () => {
@@ -423,7 +442,9 @@ describe('privileges', () => {
     for (const table of serverOnly) {
       expect(await attempt(users.admin, (tx) => tx`select from ${tx(table)}`)).toBe(DENIED)
     }
-    expect(await attempt(users.admin, (tx) => tx`select token_hash from invitations`)).toBe(DENIED)
+    for (const id of [users.admin, users.hr]) {
+      expect(await attempt(id, (tx) => tx`select token_hash from invitations`)).toBe(DENIED)
+    }
   })
 
   it('are all closed to anon', async () => {
