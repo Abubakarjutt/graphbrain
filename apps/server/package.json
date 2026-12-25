@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "stack:start": "supabase start --workdir ../../infra/test-stack -x postgrest,storage-api,imgproxy && supabase migration up --local --workdir ../../infra/test-stack",
+    "stack:stop": "supabase stop --no-backup --workdir ../../infra/test-stack"
   },
   "dependencies": {
     "@graphbrain/domain": "*",

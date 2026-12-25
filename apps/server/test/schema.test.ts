@@ -225,6 +225,35 @@ describe('company boundaries', () => {
       sql`update memberships set user_id = ${stranger.id} where id = ${member.id}`,
     ).rejects.toMatchObject(rule('invalid'))
   })
+
+  it('refuses to change the id of a row', async () => {
+    const department = await addDepartment()
+    const member = await addMember()
+    const link = randomUUID()
+    await sql`insert into department_members (id, org_id, department_id, membership_id)
+      values (${link}, ${orgId}, ${await addDepartment()}, ${adminMembership})`
+    const invitation = randomUUID()
+    await sql`insert into invitations (id, org_id, email, role, token_hash, expires_at)
+      values (${invitation}, ${orgId}, 'a@example.com', 'member', ${randomUUID()}, now())`
+    for (const [table, id] of [
+      ['departments', department],
+      ['memberships', member.id],
+      ['department_members', link],
+      ['invitations', invitation],
+    ] as const) {
+      await expect(
+        sql`update ${sql(table)} set id = ${randomUUID()} where id = ${id}`,
+        table,
+      ).rejects.toMatchObject(rule('invalid'))
+    }
+  })
+
+  it('refuses a membership for a user without a profile', async () => {
+    await expect(
+      sql`insert into memberships (id, org_id, user_id, role)
+        values (${randomUUID()}, ${orgId}, ${randomUUID()}, 'member')`,
+    ).rejects.toMatchObject(foreignKey)
+  })
 })
 
 describe('the last admin', () => {
@@ -487,6 +516,9 @@ describe('audit_events', () => {
     await expect(
       sql`update audit_events set actor_id = ${admin.id}, synced = false where id = ${id}`,
     ).rejects.toMatchObject(refused)
+    await expect(
+      sql`update audit_events set updated_at = now(), synced = false where id = ${id}`,
+    ).rejects.toMatchObject(refused)
     await expect(sql`delete from audit_events where id = ${id}`).rejects.toMatchObject(refused)
     // Rolled back in any case, so a missing guard cannot empty the shared table.
     await expect(
@@ -496,6 +528,41 @@ describe('audit_events', () => {
       }),
     ).rejects.toMatchObject(refused)
     await sql`update audit_events set synced = false where id = ${id}`
+  })
+})
+
+describe('the company lock', () => {
+  it.each(['repeatable read', 'serializable'])('refuses %s', async (level) => {
+    const id = await addDepartment()
+    await expect(
+      sql.begin(`isolation level ${level}`, (tx) => tx`select lock_org(${orgId})`),
+    ).rejects.toMatchObject({ code: '25000' })
+    await expect(
+      sql.begin(`isolation level ${level}`, (tx) => addDepartment(id, orgId, tx)),
+    ).rejects.toMatchObject({ code: '25000' })
+  })
+})
+
+describe('new tables', () => {
+  const tables = [
+    ...['orgs', 'profiles', 'memberships', 'departments', 'department_members'],
+    ...['department_closure', 'invitations', 'audit_events', 'applied_transactions'],
+    'write_rejections',
+  ]
+
+  it('cannot be truncated by any API role', async () => {
+    const rows = await sql`select t, r from unnest(${tables}::text[]) t,
+      unnest(array['anon', 'authenticated', 'service_role']) r
+      where has_table_privilege(r, 'public.' || t, 'truncate')`
+    expect([...rows]).toEqual([])
+  })
+
+  it('have created_at and updated_at when a company owns them', async () => {
+    const rows = await sql`select table_name from information_schema.columns
+      where table_schema = 'public' and table_name = any(${tables})
+        and column_name in ('org_id', 'created_at', 'updated_at')
+      group by table_name having bool_or(column_name = 'org_id') and count(*) < 3`
+    expect([...rows]).toEqual([])
   })
 })
 
