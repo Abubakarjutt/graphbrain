@@ -1,5 +1,6 @@
 import {
   can,
+  currencySchema,
   depthAfterMove,
   MAX_DEPARTMENT_DEPTH,
   nameSchema,
@@ -261,6 +262,25 @@ export const updateProfile = (
       // One from the server that this browser does not know can stay.
       ...(timezone === undefined || timezone === mine.timezone ? {} : { timezone: check(timezoneSchema, timezone) }),
       ...(avatarPath === undefined ? {} : { avatar_path: avatarPath }),
+    })
+  })
+
+// The company ------------------------------------------------------------------------
+
+/** Its web address cannot be changed. */
+export const updateCompany = (
+  actor: Actor,
+  { name, timezone, currency }: { name?: string; timezone?: string; currency?: string },
+): Promise<Outcome> =>
+  change(actor, 'org.editSettings', async (tx) => {
+    const { orgId } = actor
+    const now = await tx.getOptional<{ timezone: string }>('select timezone from orgs where id = ?', [orgId])
+    if (!now) throw new Refused('This company is no longer on this device.')
+    return update(tx, 'orgs', orgId, {
+      ...(name === undefined ? {} : { name: check(nameSchema, name) }),
+      // One from the server that this browser does not know can stay.
+      ...(timezone === undefined || timezone === now.timezone ? {} : { timezone: check(timezoneSchema, timezone) }),
+      ...(currency === undefined ? {} : { currency: check(currencySchema, currency) }),
     })
   })
 

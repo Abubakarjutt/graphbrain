@@ -7,7 +7,7 @@ import { afterEach, beforeEach } from 'vitest'
 import { App } from '../src/App'
 import { createStore } from '../src/data/browser'
 import { DataClient, DataClientContext } from '../src/data/client'
-import { dbFilename } from '../src/data/db'
+import { dbFilename, type StorageStatus } from '../src/data/db'
 import { Session } from '../src/data/session'
 import { syncStateStore, type SyncState } from '../src/data/status'
 import { API_URL, AUTH_URL, fakeBackend, grant, memoryLocks, memoryStorage, memoryTokenStore } from './backend'
@@ -43,7 +43,7 @@ export function setOnline(online: boolean) {
 }
 
 /** The whole app on a real SQLite file. `syncStateStore` is the test's: nothing here syncs. */
-export async function setupApp() {
+export async function setupApp({ storageStatus = 'persistent' }: { storageStatus?: StorageStatus } = {}) {
   const disk = await device()
   const backend = fakeBackend('ann')
   backend.uploadsDown = true
@@ -68,7 +68,7 @@ export async function setupApp() {
     open: (userId, generation) => disk.open(dbFilename(userId, generation)),
     remove: async (file) => (await disk.remove(file), true),
     list: () => disk.list(),
-    storageStatus: async () => 'persistent',
+    storageStatus: async () => storageStatus,
     fetch: backend.fetch,
   })
   clients.push(client)

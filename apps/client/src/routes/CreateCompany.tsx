@@ -9,6 +9,7 @@ import { useSignOut } from '../components/SignOut'
 import { ApiError } from '../data/api'
 import { useDataClient } from '../data/client'
 import { useCompanies } from '../lib/company'
+import { currencies } from '../lib/currencies'
 import { problemText } from '../lib/problem'
 import { deviceTimezone, timezoneLabel, timezones } from '../lib/timezones'
 
@@ -23,13 +24,6 @@ export const slugOf = (name: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .slice(0, MAX_SLUG)
     .replace(/^-+|-+$/g, '')
-
-function currencies() {
-  const names = new Intl.DisplayNames('en', { type: 'currency' })
-  return Intl.supportedValuesOf('currency')
-    .map((code) => ({ code, name: names.of(code) ?? code }))
-    .sort((a, b) => a.name.localeCompare(b.name))
-}
 
 type Errors = Partial<Record<'name' | 'slug' | 'currency' | 'form', string>>
 
@@ -48,7 +42,7 @@ export function CreateCompany() {
   const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
   const zones = useMemo(() => timezones(), [])
-  const money = useMemo(currencies, [])
+  const money = useMemo(() => currencies(), [])
   const slug = ownSlug ?? slugOf(name)
 
   async function submit() {

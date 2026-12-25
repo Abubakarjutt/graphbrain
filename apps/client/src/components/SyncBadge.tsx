@@ -3,7 +3,8 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useDataState } from '../data/client'
 import { useSyncState, type SyncState } from '../data/status'
-import { plural } from '../lib/company'
+import { useChanges } from '../lib/changes'
+import { companyPath, plural, useCompany } from '../lib/company'
 import { QueuedChanges, RefusedChanges } from './ChangeLists'
 import { usePendingCount } from '../lib/rows'
 
@@ -55,13 +56,32 @@ export function SyncBadge() {
         onClose={() => setOpen(false)}
       >
         <SyncDetails state={state} onLeave={() => setOpen(false)} />
+        <SeeAll onLeave={() => setOpen(false)} />
       </Popover>
     </>
   )
 }
 
+function SeeAll({ onLeave }: { onLeave: () => void }) {
+  const { waiting, refusals } = useChanges()
+  const company = useCompany()
+  const navigate = useNavigate()
+  if (waiting.length + refusals.length === 0) return null
+  return (
+    <Button
+      onClick={() => {
+        onLeave()
+        void navigate(companyPath(company, '/unsynced'))
+      }}
+    >
+      See all unsynced changes
+    </Button>
+  )
+}
+
 function SyncDetails({ state, onLeave }: { state: SyncState; onLeave: () => void }) {
   const pending = usePendingCount()
+  const { waiting } = useChanges()
   switch (state.kind) {
     case 'synced':
       return (
@@ -74,7 +94,7 @@ function SyncDetails({ state, onLeave }: { state: SyncState; onLeave: () => void
         <Details title="Syncing">
           {pending ? `Uploading ${plural(pending, 'change')}.` : 'Getting the latest from your company.'} You
           can keep working.
-          <QueuedChanges />
+          <QueuedChanges waiting={waiting} most={6} />
         </Details>
       )
     case 'offline':
@@ -83,7 +103,7 @@ function SyncDetails({ state, onLeave }: { state: SyncState; onLeave: () => void
           {state.pending
             ? `${plural(state.pending, 'change')} saved on this device. ${state.pending === 1 ? 'It uploads' : 'They upload'} when you're back online.`
             : 'Changes you make are saved on this device.'}
-          <QueuedChanges />
+          <QueuedChanges waiting={waiting} most={6} />
         </Details>
       )
     case 'attention':
@@ -93,6 +113,7 @@ function SyncDetails({ state, onLeave }: { state: SyncState; onLeave: () => void
 
 function Attention({ count, pending, onLeave }: { count: number; pending: number; onLeave: () => void }) {
   const data = useDataState()
+  const { refusals } = useChanges()
   const navigate = useNavigate()
   const { signInNeeded, updateRequired } =
     data.phase === 'open' ? data : { signInNeeded: false, updateRequired: false }
@@ -117,7 +138,7 @@ function Attention({ count, pending, onLeave }: { count: number; pending: number
         <Details title={`${plural(refused, 'change was', 'changes were')} not accepted`}>
           The server refused {refused === 1 ? 'it' : 'them'}, so your company does not see{' '}
           {refused === 1 ? 'it' : 'them'}.
-          <RefusedChanges onLeave={onLeave} />
+          <RefusedChanges refusals={refusals} onLeave={onLeave} />
         </Details>
       )}
     </>

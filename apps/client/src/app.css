@@ -80,8 +80,8 @@ a.ui-btn-quiet { color: var(--text-2); }
 .tabs { display: flex; gap: 2px; margin-left: 8px; }
 .tab { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 6px; color: var(--text-2); white-space: nowrap; }
 .tab:hover { background: var(--hover); }
-.tab:active, .tab[aria-pressed='true'] { background: var(--active); }
-.tab[aria-pressed='true'] { color: var(--text); font-weight: 550; }
+.tab:active, .tab[aria-pressed='true'], .tab[aria-current] { background: var(--active); }
+.tab[aria-pressed='true'], .tab[aria-current] { color: var(--text); font-weight: 550; }
 .tab i { font-style: normal; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
 @container (max-width: 640px) { .tabs { margin-left: 0; } }
 @container (max-width: 480px) {
@@ -165,6 +165,28 @@ a.ui-btn-quiet { color: var(--text-2); }
 .changes p { margin-top: 3px; }
 .changes-actions { display: flex; gap: 6px; }
 .sync-popover .changes .ui-btn { margin-top: 8px; }
+
+/* Long lists scroll here, so that the buttons of the dialog stay in view. */
+.changes-lost { max-height: min(300px, 40vh); margin: 0 0 14px; overflow: auto; border-bottom: 1px solid var(--line); }
+.changes-lost li:last-child { padding-bottom: 9px; }
+.changes-lost p { color: var(--text-2); }
+
+/* ---------- Settings, audit log, unsynced changes ---------- */
+.settings { flex: 1; min-height: 0; overflow: auto; padding: 24px 20px; }
+.settings > * { max-width: 520px; }
+.settings-actions { display: flex; gap: 6px; margin-top: 4px; }
+.audit-what { display: block; overflow: hidden; text-overflow: ellipsis; }
+.audit-what b { font-weight: 550; color: var(--text); }
+.audit-what span { margin-left: 4px; }
+.audit-more { flex: none; display: flex; justify-content: center; padding: 8px; border-top: 1px solid var(--line); }
+.facts-row { display: contents; }
+.facts-row > * { margin: 0; padding: 5px 0; overflow-wrap: anywhere; }
+.facts-row dt { color: var(--text-3); }
+.facts-row dd .ui-icon { width: 12px; height: 12px; color: var(--text-3); }
+.audit-before { color: var(--text-2); text-decoration: line-through; }
+.unsynced:focus { outline: 0; }
+.unsynced .changes p { color: var(--text-2); }
+.unsynced .changes-actions { margin-top: 8px; }
 
 /* ---------- Palette ---------- */
 .palette { width: min(620px, calc(100vw - 32px)); margin-top: min(14vh, 130px); overflow: hidden; }

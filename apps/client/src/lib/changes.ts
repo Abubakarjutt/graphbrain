@@ -13,9 +13,11 @@ export type Change = {
   departmentId?: string
   /** It is to the person's own profile, which all their companies share. */
   own?: true
-  /** Of a department that is not in the database, because creating it was refused. */
+  /** It is to the company itself. */
+  companyId?: string
+  /** For what is not in the database: a department whose creation was refused, a dismissal. */
   name?: string
-  /** "Title changed" */
+  /** With what was typed: 'Title changed to "QA Lead"'. */
   done: (names: Names) => string
   /** What did not happen, with what was asked for: 'Title not changed to "QA Lead"'. */
   refused: (names: Names) => string
@@ -27,37 +29,37 @@ export type Names = (id: string | undefined) => string | undefined
 export const isAbout = (change: Pick<Change, 'membershipId' | 'own'>, person: { id: string; me: boolean }) =>
   change.own ? person.me : change.membershipId === person.id
 
-/** What the server did not take. */
-export type Refusal = { id: string; reason: string; changes: Change[] }
+/** What the server did not take. `onlyHere`: it could not record it either, so signing out loses it. */
+export type Refusal = { id: string; reason: string; onlyHere: boolean; changes: Change[] }
+/** One transaction in the queue. */
+export type Waiting = { id: string; changes: Change[] }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
-type Field = { name: string; refused: (value: string | undefined, names: Names) => string }
-const words = (name: string, show = (value: string) => value): Field => ({
-  name,
-  refused: (value) => (value ? `${name} not changed to "${show(value)}"` : `${name} not removed`),
-})
+/** What happened to the field, or with `not` as "not " what did not. */
+type Field = (value: string | undefined, names: Names, not: '' | 'not ') => string
+const words =
+  (name: string, show = (value: string) => value): Field =>
+  (value, _names, not) =>
+    value ? `${name} ${not}changed to "${show(value)}"` : `${name} ${not}removed`
 const HIDDEN_PERSON = 'somebody not shown to you'
 const HIDDEN_DEPARTMENT = 'a department not shown to you'
-const somebody = (name: string): Field => ({
-  name,
-  refused: (id, names) => (id ? `${name} not changed to ${names(id) ?? HIDDEN_PERSON}` : `${name} not removed`),
-})
+const somebody =
+  (name: string): Field =>
+  (id, names, not) =>
+    id ? `${name} ${not}changed to ${names(id) ?? HIDDEN_PERSON}` : `${name} ${not}removed`
 
 const FIELDS: Record<string, Record<string, Field>> = {
   memberships: { title: words('Title'), manager_membership_id: somebody('Line manager') },
   profiles: {
     full_name: words('Name'),
     timezone: words('Time zone', timezoneLabel),
-    avatar_path: { name: 'Photo', refused: (path) => (path ? 'Photo not changed' : 'Photo not removed') },
+    avatar_path: (path, _names, not) => `Photo ${not}${path ? 'changed' : 'removed'}`,
   },
   departments: {
     name: words('Name'),
-    parent_id: {
-      name: 'Place',
-      refused: (id, names) =>
-        id ? `Not moved into ${names(id) ?? HIDDEN_DEPARTMENT}` : 'Not moved to the top level',
-    },
+    parent_id: (id, names, not) =>
+      `${not ? 'Not moved' : 'Moved'} ${id ? `into ${names(id) ?? HIDDEN_DEPARTMENT}` : 'to the top level'}`,
     lead_membership_id: somebody('Lead'),
   },
   orgs: { name: words('Company name'), timezone: words('Company time zone', timezoneLabel), currency: words('Currency') },
@@ -91,10 +93,23 @@ export function changesOf(op: Op, key: string, known: Known): Change[] {
         ? { membershipId: id }
         : table === 'profiles'
           ? { membershipId: known.mine[0], own: true as const }
-          : {}
+          : table === 'orgs'
+            ? { companyId: id }
+            : {}
+  if (table === 'write_rejections') {
+    return [{ key, name: 'A change that was not accepted', done: () => 'Dismissed', refused: () => 'Not dismissed' }]
+  }
   if (table === 'departments' && op.op === 'PUT') {
+    const place = (names: Names) =>
+      data.parent_id ? ` inside ${names(text(data.parent_id)) ?? HIDDEN_DEPARTMENT}` : ''
     return [
-      { key, ...about, name: text(data.name), done: () => 'Department created', refused: () => 'Department not created' },
+      {
+        key,
+        ...about,
+        name: text(data.name),
+        done: (names) => `Department created${place(names)}`,
+        refused: (names) => `Department not created${place(names)}`,
+      },
     ]
   }
   if (table === 'departments' && data.archived_at) {
@@ -103,26 +118,26 @@ export function changesOf(op: Op, key: string, known: Known): Change[] {
   return Object.keys(data)
     .filter((field) => FIELDS[table]?.[field])
     .map((field) => {
-      const { name, refused } = FIELDS[table]![field]!
+      const say = FIELDS[table]![field]!
       const value = text(data[field])
       return {
         key: `${key}-${field}`,
         ...about,
-        done: () => `${name} changed`,
-        refused: (names) => refused(value, names),
+        done: (names) => say(value, names, ''),
+        refused: (names) => say(value, names, 'not '),
       }
     })
 }
 
-// Dismissing a refusal is queued too, but it is nothing to tell people about.
-const QUEUED = "select id, data from ps_crud where data ->> 'type' <> 'write_rejections' order by id"
-const REFUSED = `select id, message as reason, payload, created_at from write_rejections where dismissed_at is null
+const QUEUED = 'select id, tx_id, data from ps_crud order by id'
+const REFUSED = `select id, message as reason, payload, created_at, 0 as onlyHere
+  from write_rejections where dismissed_at is null
   union all
   select id, case reason
       when 'incomplete' then 'The data on this device was damaged, so this change may not be complete.'
       when 'too_large' then 'It was too large to upload.'
       else 'The server could not read it.' end,
-    payload, created_at
+    payload, created_at, 1
   from unsent_changes where dismissed_at is null
   order by created_at desc, id`
 const LINKS = 'select id, department_id, membership_id from department_members'
@@ -130,25 +145,45 @@ const MINE = `select m.id from memberships m join profiles p on p.id = m.user_id
 
 type Link = { id: string; department_id: string; membership_id: string }
 
-/** What waits for upload, and what was refused and not dismissed yet, in all companies. */
-export function useChanges(): { queued: Change[]; refusals: Refusal[] } {
-  const queued = useRows<{ id: number; data: string }>(QUEUED)
-  const refused = useRows<{ id: string; reason: string; payload: string }>(REFUSED)
+export type Changes = {
+  /** What waits for upload, by transaction: one for each time something was saved. */
+  waiting: Waiting[]
+  /** The same without the transactions. */
+  queued: Change[]
+  /** What was refused and not dismissed yet. */
+  refusals: Refusal[]
+  /** False, with nothing in the lists, until all of it is read. */
+  ready: boolean
+}
+const NOT_READ: Changes = { waiting: [], queued: [], refusals: [], ready: false }
+
+/** What did not reach the server, in all companies. */
+export function useChanges(): Changes {
+  const queued = useRows<{ id: number; tx_id: number; data: string }>(QUEUED)
+  const refused = useRows<{ id: string; reason: string; payload: string; onlyHere: number }>(REFUSED)
   const links = useRows<Link>(LINKS)
   const mine = useRows<{ id: string }>(MINE)
   return useMemo(() => {
-    const byId = new Map(links?.map((row) => [row.id, row]))
-    const known: Known = { mine: mine?.map(({ id }) => id) ?? [], link: (id) => byId.get(id) }
+    if (!queued || !refused || !links || !mine) return NOT_READ
+    const byId = new Map(links.map((row) => [row.id, row]))
+    const known: Known = { mine: mine.map(({ id }) => id), link: (id) => byId.get(id) }
+    const waiting = new Map<number, Waiting>()
+    for (const { id, tx_id, data } of queued) {
+      const { type, ...rest } = JSON.parse(data) as Omit<Op, 'table'> & { type: string }
+      const one = waiting.get(tx_id) ?? { id: String(tx_id), changes: [] }
+      one.changes.push(...changesOf({ ...rest, table: type }, String(id), known))
+      waiting.set(tx_id, one)
+    }
     return {
-      queued: (queued ?? []).flatMap(({ id, data }) => {
-        const { type, ...rest } = JSON.parse(data) as Omit<Op, 'table'> & { type: string }
-        return changesOf({ ...rest, table: type }, String(id), known)
-      }),
-      refusals: (refused ?? []).map(({ id, reason, payload }) => ({
+      waiting: [...waiting.values()],
+      queued: [...waiting.values()].flatMap(({ changes }) => changes),
+      refusals: refused.map(({ id, reason, payload, onlyHere }) => ({
         id,
         reason,
+        onlyHere: onlyHere === 1,
         changes: opsIn(payload).flatMap((op, i) => changesOf(op, `${id}-${i}`, known)),
       })),
+      ready: true,
     }
   }, [queued, refused, links, mine])
 }

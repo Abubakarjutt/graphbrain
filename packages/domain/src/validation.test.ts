@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameSchema, timezoneSchema, titleSchema } from './index'
+import { currencySchema, nameSchema, timezoneSchema, titleSchema } from './index'
 
 const message = (value: unknown) => nameSchema.safeParse(value).error?.issues[0]?.message
 
@@ -51,5 +51,12 @@ describe('timezoneSchema', () => {
 
   it.each(['', '+05:00', 'Etc/Unknown', 'Etc/GMT+5', 'Mars/Olympus', 'Asia/karachi '])('refuses "%s"', (zone) => {
     expect(timezoneSchema.safeParse(zone).success).toBe(false)
+  })
+})
+
+describe('currencySchema', () => {
+  it('takes three capitals, as the database does', () => {
+    expect(currencySchema.safeParse('PKR').success).toBe(true)
+    for (const code of ['', 'pkr', 'PK', 'PKRS', 'P1R']) expect(currencySchema.safeParse(code).success).toBe(false)
   })
 })

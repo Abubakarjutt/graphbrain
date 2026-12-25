@@ -194,6 +194,26 @@ describe('after signing out', () => {
     await waitFor(() => expect(at.path).toBe(after))
   })
 
+  it.each([
+    ['bob', '/'],
+    ['ann', '/c/halden-works/people'],
+  ])('leads %s to %s when another tab did both, and this one never saw it', async (next, after) => {
+    const app = await setupApp()
+    await app.signIn()
+    await app.receive(company())
+    const { at } = app.open('/c/halden-works/people')
+    await screen.findByRole('grid', { name: 'People' })
+    await app.client.stop()
+    const phases: string[] = []
+    app.client.state.subscribe(() => phases.push(app.client.state.get().phase))
+    await app.session.clear()
+    await app.session.adopt(grant(next))
+    await act(async () => void (await app.client.start()))
+    await waitFor(() => expect(app.client.state.get()).toMatchObject({ phase: 'open', userId: next }))
+    expect(phases).not.toContain('signed_out')
+    await waitFor(() => expect(at.path).toBe(after))
+  })
+
   it('forgets where a sign-in would have led', async () => {
     const app = await setupApp()
     await app.signIn()

@@ -126,6 +126,16 @@ function Shell({ company }: { company: Company }) {
       : []),
     { label: 'Filter people', icon: 'filter', shortcut: 'F', run: () => goAndAsk('filter') },
     { label: 'Open my profile', icon: 'people', run: () => navigate(me) },
+    { label: 'See unsynced changes', icon: 'upload', run: () => navigate(companyPath(company, '/unsynced')) },
+    ...(can(company.role, 'audit.read')
+      ? [
+          {
+            label: 'Open the audit log',
+            icon: 'shield' as const,
+            run: () => navigate(companyPath(company, '/settings/audit')),
+          },
+        ]
+      : []),
     { label: `Switch to ${other} theme`, icon: other === 'dark' ? 'moon' : 'sun', run: toggle },
     { label: 'Keyboard shortcuts', icon: 'help', shortcut: '?', run: () => setOpen('shortcuts') },
     { label: 'Sign out', icon: 'right', run: signOut },

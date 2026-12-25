@@ -11,7 +11,7 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
   const offline = useOffline()
   const navigate = useNavigate()
   if (data.phase !== 'open') return null
-  const { signInNeeded, updateRequired, recovery } = data
+  const { signInNeeded, updateRequired, recovery, storage } = data
   return (
     <div role="status">
       {recovery?.queueLost && (
@@ -30,6 +30,18 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
       {updateRequired && (
         <Notice icon="alert" action={<Button onClick={() => location.reload()}>Reload to update</Button>}>
           This version of Graphbrain is too old to sync. Your changes are kept on this device.
+        </Notice>
+      )}
+      {storage === 'may_be_cleared' && (
+        <Notice icon="alert">
+          Your browser may delete Graphbrain&apos;s data from this device when space runs low, with changes that are not
+          uploaded yet. Go online regularly so that they upload.
+        </Notice>
+      )}
+      {storage === 'memory_only' && (
+        <Notice icon="alert">
+          Your browser keeps Graphbrain&apos;s data only until you close it. Changes that are not uploaded by then are
+          lost. A normal window, not a private one, may keep them.
         </Notice>
       )}
       {offline && !signInNeeded && (

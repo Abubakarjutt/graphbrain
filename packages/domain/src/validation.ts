@@ -34,3 +34,6 @@ export const timezoneSchema = z.string().refine(
   },
   { error: 'Choose a time zone from the list.' },
 )
+
+/** A currency code, such as PKR. */
+export const currencySchema = z.string().regex(/^[A-Z]{3}$/, { error: 'Choose a currency from the list.' })

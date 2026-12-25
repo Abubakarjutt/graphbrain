@@ -26,6 +26,7 @@ export function Home() {
   const all = useRows<Invitation>(INVITATIONS, [company.id])
   const now = useNow()
   const invitations = invited ? (all?.filter((one) => daysLeft(one.expires_at, now) > 0) ?? []) : []
+  const unsynced = companyPath(company, '/unsynced')
   const { fullName, title, email, role, personTimezone, photo } = company
   return (
     <Page title="Home">
@@ -67,12 +68,12 @@ export function Home() {
           ) : (
             <ul className="pending">
               {refused > 0 && (
-                <Item icon="alert" tone="bad" title={`${plural(refused, 'change was', 'changes were')} not accepted`}>
-                  The server refused {refused === 1 ? 'it' : 'them'}
+                <Item icon="alert" tone="bad" to={unsynced} title={`${plural(refused, 'change was', 'changes were')} not accepted`}>
+                  See why
                 </Item>
               )}
               {pending > 0 && (
-                <Item icon="upload" tone="warn" title={`${plural(pending, 'change')} to upload`}>
+                <Item icon="upload" tone="warn" to={unsynced} title={`${plural(pending, 'change')} to upload`}>
                   Saved on this device
                 </Item>
               )}
@@ -93,18 +94,26 @@ export function Home() {
 function Item({
   icon,
   tone = '',
+  to,
   title,
   children,
 }: {
   icon: IconName
   tone?: string
+  to?: string
   title: string
   children: ReactNode
 }) {
   return (
     <li>
       <Icon name={icon} className={tone} />
-      <span className="ui-trunc">{title}</span>
+      {to ? (
+        <Link className="link ui-trunc" to={to}>
+          {title}
+        </Link>
+      ) : (
+        <span className="ui-trunc">{title}</span>
+      )}
       <span className="pending-detail">{children}</span>
     </li>
   )

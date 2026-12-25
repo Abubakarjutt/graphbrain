@@ -13,6 +13,7 @@ import {
   setLead,
   setManager,
   setTitle,
+  updateCompany,
   updateProfile,
   type Actor,
   type Outcome,
@@ -162,6 +163,28 @@ describe('a role that may not', () => {
 
   it('nobody without an active membership', async () => {
     await refused(createDepartment({ ...actor, orgId: 'o2' }, { name: 'New', parentId: null }), /not allowed/)
+  })
+})
+
+describe('updateCompany', () => {
+  beforeEach(async () => {
+    await db.execute("insert into orgs (id, name, timezone, currency) values ('o1', 'Acme', 'Japan', 'USD')")
+    await as('admin')
+  })
+
+  it('writes only what is different, for admins', async () => {
+    saved(await updateCompany(actor, { name: ' Acme Ltd ', timezone: 'Japan', currency: 'USD' }))
+    expect(await ops()).toEqual([{ op: 'PATCH', table: 'orgs', id: 'o1', data: { name: 'Acme Ltd' } }])
+  })
+
+  it('refuses what is not valid, and everybody else', async () => {
+    await refused(updateCompany(actor, { name: ' ' }), /Enter a name/)
+    await refused(updateCompany(actor, { timezone: 'Mars/Olympus' }), /time zone/)
+    await refused(updateCompany(actor, { currency: 'usd' }), /currency/)
+    for (const role of ['hr', 'finance', 'member', 'guest'] as const) {
+      await as(role)
+      await refused(updateCompany(actor, { name: 'New' }), /not allowed/)
+    }
   })
 })
 

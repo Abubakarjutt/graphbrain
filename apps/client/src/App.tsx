@@ -1,4 +1,4 @@
-import { can } from '@graphbrain/domain'
+import { can, type Action } from '@graphbrain/domain'
 import { Button, ToastProvider } from '@graphbrain/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
@@ -16,11 +16,13 @@ import { CreateCompany } from './routes/CreateCompany'
 import { Departments } from './routes/Departments'
 import { Home } from './routes/Home'
 import { LinkCallback } from './routes/LinkCallback'
-import { NotBuilt } from './routes/NotBuilt'
+import { AuditLog } from './routes/AuditLog'
+import { CompanySettings } from './routes/CompanySettings'
 import { People } from './routes/People'
 import { SignIn } from './routes/SignIn'
 import { SignUp } from './routes/SignUp'
 import { Opening, Start } from './routes/Start'
+import { UnsyncedChanges } from './routes/UnsyncedChanges'
 
 export function App() {
   return (
@@ -40,16 +42,26 @@ function Phases() {
   const [wasIn, setWasIn] = useState(false)
   if (!wasIn && data.phase !== 'starting' && data.phase !== 'signed_out') setWasIn(true)
   const before = useRef<DataState['phase'] | null>(null)
+  /** Whose pages this tab showed last. */
+  const whose = useRef<string | null>(null)
+  const userId = 'userId' in data ? data.userId : null
   useEffect(() => {
     if (data.phase === 'starting') return
+    // An invitation can be for whoever comes next.
+    const leave = (to: string) => {
+      if (!pathname.startsWith('/invite/')) void navigate(to, { replace: true })
+    }
     if (data.phase === 'signed_out') {
       lastCompany.set(null)
-      // After a sign-out the next person may be another one. An invitation can be for them.
-      const leaving = before.current !== null && before.current !== 'signed_out'
-      if (leaving && !pathname.startsWith('/invite/')) void navigate('/sign-in', { replace: true })
+      if (before.current !== null && before.current !== 'signed_out') leave('/sign-in')
+      whose.current = null
+    } else if (userId !== null) {
+      // Another tab signed out and somebody else in, before this one noticed either.
+      if (whose.current !== null && whose.current !== userId) leave('/')
+      whose.current = userId
     }
     before.current = data.phase
-  }, [data.phase, pathname, navigate])
+  }, [data.phase, userId, pathname, navigate])
 
   switch (data.phase) {
     case 'starting':
@@ -113,7 +125,9 @@ function SignedIn({ data }: { data: Extract<DataState, { phase: 'open' }> }) {
         <Route index element={<Home />} />
         <Route path="people/:personId?" element={<People />} />
         <Route path="departments/:departmentId?" element={<Departments />} />
-        <Route path="settings" element={<AdminOnly />} />
+        <Route path="unsynced" element={<UnsyncedChanges />} />
+        <Route path="settings" element={<Allowed action="org.editSettings" page={<CompanySettings />} />} />
+        <Route path="settings/audit/:eventId?" element={<Allowed action="audit.read" page={<AuditLog />} />} />
         <Route path="*" element={<Navigate to=".." replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -121,8 +135,8 @@ function SignedIn({ data }: { data: Extract<DataState, { phase: 'open' }> }) {
   )
 }
 
-const AdminOnly = () =>
-  can(useCompany().role, 'org.editSettings') ? <NotBuilt title="Settings" /> : <Navigate to=".." replace />
+const Allowed = ({ action, page }: { action: Action; page: React.ReactElement }) =>
+  can(useCompany().role, action) ? page : <Navigate to=".." replace />
 
 function ToNext() {
   const [params] = useSearchParams()
