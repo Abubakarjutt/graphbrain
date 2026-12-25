@@ -85,6 +85,37 @@ select.ui-input {
 .ui-input[aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
 .ui-input:disabled { background-color: transparent; border-color: var(--line); color: var(--text-3); opacity: 1; }
 
+/* ---------- Avatar ---------- */
+.ui-avatar {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  font-size: 9.5px; font-weight: 650; letter-spacing: 0.01em;
+}
+.ui-avatar-large { width: 44px; height: 44px; font-size: 16px; }
+.ui-avatar-invited { border: 1px dashed var(--line-strong); color: var(--text-3); }
+.ui-avatar-1 { background: var(--av1-bg); color: var(--av1); }
+.ui-avatar-2 { background: var(--av2-bg); color: var(--av2); }
+.ui-avatar-3 { background: var(--av3-bg); color: var(--av3); }
+.ui-avatar-4 { background: var(--av4-bg); color: var(--av4); }
+
+/* ---------- Popover ---------- */
+.ui-popover {
+  position: fixed; z-index: 20; min-width: 220px; max-width: calc(100vw - 16px); max-height: min(580px, calc(100vh - 110px));
+  overflow: auto; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised);
+  box-shadow: var(--shadow-pop); animation: ui-popover 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ui-popover:focus { outline: 0; }
+.ui-popover hr { border: 0; border-top: 1px solid var(--line); margin: 5px -5px; }
+.ui-menu-item {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 30px; padding: 4px 8px; border-radius: 5px;
+}
+.ui-menu-item:hover, .ui-menu-item:focus { background: var(--active); outline: 0; }
+.ui-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ui-menu-item .ui-icon, .ui-menu-item small { color: var(--text-3); }
+.ui-menu-item small { font-size: 12px; }
+.ui-menu-item[aria-disabled='true'] { color: var(--text-3); }
+.ui-menu-label { flex: 1; }
+@keyframes ui-popover { from { transform: translateY(-3px); opacity: 0.4; } }
+
 /* ---------- Dialog ---------- */
 .ui-dialog {
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 40px); margin: auto; padding: 0;

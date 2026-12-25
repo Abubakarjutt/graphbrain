@@ -45,9 +45,21 @@ export const grant = (userId: string) => ({
 export function fakeBackend(userId: string) {
   const uploads: { token: string; schema: string; tx: WriteTransaction }[] = []
   const calls: string[] = []
+  const authBodies: Record<string, string>[] = []
+  const requests: { method: string; path: string; token: string | null; body: unknown }[] = []
   const backend = {
     uploads,
     calls,
+    /** What Supabase Auth was sent. */
+    authBodies,
+    /** What the other routes of the API were sent. */
+    requests,
+    otp: (() => ({ status: 200, body: {} })) as () => Answer,
+    signup: (() => ({ status: 200, body: grant(userId) })) as () => Answer,
+    /** The other routes of the API. */
+    api: (() => ({ status: 404, body: { code: 'not_found', message: 'There is nothing here.' } })) as (
+      request: (typeof requests)[number],
+    ) => Answer,
     /** Answers in this order, then `applied`. */
     answers: [] as Answer[],
     /** Every upload fails as if offline. */
@@ -57,7 +69,20 @@ export function fakeBackend(userId: string) {
       const url = new URL(String(input))
       calls.push(url.pathname + url.search)
       let answer: Answer
+      if (url.origin === AUTH_URL) authBodies.push(JSON.parse(String(init?.body)))
       if (url.pathname === '/auth/v1/token') answer = backend.refresh()
+      else if (url.pathname === '/auth/v1/otp') answer = backend.otp()
+      else if (url.pathname === '/auth/v1/signup') answer = backend.signup()
+      else if (url.origin === API_URL && url.pathname !== '/sync/transactions') {
+        const request = {
+          method: init?.method ?? 'GET',
+          path: url.pathname,
+          token: new Headers(init?.headers).get('authorization')?.replace('Bearer ', '') ?? null,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        }
+        requests.push(request)
+        answer = backend.api(request)
+      }
       else if (url.pathname === '/sync/transactions') {
         const headers = new Headers(init?.headers)
         uploads.push({

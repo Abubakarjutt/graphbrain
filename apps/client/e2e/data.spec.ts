@@ -1,35 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
-import { createAdmin, createdIds, network, sql, type Person } from './stack'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
+import { blankPage, test as base } from './fixtures'
+import { createAdmin, network, sql, type Person } from './stack'
 
 type Network = Awaited<ReturnType<typeof network>>
 
 const test = base.extend<{ net: Network; uploads: string[]; open: () => Promise<Page> }>({
-  /** With a profile on disk: WebKit treats Playwright's usual one as private and gives it no OPFS. */
-  context: async ({ playwright, browserName, baseURL }, use) => {
-    const profile = await mkdtemp(join(tmpdir(), 'graphbrain-profile-'))
-    const context = await playwright[browserName].launchPersistentContext(profile, { baseURL })
-    await use(context)
-    // All of these WebKit profiles share one OPFS, so the files would pile up in it.
-    const page = await blankPage(context)
-    for (const other of context.pages()) if (other !== page) await other.close()
-    await page.evaluate(async (ids) => {
-      const root = await navigator.storage.getDirectory()
-      const folder = await root.getDirectoryHandle('powersync').catch(() => null)
-      for (const directory of folder ? [root, folder] : [root]) {
-        const names: string[] = []
-        for await (const name of directory.keys()) names.push(name)
-        for (const name of names.filter((one) => ids.some((id) => one.includes(id)))) {
-          await directory.removeEntry(name, { recursive: true }).catch(() => {})
-        }
-      }
-    }, createdIds.splice(0))
-    await context.close()
-    await rm(profile, { recursive: true, force: true })
-  },
   net: async ({}, use) => {
     const net = await network()
     await use(net)
@@ -54,16 +30,6 @@ const test = base.extend<{ net: Network; uploads: string[]; open: () => Promise<
     })
   },
 })
-
-/** A page of the same origin that does not run the app. */
-async function blankPage(context: BrowserContext) {
-  const page = await context.newPage()
-  await page.route('/', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
-  await page.goto('/')
-  return page
-}
-
-test.afterAll(() => sql.end())
 
 const phase = (page: Page) => page.getByTestId('phase')
 const sync = (page: Page) => page.getByTestId('sync')
@@ -249,6 +215,29 @@ test('the next person finds nothing of the one who signed out', async ({ context
   ])
   expect(await names(page)).toEqual([])
   expect(await onDisk(context, page, ann.id)).toBe(false)
+})
+
+test('another tab finishes a sign-out whose own tab closed halfway', async ({ open }) => {
+  const ann = await createAdmin('Acme')
+  const page = await open()
+  await signIn(page, ann)
+  const otherTab = await open()
+  await expect(sync(otherTab)).toHaveText('synced')
+  // It gets as far as clearing the rows, and then closes.
+  await page.evaluate(() => {
+    window.app.session.clear = () => new Promise(() => {})
+    void window.app.signOut({ discardPending: false })
+  })
+  await otherTab.waitForTimeout(500)
+  await page.close()
+
+  await expect(phase(otherTab)).toHaveText('signed_out')
+  await signIn(otherTab, ann)
+  await add(otherTab, ann, 'After')
+  await expect.poll(() => onServer(ann)).toEqual(['After'])
+  await otherTab.reload()
+  await expect(phase(otherTab)).toHaveText('open')
+  expect(await names(otherTab)).toEqual(['After'])
 })
 
 test('signing out offline with a change waiting needs a choice', async ({ context, net, open }) => {

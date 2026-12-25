@@ -1,0 +1,49 @@
+import type { ReactNode } from 'react'
+import { Brand } from './Brand'
+import { ThemeToggle } from './ThemeToggle'
+
+/** A page outside a company: signing in, invitations and creating a company. */
+export function AuthPage({
+  title,
+  intro,
+  children,
+  footer,
+}: {
+  title: string
+  intro?: ReactNode
+  children?: ReactNode
+  footer?: ReactNode
+}) {
+  return (
+    <main className="auth">
+      <title>{`${title} · Graphbrain`}</title>
+      <div className="auth-top">
+        <Brand />
+        <ThemeToggle />
+      </div>
+      <div className="auth-card">
+        <h1>{title}</h1>
+        {intro && <p className="auth-intro">{intro}</p>}
+        {children}
+      </div>
+      {footer && <div className="auth-foot">{footer}</div>}
+    </main>
+  )
+}
+
+/** Something went wrong with the whole form. Stays until the next try. */
+export function FormProblem({ children }: { children: ReactNode }) {
+  return (
+    <div role="alert">{children && <p className="form-problem">{children}</p>}</div>
+  )
+}
+
+/** Only seen when loading takes a moment. */
+export function Splash({ children = 'Opening Graphbrain…' }: { children?: ReactNode }) {
+  return (
+    <main className="splash">
+      <Brand />
+      <p role="status">{children}</p>
+    </main>
+  )
+}

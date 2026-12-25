@@ -1,5 +1,6 @@
 import { SyncStreamConnectionMethod, type CommonPowerSyncDatabase } from '@powersync/common'
-import { useSyncExternalStore } from 'react'
+import { createContext, use, useSyncExternalStore } from 'react'
+import { Api } from './api'
 import { browserLock, createStore, isWebKit, type Lock, type Store } from './browser'
 import type { Config } from './config'
 import { Connector } from './connector'
@@ -93,6 +94,8 @@ export class DataClient {
   readonly state = createStore<DataState>({ phase: 'starting' })
   readonly syncState: Store<SyncState>
   readonly session: Session
+  /** For what needs a connection. */
+  readonly api: Api
   #deps: Required<Omit<DataClientDeps, 'fetch'>> & Pick<DataClientDeps, 'fetch'>
   #account: OpenAccount | null = null
   #queue: Promise<unknown> = Promise.resolve()
@@ -112,6 +115,11 @@ export class DataClient {
     }
     this.session = deps.session
     this.syncState = this.#deps.syncState
+    this.api = new Api({
+      apiUrl: deps.config.apiUrl,
+      session: deps.session,
+      ...(deps.fetch ? { fetch: deps.fetch } : {}),
+    })
   }
 
   /** Needs no network. Resolves when the local data can be read, or nobody is signed in. */
@@ -544,8 +552,13 @@ function started(): DataClient {
   return current
 }
 
+/** For tests. The app has the one client that `startDataClient` started. */
+export const DataClientContext = createContext<DataClient | null>(null)
+
+export const useDataClient = (): DataClient => use(DataClientContext) ?? started()
+
 export function useDataState(): DataState {
-  const { state } = started()
+  const { state } = useDataClient()
   return useSyncExternalStore(state.subscribe, state.get)
 }
 

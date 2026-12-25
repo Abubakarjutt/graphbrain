@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
     "test": "vitest run",
     "test:browser": "playwright test",
     "typecheck": "tsc -p tsconfig.json"
@@ -14,12 +16,14 @@
     "@powersync/common": "^2.5.1",
     "@powersync/web": "^2.7.2",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "react-dom": "^19.2.4",
+    "react-router": "^7.18.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.0",
     "@powersync/node": "^1.4.1",
     "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

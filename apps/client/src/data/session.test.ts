@@ -7,7 +7,7 @@ import {
   memoryStorage,
   memoryTokenStore,
 } from '../../test/backend'
-import { OtherAccountError, Session, sessionNeedsSignIn, SignInNeededError } from './session'
+import { LinkError, OtherAccountError, Session, sessionNeedsSignIn, SignInNeededError } from './session'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -152,6 +152,77 @@ describe('Session', () => {
     }
     await session.adopt(grant('ann'))
     expect(session.account).toMatchObject({ generation: 1, queueLost: 'partly' })
+  })
+
+  describe('links by email', () => {
+    const REDIRECT = 'https://app.test/auth/callback'
+    const sent = (backend: ReturnType<typeof fakeBackend>) => backend.authBodies.at(-1)!
+
+    it('signs in with the code of a link, and returns where the person was going', async () => {
+      const { session, backend, deps } = setup()
+      await session.sendLink('ann@example.com', REDIRECT, '/invite/abc')
+      expect(backend.calls.at(-1)).toBe(`/auth/v1/otp?redirect_to=${encodeURIComponent(REDIRECT)}`)
+      expect(sent(backend)).toMatchObject({
+        email: 'ann@example.com',
+        create_user: false,
+        code_challenge_method: 's256',
+      })
+      const { code_challenge: challenge } = sent(backend)
+
+      // The link opens in another tab.
+      expect(await new Session(deps).finishLink('the-code')).toBe('/invite/abc')
+      expect(backend.calls.at(-1)).toBe('/auth/v1/token?grant_type=pkce')
+      const { auth_code, code_verifier } = sent(backend)
+      expect(auth_code).toBe('the-code')
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code_verifier))
+      expect(challenge).toBe(Buffer.from(digest).toString('base64url'))
+      expect(session.account?.userId).toBe('ann')
+      expect([...Array(deps.storage.length).keys()].map((i) => deps.storage.key(i))).toEqual([
+        'graphbrain.account',
+      ])
+    })
+
+    it('does not tell whether an address has an account', async () => {
+      const { session, backend } = setup()
+      backend.otp = () => ({ status: 422, body: { error_code: 'otp_disabled' } })
+      await expect(session.sendLink('nobody@example.com', REDIRECT, '/')).resolves.toBeUndefined()
+      backend.otp = () => ({ status: 429, body: { error_code: 'over_email_send_rate_limit' } })
+      await expect(session.sendLink('ann@example.com', REDIRECT, '/')).rejects.toThrow()
+    })
+
+    it('says so when the link was asked for in another browser, or is an older one', async () => {
+      const { session, backend } = setup()
+      await expect(session.finishLink('code')).rejects.toBeInstanceOf(LinkError)
+      expect(backend.calls).toEqual([])
+      await session.sendLink('ann@example.com', REDIRECT, '/')
+      backend.refresh = () => ({ status: 400, body: { error_code: 'bad_code_verifier' } })
+      await expect(session.finishLink('code')).rejects.toBeInstanceOf(LinkError)
+      backend.refresh = () => ({ status: 200, body: grant('ann') })
+      await expect(session.finishLink('newest')).resolves.toBe('/')
+    })
+  })
+
+  it('signs up, and signs in at once when the address needs no confirmation', async () => {
+    const { session, backend } = setup()
+    const person = { email: 'ann@example.com', password: 'long enough', fullName: 'Ann Lee' }
+    expect(await session.signUp(person, 'https://app.test/auth/callback', '/')).toBe('signed_in')
+    expect(backend.authBodies.at(-1)).toMatchObject({
+      email: person.email,
+      password: person.password,
+      data: { full_name: 'Ann Lee' },
+    })
+    expect(session.account?.userId).toBe('ann')
+  })
+
+  it('waits for the link when the address has to be confirmed', async () => {
+    const { session, backend } = setup()
+    backend.signup = () => ({ status: 200, body: { id: 'ann', email: 'ann@example.com' } })
+    const person = { email: 'ann@example.com', password: 'long enough', fullName: 'Ann Lee' }
+    expect(await session.signUp(person, 'https://app.test/auth/callback', '/invite/x')).toBe(
+      'confirm_email',
+    )
+    expect(session.account).toBeNull()
+    expect(await session.finishLink('code')).toBe('/invite/x')
   })
 
   it('leaves nothing behind when cleared, also offline', async () => {

@@ -1,5 +1,20 @@
 import { defineConfig, devices } from '@playwright/test'
-import { API_PORT, PAGE_URL, STACK } from './e2e/stack'
+import { API_PORT, APP_API_PORT, APP_URL, PAGE_URL, STACK } from './e2e/stack'
+
+const api = (port: number, appUrl: string) => ({
+  command: 'npx tsx src/index.ts',
+  cwd: '../server',
+  port,
+  reuseExistingServer: false,
+  env: {
+    DATABASE_URL: STACK.databaseUrl,
+    SUPABASE_URL: STACK.supabaseUrl,
+    SMTP_URL: STACK.smtpUrl,
+    MAIL_FROM: 'Graphbrain <invites@example.com>',
+    APP_URL: appUrl,
+    PORT: String(port),
+  },
+})
 
 // Needs the test stack: npm run stack:start -w @graphbrain/server
 export default defineConfig({
@@ -20,18 +35,17 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'npx tsx src/index.ts',
-      cwd: '../server',
-      port: API_PORT,
+      command: `npx vite build --outDir dist/e2e-app && npx vite preview --outDir dist/e2e-app --host 127.0.0.1 --port ${new URL(APP_URL).port} --strictPort`,
+      url: APP_URL,
       reuseExistingServer: false,
       env: {
-        DATABASE_URL: STACK.databaseUrl,
-        SUPABASE_URL: STACK.supabaseUrl,
-        SMTP_URL: STACK.smtpUrl,
-        MAIL_FROM: 'Graphbrain <invites@example.com>',
-        APP_URL: PAGE_URL,
-        PORT: String(API_PORT),
+        VITE_SUPABASE_URL: STACK.supabaseUrl,
+        VITE_SUPABASE_PUBLISHABLE_KEY: STACK.publishableKey,
+        VITE_API_URL: `http://127.0.0.1:${APP_API_PORT}`,
+        VITE_POWERSYNC_URL: STACK.powerSyncUrl,
       },
     },
+    api(API_PORT, PAGE_URL),
+    api(APP_API_PORT, APP_URL),
   ],
 })

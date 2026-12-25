@@ -5,6 +5,9 @@ import { submitWithModEnter, tabbable } from './focus'
 
 export type DialogProps = {
   title: string
+  /** In place of the heading and close button. The title is then only read out. */
+  header?: ReactNode
+  className?: string
   onClose: () => void
   children?: ReactNode
   /** Buttons. Put the safe one first: it gets focus when there is no field. */
@@ -25,7 +28,7 @@ export function Dialog({ open, ...props }: DialogProps & { open: boolean }) {
   return open ? <OpenDialog {...props} /> : null
 }
 
-function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, returnFocus }: DialogProps) {
+function OpenDialog({ title, header, className = '', onClose, children, footer, onSubmit, initialFocus, returnFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const latestReturn = useRef(returnFocus)
@@ -81,7 +84,7 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
 
   const content = (
     <>
-      <div className="ui-dialog-body">{children}</div>
+      {header ? children : <div className="ui-dialog-body">{children}</div>}
       {footer && <div className="ui-dialog-foot">{footer}</div>}
     </>
   )
@@ -89,8 +92,9 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
   return createPortal(
     <dialog
       ref={ref}
-      className="ui-dialog"
-      aria-labelledby={titleId}
+      className={`ui-dialog ${className}`}
+      aria-labelledby={header ? undefined : titleId}
+      aria-label={header ? title : undefined}
       onKeyDown={onKeyDown}
       onSubmit={(e) => e.stopPropagation()} // a form around the dialog in React's tree
       onMouseDown={onMouseDown}
@@ -103,10 +107,12 @@ function OpenDialog({ title, onClose, children, footer, onSubmit, initialFocus, 
         if (e.target === e.currentTarget && !e.currentTarget.open) onClose()
       }}
     >
-      <div className="ui-dialog-head">
-        <h2 id={titleId}>{title}</h2>
-        <IconButton icon="x" label="Close" tip="Close (Esc)" onClick={onClose} />
-      </div>
+      {header ?? (
+        <div className="ui-dialog-head">
+          <h2 id={titleId}>{title}</h2>
+          <IconButton icon="x" label="Close" tip="Close (Esc)" onClick={onClose} />
+        </div>
+      )}
       {onSubmit ? (
         <form
           noValidate

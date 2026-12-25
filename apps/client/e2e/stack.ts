@@ -12,6 +12,13 @@ export const STACK = {
 }
 export const API_PORT = 55387
 export const PAGE_URL = 'http://localhost:55373'
+/**
+ * The app itself, with an API of its own, which allows one web origin. On 127.0.0.1 because
+ * that is the host of the stack's `site_url`: Supabase Auth sends links back to no other.
+ */
+export const APP_API_PORT = 55388
+export const APP_URL = 'http://127.0.0.1:55374'
+export const MAIL_URL = 'http://127.0.0.1:55324'
 
 export const sql = postgres(STACK.databaseUrl, { onnotice: () => {} })
 

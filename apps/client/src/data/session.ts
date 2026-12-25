@@ -11,6 +11,7 @@ export interface TokenStore {
 const TOKENS_KEY = 'graphbrain.tokens'
 const ACCOUNT_KEY = 'graphbrain.account'
 const DELETE_KEY = 'graphbrain.delete'
+const LINK_KEY = 'graphbrain.link'
 
 export const webTokenStore: TokenStore = {
   get: async () => localStorage.getItem(TOKENS_KEY),
@@ -60,8 +61,18 @@ export class AuthError extends Error {
   }
 }
 
-/** What Supabase Auth answers to a sign-in, and what a magic link carries. */
+/** A link from an email that this browser cannot use: it did not ask for it, or asked again since. */
+export class LinkError extends Error {
+  constructor() {
+    super('Use the newest link, in the browser where you asked for it.')
+  }
+}
+
+/** What Supabase Auth answers to a sign-in. */
 export type Grant = { access_token: string; refresh_token: string; expires_in: number }
+
+/** The link this browser asked for last, and where its person was going. */
+type SentLink = { verifier: string; next: string }
 
 type Tokens = { userId: string; access: string; refresh: string; expiresAt: number }
 
@@ -247,6 +258,66 @@ export class Session {
     await this.adopt(await this.#request<Grant>('token?grant_type=password', { email, password }))
   }
 
+  /**
+   * Creates an account. `confirm_email`: they have to open the link in the email first, which
+   * comes back like one from `sendLink`.
+   */
+  async signUp(
+    { email, password, fullName }: { email: string; password: string; fullName: string },
+    redirectTo: string,
+    next: string,
+  ): Promise<'signed_in' | 'confirm_email'> {
+    const answer = await this.#askForLink<Partial<Grant>>('signup', redirectTo, next, {
+      email,
+      password,
+      data: { full_name: fullName },
+    })
+    if (!answer.access_token) return 'confirm_email'
+    await this.adopt(answer as Grant)
+    return 'signed_in'
+  }
+
+  /** Emails a link to sign in with. Does not tell when nobody has an account with that address. */
+  async sendLink(email: string, redirectTo: string, next: string) {
+    await this.#askForLink('otp', redirectTo, next, { email, create_user: false }).catch(
+      (error: unknown) => {
+        if (!(error instanceof AuthError && error.code === 'otp_disabled')) throw error
+      },
+    )
+  }
+
+  /**
+   * With PKCE: the link carries a code that is worth nothing without the verifier kept here. So
+   * nobody can be signed in to somebody else's account with a link they were sent.
+   */
+  async #askForLink<T>(path: string, redirectTo: string, next: string, body: object): Promise<T> {
+    const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+    const answer = await this.#request<T>(`${path}?redirect_to=${encodeURIComponent(redirectTo)}`, {
+      ...body,
+      code_challenge: base64Url(new Uint8Array(digest)),
+      code_challenge_method: 's256',
+    })
+    const link: SentLink = { verifier, next }
+    this.#deps.storage.setItem(LINK_KEY, JSON.stringify(link))
+    return answer
+  }
+
+  /** Signs in with the code a link brought. Returns where the person was going. */
+  async finishLink(code: string): Promise<string> {
+    const link = parse<SentLink>(this.#deps.storage.getItem(LINK_KEY))
+    if (!link) throw new LinkError()
+    const grant = await this.#request<Grant>('token?grant_type=pkce', {
+      auth_code: code,
+      code_verifier: link.verifier,
+    }).catch((error: unknown) => {
+      const refused = error instanceof AuthError && [400, 403, 404, 422].includes(error.status)
+      throw refused ? new LinkError() : error
+    })
+    await this.adopt(grant)
+    return link.next
+  }
+
   /** Signs in with what Supabase Auth handed out, by password or through a link. */
   async adopt(grant: Grant) {
     await this.#deps.lock('session', async () => {
@@ -264,6 +335,7 @@ export class Session {
         generation: account?.generation ?? null,
         ...(account?.queueLost ? { queueLost: account.queueLost } : {}),
       })
+      this.#deps.storage.removeItem(LINK_KEY)
     })
     this.#notify()
   }
@@ -319,6 +391,7 @@ export class Session {
       if (files.length > 0) this.setFilesToDelete([...this.filesToDelete, ...files])
       // Before the tokens: with it, other tabs would take missing tokens for a refused sign-in.
       this.#deps.storage.removeItem(ACCOUNT_KEY)
+      this.#deps.storage.removeItem(LINK_KEY)
       await this.#deps.tokens.clear()
       if (tokens) void this.#request('logout?scope=local', {}, tokens.access).catch(() => {})
       return true
@@ -381,6 +454,9 @@ function parse<T>(json: string | null): T | null {
     return null
   }
 }
+
+const base64Url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 
 /** Not a check: the servers verify the token. */
 function readClaims(token: string): { sub: string; email?: string } {

@@ -1,0 +1,187 @@
+import { can } from '@graphbrain/domain'
+import { Avatar, Icon, IconButton, type IconName } from '@graphbrain/ui'
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import { CompanyContext, companyPath, useCompanies, useCompaniesComplete, type Company } from '../lib/company'
+import { lastCompany, useSingleKeys } from '../lib/settings'
+import { useTheme } from '../lib/theme'
+import { FirstSync } from '../routes/Start'
+import { Splash } from './AuthPage'
+import { Brand } from './Brand'
+import { CommandPalette, type Command } from './CommandPalette'
+import { CompanySwitcher } from './CompanySwitcher'
+import { Notices } from './Notices'
+import { isMac, ShortcutsDialog } from './ShortcutsDialog'
+import { useSignOut } from './SignOut'
+import { SyncBadge } from './SyncBadge'
+import { ThemeToggle } from './ThemeToggle'
+
+type Place = { label: string; icon: IconName; page: string }
+
+const placesFor = (company: Company): Place[] => [
+  { label: 'Home', icon: 'home', page: '' },
+  { label: 'People', icon: 'people', page: '/people' },
+  { label: 'Departments', icon: 'tree', page: '/departments' },
+  ...(can(company.role, 'org.editSettings')
+    ? [{ label: 'Settings', icon: 'gear' as const, page: '/settings' }]
+    : []),
+]
+
+const MenuContext = createContext<() => void>(() => {})
+
+/** `/c/:slug`: the company in the address, with the sidebar and the page in it. */
+export function CompanyRoute() {
+  const { slug } = useParams()
+  const companies = useCompanies()
+  const complete = useCompaniesComplete()
+  const company = companies?.find((one) => one.slug === slug)
+  useEffect(() => {
+    if (company) lastCompany.set(company.id)
+  }, [company])
+  if (!companies) return <Splash />
+  if (!company) return complete ? <Navigate to="/" replace /> : <FirstSync />
+  return (
+    <CompanyContext value={company}>
+      {/* Another company starts fresh. */}
+      <Shell key={company.id} company={company} />
+    </CompanyContext>
+  )
+}
+
+function Shell({ company }: { company: Company }) {
+  const [singleKeys] = useSingleKeys()
+  const [open, setOpen] = useState<'palette' | 'shortcuts' | null>(null)
+  const [menu, setMenu] = useState(false)
+  const menuButton = useRef<Element | null>(null)
+  const side = useRef<HTMLElement>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const signOut = useSignOut()
+  const { other, toggle } = useTheme()
+
+  useEffect(() => setMenu(false), [location])
+  useEffect(() => {
+    if (!menu) return
+    menuButton.current = document.activeElement
+    side.current?.querySelector<HTMLElement>('a, button')?.focus()
+    return () => {
+      // Only from the menu itself: a new page or dialog has its own place for focus.
+      const from = menuButton.current
+      if (side.current?.contains(document.activeElement) && from instanceof HTMLElement) from.focus()
+    }
+  }, [menu])
+
+  useEffect(() => {
+    // Not while a dialog is open: it lets no key press through.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        if (!document.querySelector('dialog[open]')) setOpen('palette')
+        return
+      }
+      if (e.key === 'Escape' && menu) {
+        e.preventDefault()
+        return setMenu(false)
+      }
+      if (e.key !== '?' || !singleKeys || e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target as HTMLElement
+      if (target.closest?.('input, select, textarea, [contenteditable], dialog, .ui-popover')) return
+      e.preventDefault()
+      setOpen('shortcuts')
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [singleKeys, menu])
+
+  const places = placesFor(company)
+  const me = companyPath(company, `/people/${company.membershipId}`)
+  const commands: Command[] = [
+    { label: 'Open my profile', icon: 'people', run: () => navigate(me) },
+    { label: `Switch to ${other} theme`, icon: other === 'dark' ? 'moon' : 'sun', run: toggle },
+    { label: 'Keyboard shortcuts', icon: 'help', shortcut: '?', run: () => setOpen('shortcuts') },
+    { label: 'Sign out', icon: 'right', run: signOut },
+  ]
+
+  return (
+    <div className={`app ${menu ? 'app-menu' : ''}`}>
+      <nav ref={side} className="side" aria-label="Main">
+        <CompanySwitcher />
+        <button type="button" className="search" onClick={() => setOpen('palette')}>
+          <Icon name="search" />
+          <span>Search</span>
+          <kbd>{isMac() ? '⌘K' : 'Ctrl K'}</kbd>
+        </button>
+        {places.map(({ label, icon, page }) => (
+          <NavLink key={label} to={companyPath(company, page)} end={page === ''} className="side-row nav">
+            <Icon name={icon} />
+            {label}
+          </NavLink>
+        ))}
+        <div className="grow" />
+        <SyncBadge />
+        <Link to={me} className="side-row" aria-label={`${company.fullName}, your profile`}>
+          <Avatar name={company.fullName} />
+          <span className="ui-trunc">{company.fullName}</span>
+        </Link>
+        <div className="side-foot">
+          <Brand />
+          <IconButton
+            icon="help"
+            label="Keyboard shortcuts"
+            tip={singleKeys ? 'Keyboard shortcuts (?)' : 'Keyboard shortcuts'}
+            onClick={() => setOpen('shortcuts')}
+          />
+          <ThemeToggle />
+        </div>
+      </nav>
+      <div className="shade" onClick={() => setMenu(false)} />
+      <MenuContext value={() => setMenu(true)}>
+        <Outlet />
+      </MenuContext>
+      <CommandPalette
+        open={open === 'palette'}
+        onClose={() => setOpen(null)}
+        commands={commands}
+        places={places.map(({ label, icon, page }) => ({
+          label: `Go to ${label}`,
+          icon,
+          run: () => navigate(companyPath(company, page)),
+        }))}
+      />
+      <ShortcutsDialog open={open === 'shortcuts'} onClose={() => setOpen(null)} />
+    </div>
+  )
+}
+
+/** One page of the shell: its heading, what is beside it, and the page itself. */
+export function Page({
+  title,
+  actions,
+  panel,
+  children,
+}: {
+  title: string
+  /** To the right of the heading: tabs and buttons. */
+  actions?: ReactNode
+  /** A SidePanel. */
+  panel?: ReactNode
+  children: ReactNode
+}) {
+  const openMenu = use(MenuContext)
+  return (
+    <div className="main">
+      <title>{`${title} · Graphbrain`}</title>
+      <main className="view">
+        <header className="head">
+          <IconButton icon="menu" label="Open menu" className="menu-button" onClick={openMenu} />
+          <h1>{title}</h1>
+          {actions}
+        </header>
+        <Notices />
+        {children}
+      </main>
+      {panel}
+    </div>
+  )
+}
