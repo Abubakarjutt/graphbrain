@@ -600,6 +600,40 @@ describe('a damaged database', () => {
     expect(removed).toEqual([])
   })
 
+  it('is given up when each replacement is damaged too, until the person tries again', async () => {
+    const { client, session, disk } = await setup()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let bad = true
+    disk.open = ((open) => (file?: string) => {
+      const db = open(file)
+      const getAll = db.database.getAll.bind(db.database)
+      db.database.getAll = ((sql: string, ...rest: never[]) =>
+        bad && sql.includes('quick_check')
+          ? Promise.resolve([{ quick_check: 'row 1 missing' }])
+          : getAll(sql, ...rest)) as typeof db.database.getAll
+      return db
+    })(disk.open) as typeof disk.open
+    await session.adopt(grant('ann'))
+    await client.start()
+    await addDepartment(openDb(client), 'a')
+    let replaced = 0
+    for (; replaced < 10; replaced += 1) {
+      const db = openDb(client)
+      report(db, 'database disk image is malformed')
+      await vi.waitFor(() => {
+        const state = client.state.get()
+        expect(state.phase === 'failed' || (state.phase === 'open' && state.db !== db)).toBe(true)
+      })
+      if (client.state.get().phase === 'failed') break
+    }
+    expect(client.state.get()).toMatchObject({ phase: 'failed', userId: 'ann' })
+    expect(replaced).toBe(3)
+    bad = false
+    await client.retry()
+    expect(await queued(openDb(client))).toEqual(['a'])
+    log.mockRestore()
+  })
+
   it('is left alone when it only could not be opened', async () => {
     const { client, session, disk, removed } = await setup()
     await session.adopt(grant('ann'))

@@ -108,6 +108,8 @@ export class DataClient {
   #queue: Promise<unknown> = Promise.resolve()
   #unsubscribe: (() => void) | null = null
   #checking = false
+  /** Damaged databases replaced since the app started or the person last tried again. */
+  #replaced = 0
 
   constructor(deps: DataClientDeps) {
     this.#deps = {
@@ -143,6 +145,7 @@ export class DataClient {
 
   /** After `failed`. */
   retry(): Promise<void> {
+    this.#replaced = 0
     return this.#follow()
   }
 
@@ -477,6 +480,14 @@ export class DataClient {
   }
 
   async #replace(damaged: OpenAccount) {
+    if (this.#replaced >= MAX_REPLACEMENTS) {
+      // The device itself seems to be the problem. The file stays, with the queue in it.
+      await this.#close()
+      const error = new Error('The local database was damaged again after it had been replaced.')
+      this.state.set({ phase: 'failed', userId: damaged.userId, error })
+      return
+    }
+    this.#replaced += 1
     damaged.stop()
     this.#account = null
     this.state.set({ phase: 'starting' })
@@ -552,6 +563,7 @@ export class DataClient {
 const logError = (error: unknown) => console.error('The local data client failed:', error)
 
 const RETRY_DELAYS_MS = [250, 750]
+const MAX_REPLACEMENTS = 3
 const CHECK_INTERVAL_MS = 60_000
 
 let current: DataClient | null = null
