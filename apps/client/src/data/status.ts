@@ -46,7 +46,9 @@ export function watchSyncState(
   ask: { blocked: () => boolean; online: () => boolean },
 ) {
   let stopped = false
-  let wasConnected = false
+  let connecting = false
+  /** One attempt to connect has ended, well or not. */
+  let tried = false
   let latest = 0
 
   async function update() {
@@ -56,11 +58,10 @@ export function watchSyncState(
       .catch(() => null) // closed, or damaged, which the status reports
     if (!counts || stopped || turn !== latest) return
     const { connected, downloading, hasSynced, downloadError } = db.currentStatus
-    wasConnected ||= connected
     const next = syncStateOf({
       ...counts,
       connected,
-      starting: !connected && !wasConnected && !downloadError,
+      starting: !connected && !tried && !downloadError,
       busy: downloading || !hasSynced,
       online: ask.online(),
       blocked: ask.blocked(),
@@ -69,7 +70,18 @@ export function watchSyncState(
   }
 
   const run = () => void update()
-  const stopStatus = db.registerListener({ statusChanged: run })
+  // Not only by `downloadError`: the SDK leaves it undefined when a browser cannot open a WebSocket.
+  const follow = (status: { connected: boolean; connecting: boolean }) => {
+    tried ||= status.connected || (connecting && !status.connecting)
+    connecting = status.connecting
+  }
+  follow(db.currentStatus)
+  const stopStatus = db.registerListener({
+    statusChanged: (status) => {
+      follow(status)
+      run()
+    },
+  })
   const stopTables = db.onChange(
     { onChange: run },
     { tables: ['ps_crud', 'write_rejections', 'unsent_changes'] },

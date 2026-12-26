@@ -45,6 +45,30 @@ describe('watchSyncState', () => {
     watch.stop()
   })
 
+  it('is offline once an attempt to connect has ended, also without an error', async () => {
+    const db = (await device()).open()
+    await db.init()
+    const store = createStore<SyncState>({ kind: 'syncing' })
+    const watch = watchSyncState(db, store, { blocked: () => false, online: () => true })
+    // As the SDK reports a WebSocket that a browser could not open: `downloadError` stays undefined.
+    const report = async (connecting: boolean) => {
+      const status = new Proxy(db.currentStatus, {
+        get: (target, key) => (key === 'connecting' ? connecting : Reflect.get(target, key, target)),
+      })
+      Object.defineProperty(db, 'currentStatus', { configurable: true, get: () => status, set: () => {} })
+      const sdk = db as unknown as { iterateListeners(fn: (one: { statusChanged?(status: unknown): void }) => void): void }
+      sdk.iterateListeners((listener) => listener.statusChanged?.(status))
+      await watch.update()
+    }
+    await report(true)
+    expect(store.get()).toEqual({ kind: 'syncing' })
+    await report(false)
+    expect(store.get()).toEqual({ kind: 'offline', pending: 0 })
+    await report(true)
+    expect(store.get()).toEqual({ kind: 'offline', pending: 0 })
+    watch.stop()
+  })
+
   it('keeps the same object while nothing changes, so that components do not render again', async () => {
     const db = (await device()).open()
     const store = createStore<SyncState>({ kind: 'syncing' })
