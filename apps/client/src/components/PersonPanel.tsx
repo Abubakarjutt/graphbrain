@@ -107,6 +107,7 @@ export function PersonPanel(props: PersonPanelProps) {
     setBusy(kind)
     setProblem(null)
     const invitations = `/orgs/${company.id}/invitations`
+    let sent = false
     try {
       if (kind === 'resend') {
         const [department] = person.departments
@@ -115,13 +116,19 @@ export function PersonPanel(props: PersonPanelProps) {
           role: person.role,
           ...(department ? { departmentId: department.id } : {}),
         })
+        sent = true
+        toast(`Invitation sent again to ${person.email}`)
       }
       // Only after the new one went out, so that one of them always works.
       await api.request('DELETE', `${invitations}/${person.id}`)
-      toast(kind === 'resend' ? `Invitation sent again to ${person.email}` : 'Invitation revoked')
+      if (kind === 'revoke') toast('Invitation revoked')
       onClose()
     } catch (error) {
-      setProblem({ id: person.id, text: problemText(error) })
+      const text = problemText(error)
+      setProblem({
+        id: person.id,
+        text: sent ? `The new invitation was sent, but the old one was not revoked. ${text}` : text,
+      })
     } finally {
       setBusy(null)
     }

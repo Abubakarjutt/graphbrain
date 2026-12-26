@@ -361,6 +361,38 @@ describe('what the server does', () => {
     await waitFor(() => expect(at.path).toBe('/c/halden-works/people'))
   })
 
+  it('sends an invitation again and revokes the old one', async () => {
+    const { user, backend, at } = await people('hr', '/i1')
+    backend.api = ({ method }) => (method === 'POST' ? { status: 201, body: { id: 'n1' } } : { status: 204 })
+    await user.click(button('Send again')!)
+    expect(await toast('Invitation sent again to new@example.com')).toBeTruthy()
+    await waitFor(() => expect(at.path).toBe('/c/halden-works/people'))
+    expect(backend.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'POST /orgs/o1/invitations',
+      'DELETE /orgs/o1/invitations/i1',
+    ])
+  })
+
+  it('says that an invitation went out when only the old one was not revoked', async () => {
+    const { user, backend, at } = await people('hr', '/i1')
+    const refused = { status: 410, body: { code: 'already_accepted', message: 'It was used already.' } }
+    backend.api = ({ method }) => (method === 'POST' ? { status: 201, body: { id: 'n1' } } : refused)
+    await user.click(button('Send again')!)
+    expect(await toast('Invitation sent again to new@example.com')).toBeTruthy()
+    expect(
+      await panel().findByText('The new invitation was sent, but the old one was not revoked. It was used already.'),
+    ).toBeTruthy()
+    expect(at.path).toBe('/c/halden-works/people/i1')
+  })
+
+  it('revokes nothing when the new invitation was not sent', async () => {
+    const { user, backend } = await people('hr', '/i1')
+    backend.api = () => ({ status: 503, body: { code: 'mail_failed', message: 'Not sent. Try again.' } })
+    await user.click(button('Send again')!)
+    expect(await panel().findByText('Not sent. Try again.')).toBeTruthy()
+    expect(backend.requests).toHaveLength(1)
+  })
+
   it('does not take the last admin away', async () => {
     const { user, db } = await people('admin', '/me-o1')
     await act(async () => void (await db().execute("update memberships set role = 'member' where id = 'p1'")))
