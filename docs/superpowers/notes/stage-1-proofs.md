@@ -1,6 +1,6 @@
 # Stage 1 proofs
 
-The code of the proofs was in `spikes/`, which was deleted when stage 1 was finished. It is in git: `git show 015ee7b:spikes/powersync/scripts/prove.mjs`, or `git checkout 015ee7b -- spikes` for all of it. What became of it is tested in `apps/*/e2e` and `apps/server/test`, see "Acceptance" at the end.
+The code of the proofs was in `spikes/`, which was deleted when stage 1 was finished. It is in git: `git show 015ee7b:spikes/powersync/scripts/prove.mjs`, or `git checkout 015ee7b -- spikes` for all of it. The streams that it used were in `infra/powersync/sync-config.yaml` at the same commit. What became of it is tested in `apps/*/e2e` and `apps/server/test`, see "Acceptance" at the end.
 
 ## Proof 1 and 2: PowerSync in Electron and browsers (2026-12-25)
 
@@ -95,7 +95,22 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 - not let `/sw.js`, `/` or `/index.html` be cached for long by a CDN;
 - never let errors be cached. Only files under `/assets/` that exist may get `immutable`;
 - serve `/index.html` itself, or redirect it to `/`: a client that is too old to sync looks there for a newer version;
-- use HTTPS (or `localhost`).
+- use HTTPS (or `localhost`);
+- send a Content-Security-Policy, see below.
+
+**Content-Security-Policy:** the web app keeps the session tokens in `localStorage`, where any script that runs on the page can read them. So only the app's own scripts may run, and the page may only talk to our servers. Send this header, in one line, with every file, also with `/sw.js` and the workers under `/assets/`:
+
+```text
+Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https://<supabase> https://<api> https://<powersync> wss://<powersync>; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+```
+
+- The three servers are those of `VITE_SUPABASE_URL`, `VITE_API_URL` and `VITE_POWERSYNC_URL`. PowerSync needs `wss://` as well, because WebKit and Firefox sync over a WebSocket.
+- `'wasm-unsafe-eval'` is for SQLite. Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`: that would undo the protection. A host that adds scripts of its own, such as analytics, must not.
+- It has to be a header: `frame-ancestors` does not work in a `<meta>` tag.
+- The service worker stores the page with its headers. Browsers that have the app get a changed policy only with the next version, not when the header alone changes.
+- It limits what a script from elsewhere can do. It does not protect against a harmful dependency that is built into the app.
+
+`offline.spec.ts` runs the built app with this policy (and `http:` and `ws:` addresses) in Chromium, WebKit and Firefox. The Mac app has its own, in `apps/desktop/src/protocol.ts`.
 
 **Order of a release:** upload `/assets/` first, then the other files, and `sw.js` last. Browsers look at `sw.js` to notice a version, and then need all of its files. Keep the assets of earlier releases for a while.
 
@@ -225,10 +240,10 @@ Prose typed at the end of the text, every 20th key a backspace (900 characters l
 | Suite | Passed |
 |---|---|
 | Old app: `npm test`, `npm run build` | 653, and it builds |
-| `packages/domain`, `packages/ui`, `apps/client`, `apps/desktop`, unit | 102, 206, 329, 77 |
-| `apps/server`, with the database and sync | 491 |
+| `packages/domain`, `packages/ui`, `apps/client`, `apps/desktop`, unit | 102, 206, 335, 77 |
+| `apps/server`, with the database and sync | 493 |
 | `packages/ui` in browsers | 32 |
-| `apps/client` in browsers | 96 |
+| `apps/client` in browsers | 99 |
 | `apps/desktop`, the packaged Mac app | 9 |
 
 `npm run lint:workspaces` and the type checks of all workspaces are clean. The old app has 45 lint problems and 2 type errors, as before stage 1.

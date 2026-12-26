@@ -77,6 +77,29 @@ test('stores the files of the app and nothing else', async ({ site, device }) =>
   expect(paths).toContain('/')
 })
 
+test('runs under a policy that lets no other script in', async ({ device }) => {
+  const { ann } = await companyWith('Design')
+  const context = await device()
+  const refused: string[] = []
+  context.on('console', (message) => {
+    if (/content.security.policy/i.test(message.text())) refused.push(message.text())
+  })
+  const page = await signIn(context, ann)
+  await page.reload()
+  await expect(badge(page)).toHaveText('Synced')
+  expect(refused).toEqual([])
+  const violated = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        document.addEventListener('securitypolicyviolation', (e) => resolve(e.effectiveDirective), { once: true })
+        const script = document.createElement('script')
+        script.textContent = 'document.title = localStorage.length'
+        document.head.append(script)
+      }),
+  )
+  expect(violated).toBe('script-src-elem')
+})
+
 test('syncs also after many page loads', async ({ device }) => {
   const { ann, id, path } = await companyWith('Design')
   const page = await signIn(await device(), ann)

@@ -42,8 +42,10 @@ export async function site() {
   const missing = new Set<string>()
   const wrong = new Set<string>()
   const requests: string[] = []
+  let policy = ''
   const web = createServer(async (request, response) => {
     if (!plugged) return request.socket.destroy()
+    response.setHeader('content-security-policy', policy)
     const { pathname } = new URL(request.url!, 'http://site')
     requests.push(pathname)
     if (pathname === '/sw.js') await workerHeld
@@ -95,6 +97,20 @@ export async function site() {
   await once(front, 'listening')
   const apiUrl = `http://127.0.0.1:${(front.address() as AddressInfo).port}`
   const services = await Promise.all([STACK.supabaseUrl, apiUrl, STACK.powerSyncUrl].map((target) => cable(target)))
+  // As "Hosting the web app" in docs/superpowers/notes/stage-1-proofs.md asks for.
+  policy = [
+    "default-src 'none'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self' blob:",
+    "style-src 'self'",
+    "img-src 'self' blob: data:",
+    "font-src 'self'",
+    "manifest-src 'self'",
+    `connect-src 'self' ${services.map((one) => one.url).join(' ')} ${services[2]!.url.replace('http', 'ws')}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ')
   Object.assign(process.env, {
     VITE_SUPABASE_URL: services[0]!.url,
     VITE_SUPABASE_PUBLISHABLE_KEY: STACK.publishableKey,
