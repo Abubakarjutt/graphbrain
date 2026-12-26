@@ -438,6 +438,7 @@ describe('privileges', () => {
     expect(closed.filter((c) => !serverOnly.includes(c.split('.')[0]!)).sort()).toEqual([
       'invitations.invited_by_membership_id',
       'invitations.token_hash',
+      'memberships.can_manage_projects',
       'memberships.deactivated_at',
       'audit_events.synced',
     ].sort())

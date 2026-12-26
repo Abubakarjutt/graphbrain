@@ -14,8 +14,9 @@ const roles = ['admin', 'hr', 'finance', 'member', 'guest'] as const
 /** Every synced table, with the columns that must stay on the server. */
 const synced: Record<string, string[]> = {
   orgs: [],
-  profiles: [],
-  memberships: ['deactivated_at'],
+  // email_notifications and can_manage_projects join the streams with the project tables.
+  profiles: ['email_notifications'],
+  memberships: ['deactivated_at', 'can_manage_projects'],
   departments: [],
   department_members: [],
   invitations: ['token_hash', 'invited_by_membership_id'],
@@ -25,6 +26,12 @@ const synced: Record<string, string[]> = {
 const tables = Object.keys(synced)
 /** Read by the service to build `memberships` rows for guests, and never sent itself. */
 const serverSide = ['department_people']
+/** Published for stage 2a, but in no stream yet. */
+const notStreamed = [
+  ...['projects', 'project_members', 'project_statuses', 'project_labels', 'tasks'],
+  ...['task_labels', 'task_updates', 'comments', 'attachments', 'task_events'],
+  ...['notifications', 'project_people'],
+]
 const SECRET = `secret-${randomUUID()}`
 
 let orgId: string
@@ -258,13 +265,15 @@ describe('columns', () => {
   it('come from exactly the tables the service may read', async () => {
     const published = await sql`select tablename from pg_publication_tables
       where pubname = 'powersync' and schemaname = 'public'`
-    expect(published.map((r) => r.tablename).sort()).toEqual([...tables, ...serverSide].sort())
+    expect(published.map((r) => r.tablename).sort()).toEqual(
+      [...tables, ...serverSide, ...notStreamed].sort(),
+    )
     const privileges = await sql`select c.relname as table, p as privilege
       from pg_class c, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
         and has_table_privilege('powersync_role', c.oid, p)`
     expect(privileges.map((r) => `${r.privilege} ${r.table}`).sort()).toEqual(
-      [...tables, ...serverSide].map((table) => `SELECT ${table}`).sort(),
+      [...tables, ...serverSide, ...notStreamed].map((table) => `SELECT ${table}`).sort(),
     )
   })
 })
