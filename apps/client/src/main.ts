@@ -13,7 +13,9 @@ if (!(await updateAtStart())) {
 function couldNotStart(error: unknown) {
   console.error('The app did not start:', error)
   const text = document.createElement('p')
-  text.textContent = 'Graphbrain could not start. This did not delete anything that is stored on this device.'
+  text.textContent =
+    'Graphbrain could not start. This did not delete anything that is stored on this device. ' +
+    'If trying again does not help, open Graphbrain in a new tab.'
   const button = document.createElement('button')
   button.textContent = 'Try again'
   button.onclick = async () => {

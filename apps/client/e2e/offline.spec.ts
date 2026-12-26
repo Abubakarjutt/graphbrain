@@ -360,3 +360,42 @@ test('a tab that loaded the old page under the new version follows', async ({ si
   await expect(badge(late)).toHaveText('Synced')
   expect(releases[0]).toBe('one')
 })
+
+test('a first visit during a release ends on the new version', async ({ site, device }) => {
+  const letGo = site.holdWorker()
+  const page = await (await device()).newPage()
+  await page.goto('/')
+  await expect.poll(() => site.requests.includes('/sw.js')).toBe(true)
+  expect(await release(page)).toBe('one')
+  await site.publish('two')
+  letGo()
+  await expect.poll(() => release(page).catch(() => null)).toBe('two')
+  await expect(page.getByLabel('Email')).toBeVisible()
+})
+
+test('a tab without a service worker follows when another tab gets a newer one', async ({ site, device }) => {
+  const { ann, path } = await companyWith('Design')
+  const context = await device()
+  const page = await signIn(context, ann)
+  await page.goto(path)
+  await expect(badge(page)).toHaveText('Synced')
+  site.tooOld = true
+  await rename(page, 'Research')
+  await expect(page.getByText(/too old to sync/)).toBeVisible()
+  await site.publish('two')
+  site.missing.add('/icon-512.png')
+  site.tooOld = false
+  await updateButton(page).click()
+  await expect.poll(() => release(page).catch(() => null)).toBe('two')
+  await expect(badge(page)).toHaveText('Synced')
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+
+  site.missing.clear()
+  await site.publish('three')
+  const other = await context.newPage()
+  await other.goto(path)
+  await expect.poll(() => release(page).catch(() => null)).toBe('three')
+  await expect(badge(page)).toHaveText('Synced')
+  await expect(badge(other)).toHaveText('Synced')
+  expect(await release(other)).toBe('three')
+})

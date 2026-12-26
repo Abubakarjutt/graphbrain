@@ -38,6 +38,7 @@ export async function site() {
   let published = ''
   let plugged = true
   let tooOld = false
+  let workerHeld: Promise<void> | undefined
   const missing = new Set<string>()
   const wrong = new Set<string>()
   const requests: string[] = []
@@ -45,6 +46,7 @@ export async function site() {
     if (!plugged) return request.socket.destroy()
     const { pathname } = new URL(request.url!, 'http://site')
     requests.push(pathname)
+    if (pathname === '/sw.js') await workerHeld
     if (pathname.startsWith('/api/')) {
       return response.writeHead(200, { 'content-type': 'application/json' }).end('{"secret":"of one person"}')
     }
@@ -108,6 +110,12 @@ export async function site() {
     missing,
     /** Files in whose place it sends something else, which browsers may keep. */
     wrong,
+    /** Lets requests for the service worker wait, until the function that it returns is called. */
+    holdWorker() {
+      let release = () => {}
+      workerHeld = new Promise((resolve) => (release = resolve))
+      return release
+    },
     /** Whether the API answers uploads with 426. */
     set tooOld(value: boolean) {
       tooOld = value

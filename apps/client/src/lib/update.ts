@@ -135,8 +135,9 @@ export async function followUpdates() {
   })
   let controlled = sw.controller !== null
   sw.addEventListener('controllerchange', () => {
-    // On the first visit the worker takes over a page of its own version.
     if (controlled && !reloading) updateStore.set('replaced')
+    // The first worker of a page that came from the web server is mostly, not always, of its version.
+    else if (!controlled && sw.controller) void checkVersion(sw.controller)
     controlled = true
   })
   if (sw.controller) void checkVersion(sw.controller)

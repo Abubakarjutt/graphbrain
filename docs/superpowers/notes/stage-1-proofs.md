@@ -97,7 +97,7 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 
 **Order of a release:** upload `/assets/` first, then the other files, and `sw.js` last. Browsers look at `sw.js` to notice a version, and then need all of its files. Keep the assets of earlier releases for a while.
 
-**Emergency:** a release that fails while the app loads is replaced by the next one, because a small entry (`src/main.ts`) looks for updates by itself. If that entry or the service worker is broken, publish `apps/client/emergency/sw.js` as `/sw.js`. It drops the stored files and reloads open tabs from the web server. The local databases stay, with the changes that wait for upload, but what is typed and not saved is lost, and the app does not start offline until the real `sw.js` is back. `offline.spec.ts` tests it.
+**Emergency:** a release that fails while the app loads is replaced by the next one, because a small entry (`src/main.ts`) looks for updates by itself. If that entry or the service worker is broken, publish `apps/client/emergency/sw.js` as `/sw.js`. It drops the stored files and reloads open tabs from the web server. Local databases that are stored stay, with the changes that wait for upload. The reload does not ask, so what is typed and not saved is lost, and tabs whose database is only in memory (`memory_only`) also lose the changes that are not uploaded. The app does not start offline until the real `sw.js` is back. `offline.spec.ts` tests it.
 
 ### To check by hand: Safari
 
