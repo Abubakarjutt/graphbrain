@@ -14,6 +14,6 @@ const fields = z.strictObject({ dismissed_at: nullableTime }).partial()
 export const writeRejections: Handler = async (ctx, op) => {
   if (op.op !== 'PATCH') throw new Rejection('forbidden')
   const values = readFields(op, fields)
-  await requireRow(ctx, 'write_rejections', op.id)
+  await requireRow<{ id: string }>(ctx, 'write_rejections', op.id, ['id'])
   await updateRow(ctx, 'write_rejections', op.id, values)
 }

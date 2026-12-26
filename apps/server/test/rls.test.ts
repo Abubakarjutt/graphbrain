@@ -427,7 +427,7 @@ describe('privileges', () => {
     expect([...rows]).toEqual([{ t: 'department_members' }])
   })
 
-  it('to read leave out the server-only tables and the invitation token', async () => {
+  it('to read leave out the server-only tables and columns', async () => {
     const rows = await sql`
       select c.relname || '.' || a.attname as col
       from pg_class c join pg_attribute a on a.attrelid = c.oid
@@ -435,15 +435,32 @@ describe('privileges', () => {
         and a.attnum > 0 and not a.attisdropped
         and not has_column_privilege('authenticated', c.oid, a.attnum, 'select')`
     const closed = rows.map((r) => r.col as string)
-    expect(closed.filter((c) => !serverOnly.includes(c.split('.')[0]!))).toEqual([
-      'invitations.token_hash',
+    expect(closed.filter((c) => !serverOnly.includes(c.split('.')[0]!)).sort()).toEqual([
       'invitations.invited_by_membership_id',
-    ])
+      'invitations.token_hash',
+      'memberships.deactivated_at',
+      'audit_events.synced',
+    ].sort())
     for (const table of serverOnly) {
       expect(await attempt(users.admin, (tx) => tx`select from ${tx(table)}`)).toBe(DENIED)
     }
     for (const id of [users.admin, users.hr]) {
       expect(await attempt(id, (tx) => tx`select token_hash from invitations`)).toBe(DENIED)
+    }
+  })
+
+  it('hide from colleagues when somebody was deactivated', async () => {
+    const former = memberships.formerAdmin
+    for (const id of [users.member, users.admin]) {
+      expect(await attempt(id, (tx) => tx`select status from memberships where id = ${former}`)).toBe(1)
+      for (const run of [
+        (tx) => tx`select deactivated_at from memberships`,
+        (tx) => tx`select * from memberships`,
+        (tx) => tx`select id from memberships where deactivated_at > '2000-01-01'`,
+        (tx) => tx`select synced from audit_events`,
+      ] satisfies Run[]) {
+        expect(await attempt(id, run)).toBe(DENIED)
+      }
     }
   })
 

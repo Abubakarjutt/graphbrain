@@ -23,6 +23,7 @@ export const memberships: Handler = async (ctx, op) => {
     ctx,
     'memberships',
     op.id,
+    ['org_id', 'manager_membership_id'],
   )
   authorize(ctx, row.org_id, 'org.editStructure')
   const { manager_membership_id: manager } = values

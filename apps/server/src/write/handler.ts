@@ -82,13 +82,17 @@ export function authorize(ctx: WriteContext, orgId: string, action: Action) {
   if (!role || !can(role, action)) throw new Rejection('forbidden')
 }
 
-/** The row, if the user can see it. Row-level security hides all others. */
+/**
+ * These columns of the row, if the user can see it. Row-level security hides all others.
+ * Never `*`: people may not read every column.
+ */
 export async function findRow<T extends object>(
   { tx }: WriteContext,
   table: string,
   id: string,
+  columns: (keyof T & string)[],
 ): Promise<T | undefined> {
-  const [row] = await tx`select * from ${tx(table)} where id = ${id}`
+  const [row] = await tx`select ${tx(columns as string[])} from ${tx(table)} where id = ${id}`
   return row as T | undefined
 }
 
@@ -96,8 +100,9 @@ export async function requireRow<T extends object>(
   ctx: WriteContext,
   table: string,
   id: string,
+  columns: (keyof T & string)[],
 ): Promise<T> {
-  const row = await findRow<T>(ctx, table, id)
+  const row = await findRow<T>(ctx, table, id, columns)
   if (!row) throw new Rejection('not_found')
   return row
 }
@@ -120,6 +125,7 @@ export async function requireOpenDepartment(ctx: WriteContext, orgId: string, id
     ctx,
     'departments',
     id,
+    ['org_id', 'archived_at'],
   )
   if (department.org_id !== orgId) throw new Rejection('not_found')
   if (department.archived_at) throw new Rejection('archived')
@@ -127,7 +133,12 @@ export async function requireOpenDepartment(ctx: WriteContext, orgId: string, id
 
 /** Nobody who has left gets a department or a report, or leads one. They can keep what they have. */
 export async function requireActivePerson(ctx: WriteContext, orgId: string, id: string) {
-  const person = await requireRow<{ org_id: string; status: string }>(ctx, 'memberships', id)
+  const person = await requireRow<{ org_id: string; status: string }>(
+    ctx,
+    'memberships',
+    id,
+    ['org_id', 'status'],
+  )
   if (person.org_id !== orgId) throw new Rejection('not_found')
   if (person.status !== 'active') throw new Rejection('deactivated')
 }

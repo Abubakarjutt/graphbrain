@@ -40,13 +40,14 @@ type Row = {
   lead_membership_id: string | null
   archived_at: Date | null
 }
+const COLUMNS: (keyof Row)[] = ['org_id', 'parent_id', 'lead_membership_id', 'archived_at']
 
 export const departments: Handler = async (ctx, op) => {
   if (op.op === 'DELETE') throw new Rejection('forbidden') // they are archived instead
   if (op.op === 'PUT') {
     const { org_id: orgId, archived_at, ...values } = readFields(op, putFields)
     authorize(ctx, orgId, 'org.editStructure')
-    const row = await findRow<Row>(ctx, 'departments', op.id)
+    const row = await findRow<Row>(ctx, 'departments', op.id, COLUMNS)
     if (!row) {
       if (values.parent_id) await requireOpenDepartment(ctx, orgId, values.parent_id)
       if (values.lead_membership_id) await requireActivePerson(ctx, orgId, values.lead_membership_id)
@@ -58,7 +59,7 @@ export const departments: Handler = async (ctx, op) => {
   }
 
   const { org_id: orgId, ...values } = readFields(op, op.op === 'PUT' ? putFields : patchFields)
-  const row = await requireRow<Row>(ctx, 'departments', op.id)
+  const row = await requireRow<Row>(ctx, 'departments', op.id, COLUMNS)
   authorize(ctx, row.org_id, 'org.editStructure')
   if (orgId && orgId !== row.org_id) throw new Rejection('invalid')
   if (values.parent_id && values.parent_id !== row.parent_id && values.parent_id !== op.id) {
