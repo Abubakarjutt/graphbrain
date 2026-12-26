@@ -308,3 +308,54 @@ A headless browser cannot show these. Two windows on one description, one of the
 - Real copy and paste from Google Docs, Word, Notion, a web page and VS Code, and dragging selected text.
 - iPhone and Android keyboards, if descriptions are to be edited there.
 - VoiceOver.
+
+## Proof 3: system alerts (2026-12-26)
+
+**Result: not closed. Nobody has seen an alert yet.** The packaged Mac app, with its anonymous (ad hoc) signature, gets as far as macOS asking "may this app send notifications?". Nobody answered, so macOS refused and showed nothing. Somebody has to press Allow once and look (steps below). Until then it is not known whether the Mac app can show one.
+
+**Do not trust what the app or the browser reports.** While macOS was refusing (`authorizationStatus: Denied` in its log), Electron said `permission: granted`, the page got `onshow`, the main process got `show` and not `failed`, and `Notification.getHistory()` listed the alerts. The same happened in Chromium. So the app cannot know whether macOS shows its alerts, and a test can only check that they were asked for.
+
+Code: `spikes/alerts/`. macOS 27.3.1, Electron 45.8.2, Playwright 1.62.0. The screen could not be captured; "shown" below comes from macOS's log (`usernoted`, `NotificationCenter`).
+
+### Mac app
+
+A build of its own (`node build.mjs`): the shipped `main.ts`, preload, `afterPack.mjs` and `electron-builder.yml`, with a one-button page instead of the client, another name and id (`com.graphbrain.alertsproof`), no `graphbrain://`, and the fuse that lets Playwright drive it. `apps/desktop` was not changed.
+
+| Build | `Notification.permission` | Web alert | Main process alert |
+|---|---|---|---|
+| as shipped | denied | `error` | `show` |
+| `notifications` added to `ALLOWED` | granted | `show` | `show` |
+
+- **What appeared:** macOS's own question for the app, as an alert, at the first launch (from the log, not seen). macOS took it away 19 seconds later, when the app quit, with nobody having answered. The app was `Denied` from then on, and nothing it sent was presented.
+- **The change Task 18 needs:** add `'notifications'` to `ALLOWED` in `apps/desktop/src/main.ts`. It covers both the request and the check.
+- Electron's documentation says an app that is not code-signed gets `failed`. This one did not: macOS accepted its request and asked the person. The signature that `afterPack` and the fuses renew is enough for that. Whether it is enough to present the alert after Allow is the open question.
+- A second web alert with the same `tag`, sent while refused, reported `close` and no `show`. Try tags again once alerts are allowed.
+
+### Browsers (Playwright, new empty profiles)
+
+| Engine | Without a grant | Permission granted by the test |
+|---|---|---|
+| Chromium 151, headless shell (Playwright's default headless) | says `denied`; `error` | the same: the grant does nothing |
+| Chromium 151, full, headless and headed | asking is answered `denied`; `error` | `granted`, `show` (macOS was refusing: nothing on screen) |
+| WebKit 26.5, headless and headed | asking is answered `denied`; `error` | the grant does nothing; `error` |
+| Firefox 153 | **not tested: did not start** on this Mac, headless or headed | |
+
+Browser tests of alerts need `channel: 'chromium'` (`npx playwright install chromium`, done here) and can check the call and `show`, no more.
+
+### What a click does
+
+Not tested. A test cannot click a macOS notification. The page records `onclick` and calls `window.focus()`. To find out: whether the click reaches the page, and whether the window comes to the front when it is behind another app, minimised or closed. The app may need the main process to show its window.
+
+### To check by hand
+
+Mac app (`cd spikes/alerts && npm run hand`, which builds and opens "GraphbrainAlertsProof"):
+
+1. System Settings, Notifications, GraphbrainAlertsProof: turn on "Allow notifications". It is off now because the question went unanswered.
+2. Press "Show an alert in 5 seconds" and switch to another app. **Does an alert appear?** If not, the gate fails.
+3. Click it. Does the window come to the front, and does the page list `event: click`?
+4. Repeat with the window minimised, and closed (the app still running).
+5. `npm run clean`.
+
+Also worth seeing: a first run where the question is answered at once (needs a new `appId` in `build.mjs`), and what the question looks like.
+
+Chrome, Safari and Firefox (`npm run serve`, then http://127.0.0.1:55388/): "Ask for permission", then steps 2 and 3. Safari was not run at all, and Playwright's WebKit says nothing about it.

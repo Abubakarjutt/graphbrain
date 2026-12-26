@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "browsers": "node browsers.mjs",
+    "serve": "node serve.mjs",
+    "mac": "node build.mjs && node mac.mjs",
+    "mac:asis": "node build.mjs asis && node mac.mjs",
+    "hand": "node build.mjs && open -n stage/release/mac-arm64/GraphbrainAlertsProof.app",
+    "clean": "node clean.mjs"
+  }
+}
