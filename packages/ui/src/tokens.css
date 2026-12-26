@@ -1,0 +1,82 @@
+/*
+ * The approved colours, from docs/superpowers/mockups/stage-1-people.html.
+ * tokens.test.ts checks every text and background pair in both themes: add new pairs there.
+ * The theme is chosen with data-theme="dark" on <html>.
+ */
+:root {
+  --bg: oklch(0.995 0.002 80);
+  --side: oklch(0.968 0.004 78);
+  --raised: oklch(1 0 0);
+  --hover: oklch(0.965 0.004 78);
+  --active: oklch(0.94 0.006 78);
+  --selected: oklch(0.95 0.024 76);
+  --line: oklch(0.915 0.005 78);
+  --line-strong: oklch(0.62 0.012 72);
+  --text: oklch(0.23 0.012 65);
+  --text-2: oklch(0.43 0.014 67);
+  --text-3: oklch(0.505 0.014 68);
+  --primary: oklch(0.50 0.13 58);
+  --primary-hover: oklch(0.45 0.12 58);
+  --on-primary: oklch(0.99 0.004 78);
+  --link: oklch(0.47 0.125 58);
+  --focus: oklch(0.55 0.14 58);
+  --ok: oklch(0.46 0.09 150);
+  --warn: oklch(0.48 0.11 65);
+  --warn-bg: oklch(0.96 0.03 82);
+  --danger: oklch(0.50 0.19 27);
+  --danger-bg: oklch(0.965 0.02 25);
+  --on-danger: oklch(0.99 0.004 25);
+  --av1-bg: oklch(0.91 0.035 60);
+  --av1: oklch(0.42 0.08 55);
+  --av2-bg: oklch(0.91 0.035 150);
+  --av2: oklch(0.39 0.07 150);
+  --av3-bg: oklch(0.91 0.025 240);
+  --av3: oklch(0.40 0.06 245);
+  --av4-bg: oklch(0.91 0.028 350);
+  --av4: oklch(0.42 0.08 350);
+  --shadow-pop: 0 8px 28px oklch(0.3 0.02 65 / .14), 0 2px 6px oklch(0.3 0.02 65 / .08);
+  --shadow-dlg: 0 24px 64px oklch(0.3 0.02 65 / .24), 0 4px 14px oklch(0.3 0.02 65 / .1);
+  --scrim: oklch(0.25 0.015 65 / .32);
+  --tip-bg: oklch(0.25 0.012 65);
+  --tip: oklch(0.97 0.004 78);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: oklch(0.188 0.006 68);
+  --side: oklch(0.162 0.006 68);
+  --raised: oklch(0.232 0.008 68);
+  --hover: oklch(0.225 0.007 68);
+  --active: oklch(0.265 0.009 68);
+  --selected: oklch(0.275 0.024 66);
+  --line: oklch(0.285 0.008 68);
+  --line-strong: oklch(0.58 0.012 70);
+  --text: oklch(0.935 0.006 76);
+  --text-2: oklch(0.775 0.01 74);
+  --text-3: oklch(0.69 0.012 72);
+  --primary: oklch(0.72 0.13 64);
+  --primary-hover: oklch(0.77 0.125 66);
+  --on-primary: oklch(0.17 0.02 65);
+  --link: oklch(0.79 0.115 66);
+  --focus: oklch(0.74 0.13 64);
+  --ok: oklch(0.76 0.09 150);
+  --warn: oklch(0.81 0.11 80);
+  --warn-bg: oklch(0.27 0.032 75);
+  --danger: oklch(0.76 0.12 25);
+  --danger-bg: oklch(0.27 0.04 25);
+  --on-danger: oklch(0.17 0.03 25);
+  --av1-bg: oklch(0.35 0.04 60);
+  --av1: oklch(0.87 0.05 65);
+  --av2-bg: oklch(0.34 0.035 150);
+  --av2: oklch(0.87 0.05 150);
+  --av3-bg: oklch(0.35 0.03 245);
+  --av3: oklch(0.87 0.035 240);
+  --av4-bg: oklch(0.35 0.035 350);
+  --av4: oklch(0.88 0.04 350);
+  --shadow-pop: 0 8px 28px oklch(0 0 0 / .45), 0 2px 6px oklch(0 0 0 / .3);
+  --shadow-dlg: 0 24px 64px oklch(0 0 0 / .6), 0 4px 14px oklch(0 0 0 / .35);
+  --scrim: oklch(0.08 0.005 65 / .6);
+  --tip-bg: oklch(0.93 0.006 76);
+  --tip: oklch(0.22 0.012 65);
+  color-scheme: dark;
+}

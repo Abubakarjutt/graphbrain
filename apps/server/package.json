@@ -1,0 +1,32 @@
+{
+  "name": "@graphbrain/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "stack:start": "../../infra/test-stack/start.sh",
+    "stack:stop": "../../infra/test-stack/stop.sh"
+  },
+  "dependencies": {
+    "@graphbrain/domain": "*",
+    "@hono/node-server": "^2.0.12",
+    "hono": "^4.12.32",
+    "jose": "^6.2.5",
+    "nodemailer": "^11.2.0",
+    "postgres": "^4.3.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@powersync/common": "^2.5.1",
+    "@powersync/node": "^1.4.1",
+    "@types/node": "^20",
+    "better-sqlite3": "^13.2.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^4.1.10",
+    "yaml": "^2.9.1"
+  }
+}

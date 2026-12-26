@@ -29,6 +29,7 @@ never sends your data anywhere.
 - [Quick start](#quick-start)
 - [Desktop app](#desktop-app)
 - [Testing](#testing)
+- [The next version: people and departments, offline](#the-next-version-people-and-departments-offline)
 - [Project structure](#project-structure)
 - [License](#license)
 
@@ -166,6 +167,78 @@ npm run test:e2e   # end-to-end tests (Playwright)
 npm run lint       # ESLint
 ```
 
+## The next version: people and departments, offline
+
+`apps/` and `packages/` hold a new Mac and web app that will replace the one above. Stage 1 has companies, people, departments and roles. Everything is read from a database on the device, so it works offline, and changes upload later.
+
+| Folder | What it is |
+| --- | --- |
+| `apps/client` | The web app: React and Vite, installable, with [PowerSync](https://www.powersync.com) for the local database |
+| `apps/desktop` | The Mac app: Electron around the built client |
+| `apps/server` | The API: applies queued changes, sends invitations, changes roles |
+| `packages/domain`, `packages/ui` | Shared rules and permissions, and the design system |
+
+More: [the spec](docs/superpowers/specs/2026-12-25-stage-1-foundation-design.md), and [test results, hosting and checks by hand](docs/superpowers/notes/stage-1-proofs.md).
+
+### Two local stacks
+
+Both run in Docker, at the same time if you like.
+
+| | Main stack | Test stack |
+| --- | --- | --- |
+| Folder | `supabase/`, `infra/powersync/` | `infra/test-stack/` |
+| Ports | 543xx, PowerSync on 8080 | 553xx |
+| Data | Of the app above. Keep it | Throwaway |
+| Start | `supabase start` | `npm run stack:start -w @graphbrain/server` |
+| Stop | `supabase stop` | `npm run stack:stop -w @graphbrain/server`, which **deletes its data** |
+
+**Develop and test the new apps against the test stack only.** The tests refuse the main one. Never run `supabase db reset` on the main stack: it deletes everything in it. Run `stack:start` again after changing a migration or `infra/powersync/sync-streams.yaml`. The PowerSync service of the main stack, `infra/powersync/docker-compose.yml`, reads the same streams, but nothing tests it. It needs `alter role powersync_role password 'powersync_local'` in that database once, and a restart after a change of the streams.
+
+### Run it
+
+You need Docker and the [Supabase CLI](https://supabase.com/docs/guides/cli). The examples hold the addresses of the test stack and no real secrets.
+
+```bash
+npm install
+npm run stack:start -w @graphbrain/server
+cp -n apps/server/.env.example apps/server/.env
+cp -n apps/client/.env.example apps/client/.env
+
+npm run dev -w @graphbrain/server    # the API, on http://localhost:8787
+npm run dev -w @graphbrain/client    # the web app, on http://localhost:5173
+npm start -w @graphbrain/desktop     # or the Mac app
+```
+
+Create an account on the sign-up page. Emails, such as invitations, go to <http://127.0.0.1:55324> and nowhere else.
+
+The dev server has no service worker, so the web app does not start offline there. For that, run `npm run build -w @graphbrain/client` and then `npm run preview -w @graphbrain/client`, also on port 5173.
+
+`npm run dist -w @graphbrain/desktop` packages the Mac app, without a developer signature, in `apps/desktop/release/`. The addresses in `apps/client/.env` are built in. macOS sends `graphbrain://` links to it once it has been opened.
+
+### Test it
+
+```bash
+npm run lint:workspaces
+npm run typecheck --workspaces
+npm test --workspaces                          # the server's need the test stack
+npm run test:browser -w @graphbrain/ui
+npm run test:browser -w @graphbrain/client     # test stack; Chromium, WebKit, Firefox
+npm run test:app -w @graphbrain/desktop        # test stack; packages the Mac app first
+```
+
+The browser tests need `npx playwright install chromium webkit firefox` once.
+
+### Before real companies use it
+
+- **Redirect addresses:** allow the web app's `/auth/callback` and `graphbrain://auth/callback` in the hosted Supabase project.
+- **Confirm email:** switch it on there. Without it anybody can sign up with somebody else's address and accept their invitations.
+- **JWT signing keys:** use asymmetric ones. The API and PowerSync check tokens with the public key.
+- **`powersync_role`:** the migration creates it without a password. Set a strong one for each database, and keep it like the owner's: replication lets the role read every change.
+- **Hosting:** the web server must send the files byte for byte, or no update installs. [The other requirements](docs/superpowers/notes/stage-1-proofs.md#hosting-the-web-app) are in the notes.
+- **Mac app:** sign and notarize it, and decide on its file name. `Graphbrain.app` replaces the old `GraphBrain.app` in Applications.
+- **Safari, its Dock app and a normal Firefox** are not tested yet: [steps](docs/superpowers/notes/stage-1-proofs.md#to-check-by-hand-safari).
+- **Invitations** have no rate limit yet.
+
 ## Project structure
 
 ```text
@@ -191,6 +264,8 @@ graphbrain/
 ├─ supabase/migrations/   Schema, RLS policies, and RPCs
 ├─ electron/              Desktop app entry point and packaging config
 ├─ e2e/                   Playwright end-to-end tests
+├─ apps/, packages/       The next version, see above
+├─ infra/                 PowerSync service, and the test stack of the next version
 └─ scripts/               Notion import and embedding-backfill utilities
 ```
 

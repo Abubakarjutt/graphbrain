@@ -1,0 +1,53 @@
+# PowerSync with the app's streams, for the tests, next to the Supabase test stack.
+# Started and stopped by `npm run stack:start|stack:stop -w @graphbrain/server`.
+# Separate from infra/powersync, which serves the main local stack.
+# Every credential here is a local-only default.
+name: graphbrain-test-powersync
+
+services:
+  storage:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: powersync_storage
+      POSTGRES_PASSWORD: powersync_storage
+      POSTGRES_DB: powersync_storage
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U powersync_storage"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  powersync:
+    # Not below 1.28.0: older releases have another licence.
+    image: journeyapps/powersync-service:1.32.4
+    command: ["start", "-r", "unified"]
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      PS_SOURCE_URI: postgresql://powersync_role:powersync_local@supabase_db_graphbrain-test:5432/postgres
+      PS_STORAGE_URI: postgresql://powersync_storage:powersync_storage@storage:5432/powersync_storage
+      PS_JWKS_URI: http://supabase_kong_graphbrain-test:8000/auth/v1/.well-known/jwks.json
+      NODE_OPTIONS: --max-old-space-size=512
+    mem_limit: 768m
+    volumes:
+      - ./service.yaml:/config/service.yaml:ro
+      - ../../powersync/sync-streams.yaml:/config/sync-streams.yaml:ro
+    ports:
+      - "127.0.0.1:55328:8080"
+    networks:
+      - default
+      - supabase
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/probes/readiness').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+networks:
+  supabase:
+    # Created by `supabase start` in infra/test-stack.
+    name: supabase_network_graphbrain-test
+    external: true

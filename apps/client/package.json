@@ -1,0 +1,39 @@
+{
+  "name": "@graphbrain/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 5173 --strictPort",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
+  },
+  "dependencies": {
+    "@graphbrain/domain": "*",
+    "@graphbrain/ui": "*",
+    "@powersync/common": "^2.5.1",
+    "@powersync/web": "^2.7.2",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-router": "^7.18.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.0",
+    "@powersync/node": "^1.4.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.0.4",
+    "better-sqlite3": "^13.2.0",
+    "jsdom": "^30.0.1",
+    "postgres": "^4.3.0",
+    "typescript": "^5",
+    "vite": "^8.1.5",
+    "vitest": "^4.1.10"
+  }
+}
