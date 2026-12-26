@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { TransactionSql } from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { addMember, type Person } from './helpers/app'
-import { as, attempt, DENIED, readable } from './helpers/as'
+import { as, attempt, DENIED, readable, withClaims } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
 import {
   addProject,
@@ -29,8 +29,24 @@ type Who = (typeof everybody)[number]
 
 let orgId: string
 const people = {} as Record<Who, Person>
-let newcomer: Person // on neither project
-type Prepared = TestProject & { loose: string; touched: string; binned: string; file: string }
+let newcomer: Person // on neither project, with the permission
+type Prepared = TestProject & {
+  /** Made by the guest, nobody's. `loose` is untouched; the manager added something to the next three. */
+  loose: string
+  touched: string
+  withFile: string
+  withSubtask: string
+  binned: string
+  /** The member's, made by the manager and untouched. */
+  given: string
+  /** Below `task`, made by the manager, nobody's. */
+  managersSubtask: string
+  /** Below `task`, made by the member and given to the guest. */
+  givenAway: string
+  /** The member's, in the bin. */
+  binnedOfMember: string
+  file: string
+}
 let open: Prepared
 let archived: Prepared
 let elsewhere: TestProject // only the colleague is on it
@@ -82,10 +98,30 @@ async function prepare(): Promise<Prepared> {
     ...{ ...below, task_id: touched, author_membership_id: manager.membershipId, body: 'Seen' },
   })
   const [file] = await sql`select id from attachments where project_id = ${project.id}`
+  const [withFile, withSubtask] = [await task(), await task()]
+  const attachment = randomUUID()
+  await insertRow('attachments', {
+    ...{ ...below, id: attachment, task_id: withFile, name: 'c.txt', size: 1, mime_type: 'text/plain' },
+    uploader_membership_id: manager.membershipId,
+    path: `${orgId}/${project.id}/${withFile}/${attachment}`,
+  })
+  const byManager = { created_by_membership_id: manager.membershipId }
+  const ofMember = { assignee_membership_id: member.membershipId }
+  await task({ ...byManager, parent_id: withSubtask })
+  const given = await task({ ...byManager, ...ofMember })
+  const managersSubtask = await task({ ...byManager, parent_id: project.task })
+  const givenAway = await task({
+    ...{ parent_id: project.task, created_by_membership_id: member.membershipId },
+    assignee_membership_id: guest.membershipId,
+  })
+  const binnedOfMember = await task({ ...ofMember, deleted_at: new Date() })
   const loose = await task()
   const binned = await task({ deleted_at: new Date() })
   await removeFrom(project.id, removed)
-  return { ...project, loose, touched, binned, file: file!.id }
+  return {
+    ...{ ...project, loose, touched, withFile, withSubtask, binned, file: file!.id },
+    ...{ given, managersSubtask, givenAway, binnedOfMember },
+  }
 }
 
 beforeAll(async () => {
@@ -102,6 +138,7 @@ beforeAll(async () => {
   // Even as an admin with the permission.
   people.deactivated = await addMember(orgId, 'admin')
   newcomer = await addMember(orgId, 'member')
+  await allow(newcomer)
   for (const who of ['manager', 'guestManager', 'colleague', 'removed', 'deactivated'] as const) {
     await allow(people[who])
   }
@@ -414,10 +451,39 @@ const cells: Record<string, Cell> = {
         ...{ membership_id: me.membershipId, role: 'manager' },
       })} on conflict (org_id, project_id, membership_id) do nothing`,
   },
-  'make somebody a manager': {
+  'make somebody who has the permission a manager': {
     by: managers,
+    run: async (tx, p) => {
+      const id = randomUUID()
+      await add(tx, 'project_members', p, { id, membership_id: newcomer.membershipId, role: 'member' })
+      return tx`update project_members set role = 'manager' where id = ${id}`
+    },
+  },
+  'add somebody who has the permission as manager': {
+    by: managers,
+    run: (tx, p) =>
+      add(tx, 'project_members', p, { membership_id: newcomer.membershipId, role: 'manager' }),
+  },
+  'make somebody without the permission a manager': {
+    by: nobody,
     run: (tx, p) => tx`update project_members set role = 'manager'
       where project_id = ${p.id} and membership_id = ${people.member.membershipId}`,
+  },
+  'add somebody without the permission as manager': {
+    by: nobody,
+    run: (tx, p) =>
+      add(tx, 'project_members', p, { membership_id: people.hr.membershipId, role: 'manager' }),
+  },
+  'make a guest who has the permission a manager': {
+    by: nobody,
+    // Stored as one already, as when a manager becomes a guest. Nobody can write it again.
+    run: (tx, p) => tx`update project_members set role = 'manager'
+      where project_id = ${p.id} and membership_id = ${people.guestManager.membershipId}`,
+  },
+  'make a manager a member': {
+    by: managers,
+    run: (tx, p) => tx`update project_members set role = 'member'
+      where project_id = ${p.id} and membership_id = ${people.guestManager.membershipId}`,
   },
   'remove a person': {
     by: managers,
@@ -493,6 +559,14 @@ const cells: Record<string, Cell> = {
   },
   'delete an untouched task': { by: [...managers, 'guest'], run: (tx, p) => bin(tx, p.loose) },
   'delete a task somebody commented on': { by: managers, run: (tx, p) => bin(tx, p.touched) },
+  'delete a task somebody attached a file to': { by: managers, run: (tx, p) => bin(tx, p.withFile) },
+  'delete a task somebody added a subtask to': { by: managers, run: (tx, p) => bin(tx, p.withSubtask) },
+  'delete their task that somebody else made': { by: managers, run: (tx, p) => bin(tx, p.given) },
+  'delete a subtask of their task that somebody else made': {
+    by: managers,
+    run: (tx, p) => bin(tx, p.managersSubtask),
+  },
+  'delete a subtask they made and gave away': { by: managers, run: (tx, p) => bin(tx, p.givenAway) },
   'delete a task that somebody else has': { by: managers, run: (tx, p) => bin(tx, p.task) },
   'restore a task': {
     by: managers,
@@ -526,6 +600,19 @@ const cells: Record<string, Cell> = {
   'write in the description of a task that is nobody’s': {
     by: [...managers, 'guest'],
     run: (tx, p, me) => addText(tx, p, p.loose, me),
+  },
+  // Only the write API stops a manager.
+  'label a task of the member in the bin': {
+    by: managers,
+    run: (tx, p) => add(tx, 'task_labels', p, { task_id: p.binnedOfMember, label_id: p.label }),
+  },
+  'write in the description of a task of the member in the bin': {
+    by: managers,
+    run: (tx, p, me) => addText(tx, p, p.binnedOfMember, me),
+  },
+  'write in the description of a task of nobody in the bin': {
+    by: managers,
+    run: (tx, p, me) => addText(tx, p, p.binned, me),
   },
   'write in a description in the name of somebody else': {
     by: nobody,
@@ -599,12 +686,88 @@ describe('writing through row-level security', () => {
     })
   })
 
-  it('a deleted comment stays deleted for its author', async () => {
-    const result = await attempt(people.guest.id, async (tx) => {
-      await tx`update comments set body = '', deleted_at = now() where id = ${open.comment}`
-      return tx`update comments set body = 'Back', deleted_at = null where id = ${open.comment}`
+  describe('a deleted comment', () => {
+    /** As the server itself. Never commits. */
+    const asServer = (run: (tx: TransactionSql) => Promise<unknown>) =>
+      sql.begin(async (tx) => {
+        await run(tx)
+        throw new Error('allowed')
+      })
+    const remove = (tx: TransactionSql, id: string, body: string) =>
+      tx`update comments set body = ${body}, deleted_at = now() where id = ${id}`
+
+    it('has no text left, whoever deletes it', async () => {
+      const broken = { code: '23514' }
+      for (const body of ['Hello', 'Written by the manager']) {
+        const run = async (tx: TransactionSql) => remove(tx, open.comment, body)
+        for (const who of managers) expect(await attempt(people[who].id, run), who).toBe(DENIED)
+        await expect(attempt(people.guest.id, run)).rejects.toMatchObject(broken)
+        await expect(asServer(run)).rejects.toMatchObject(broken)
+      }
     })
-    expect(result).toBe(0)
+
+    it('does not come back', async () => {
+      const revive = (id: string) => async (tx: TransactionSql) => {
+        await remove(tx, id, '')
+        return tx`update comments set body = 'Back', deleted_at = null where id = ${id}`
+      }
+      // The author does not find it any more.
+      expect(await attempt(people.guest.id, revive(open.comment))).toBe(0)
+      // A manager finds every comment, also their own.
+      const own = await insertRow('comments', {
+        ...{ org_id: orgId, project_id: open.id, task_id: open.task, body: 'Mine' },
+        author_membership_id: people.manager.membershipId,
+      })
+      const refused = { code: 'P0001', message: 'invalid' }
+      await expect(attempt(people.manager.id, revive(own))).rejects.toMatchObject(refused)
+      await expect(asServer(revive(own))).rejects.toMatchObject(refused)
+      await sql`delete from comments where id = ${own}`
+    })
+  })
+
+  it.each(['2020-01-01', '2100-01-01'])('the database says when a task went to the bin, not %s', async (chosen) => {
+    const { guest } = people
+    const undo = new Error('undo')
+    const run = as(guest.id, async (tx) => {
+      const before = Date.now()
+      const addMine = async (values: Record<string, string>) => {
+        const id = randomUUID()
+        await addTask(tx, open, guest, { id, ...values })
+        return id
+      }
+      const parent = await addMine({ assignee_membership_id: guest.membershipId })
+      const earlier = await addMine({ parent_id: parent })
+      const later = await addMine({ parent_id: parent })
+      const setDeleted = (id: string, at: string | null) =>
+        tx`update tasks set deleted_at = ${at} where id = ${id}`
+      const at = async (id: string) =>
+        (await tx`select deleted_at from tasks where id = ${id}`)[0]!.deleted_at as Date | null
+
+      await setDeleted(earlier, chosen)
+      await setDeleted(parent, chosen)
+      for (const id of [parent, earlier, later]) {
+        expect(Math.abs((await at(id))!.getTime() - before)).toBeLessThan(60_000)
+      }
+      await tx`reset role`
+      await setDeleted(parent, null)
+      expect(await at(later)).toBeNull()
+      // It went to the bin on its own, although in the same transaction.
+      expect(await at(earlier)).not.toBeNull()
+      throw undo
+    })
+    await expect(run).rejects.toBe(undo)
+  })
+
+  // Direct calls: other rules refuse most changes of such a task first.
+  it('a task in the bin counts as nobody’s to edit', async () => {
+    const ask = (task: string) =>
+      withClaims(people.member.id, async (tx) => {
+        const [row] = await tx`select private.is_my_task(${task}) as mine,
+          private.can_edit_task(${task}) as fields, private.can_edit_task(${task}, true) as texts`
+        return { ...row }
+      })
+    expect(await ask(open.task)).toEqual({ mine: true, fields: true, texts: true })
+    expect(await ask(open.binnedOfMember)).toEqual({ mine: false, fields: false, texts: false })
   })
 
   it('a notification: only the person told can mark it read, while they see the project', async () => {
@@ -706,5 +869,66 @@ describe('creating a project', () => {
     expect(await attempt(person.id, rename)).toBe(1)
     await sql`update memberships set role = 'guest' where id = ${person.membershipId}`
     expect(await attempt(person.id, rename)).toBe(0)
+  })
+})
+
+describe('an admin of one company who is a guest in another', () => {
+  let person: Person
+  let theirs: TestProject // of the company they are admin of
+  let visited: TestProject // where they are a guest
+  let hidden: TestProject // in the same company, without them
+
+  beforeAll(async () => {
+    const user = await createUser(uniqueEmail('both'))
+    const company = await createOrg(user.id)
+    person = { ...user, membershipId: company.membershipId }
+    const colleague = await addMember(company.orgId, 'member')
+    theirs = await addProject(company.orgId, colleague, [[colleague]])
+    const membershipId = randomUUID()
+    await sql`insert into memberships (id, org_id, user_id, role, can_manage_projects)
+      values (${membershipId}, ${orgId}, ${user.id}, 'guest', true)`
+    const { member } = people
+    visited = await addProject(orgId, member, [[{ ...user, membershipId }, 'manager'], [member]])
+    hidden = await addProject(orgId, member, [[member]])
+  })
+
+  const seen = (table: string) =>
+    table === 'notifications'
+      ? stored(table, [theirs.id, visited.id], person.id)
+      : stored(table, table === 'task_events' ? [theirs.id] : [theirs.id, visited.id])
+
+  it('reads as an admin there and as a guest here', async () => {
+    for (const table of PROJECT_TABLES) {
+      expect(await readable(person.id, table), table).toEqual(await seen(table))
+    }
+    expect((await stored('task_events', [visited.id])).length).toBeGreaterThan(0)
+  })
+
+  it('receives as an admin there and as a guest here', async () => {
+    const device = await deviceOf(person)
+    // Of the company they are admin of only when they ask.
+    expect(await ids(device, 'tasks')).toEqual(await stored('tasks', [visited.id]))
+    expect(await ids(device, 'task_events')).toEqual([])
+    for (const { id, task } of [theirs, visited, hidden]) {
+      await device.subscribe('project_open', { project_id: id })
+      await device.subscribe('task_history', { task_id: task })
+    }
+    await device.waitForSync()
+    for (const table of PROJECT_TABLES) {
+      expect(await ids(device, table), table).toEqual(await seen(table))
+    }
+    expect((await device.received()).filter((r) => r.data.includes(hidden.id))).toEqual([])
+  })
+
+  it('changes as an admin there and as a guest here', async () => {
+    const rename = (id: string) =>
+      attempt(person.id, (tx) => tx`update projects set name = 'New' where id = ${id}`)
+    expect(await rename(theirs.id)).toBe(1)
+    expect(await rename(visited.id)).toBe(0)
+    expect(await rename(hidden.id)).toBe(0)
+    const editTask = (id: string) => attempt(person.id, (tx) => edit(tx, id))
+    expect(await editTask(theirs.task)).toBe(1)
+    expect(await editTask(visited.task)).toBe(DENIED)
+    expect(await editTask(hidden.task)).toBe(0)
   })
 })
