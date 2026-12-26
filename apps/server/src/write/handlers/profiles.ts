@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  flag,
   name,
   nullableText,
   readFields,
@@ -10,7 +11,12 @@ import {
 } from '../handler'
 
 const fields = z
-  .strictObject({ full_name: name, avatar_path: nullableText, timezone: text })
+  .strictObject({
+    full_name: name,
+    avatar_path: nullableText,
+    timezone: text,
+    email_notifications: flag,
+  })
   .partial()
 
 /** Everyone may edit their own profile, also without a company. */

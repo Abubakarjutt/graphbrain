@@ -1,4 +1,14 @@
-import { can, nameSchema, type Action, type RejectionCode, type Role } from '@graphbrain/domain'
+import {
+  can,
+  canManageProject,
+  canSeeProject,
+  nameSchema,
+  type Action,
+  type Actor,
+  type ProjectRole,
+  type RejectionCode,
+  type Role,
+} from '@graphbrain/domain'
 import type { TransactionSql } from 'postgres'
 import { z } from 'zod'
 
@@ -23,6 +33,13 @@ export type WriteContext = {
   roles: ReadonlyMap<string, Role>
   /** Whether this row was deleted before, in a company where the user may do `action`. */
   wasDeleted: (table: string, id: string, action: Action) => Promise<boolean>
+  /** Runs `fn` as the table owner, who sees every row: only for what the user may not read. */
+  asOwner: <T>(fn: () => Promise<T>) => Promise<T>
+  /**
+   * Runs `check` after the last operation, and still undoes everything if it throws. For
+   * rules that may be broken on the way. Once per key, however often it is asked for.
+   */
+  defer: (key: string, check: () => Promise<void>) => void
 }
 
 /**
@@ -54,6 +71,8 @@ export const nullableUuid = uuid.nullable()
 export const nullableText = z.string().nullable()
 export const text = z.string()
 export const name = nameSchema
+/** SQLite on the devices has no booleans and sends 0 or 1. */
+export const flag = z.union([z.boolean(), z.literal([0, 1]).transform((value) => value === 1)])
 export const nullableTime = z
   .string()
   .transform((value, ctx) => {
@@ -111,7 +130,7 @@ export async function updateRow(
   { tx }: WriteContext,
   table: string,
   id: string,
-  values: Record<string, string | Date | null | undefined>,
+  values: Record<string, string | boolean | Date | null | undefined>,
 ) {
   if (Object.keys(values).length === 0) return
   const { count } = await tx`update ${tx(table)} set ${tx(values)} where id = ${id}`
@@ -141,4 +160,86 @@ export async function requireActivePerson(ctx: WriteContext, orgId: string, id: 
   )
   if (person.org_id !== orgId) throw new Rejection('not_found')
   if (person.status !== 'active') throw new Rejection('deactivated')
+}
+
+// Projects -----------------------------------------------------------------------
+
+export type ProjectAccess = { orgId: string; actor: Actor; archived: boolean }
+
+/**
+ * The user as somebody in this project. It must exist for them, and not be archived unless
+ * `archivedOk`. What they may do in it is for the rules of packages/domain to say.
+ */
+export async function projectAccess(
+  ctx: WriteContext,
+  projectId: string,
+  { archivedOk = false }: { archivedOk?: boolean } = {},
+): Promise<ProjectAccess> {
+  const project = await requireRow<{
+    org_id: string
+    archived_at: Date | null
+    created_by_membership_id: string
+  }>(ctx, 'projects', projectId, ['org_id', 'archived_at', 'created_by_membership_id'])
+  const orgId = project.org_id
+  const person = await myMembership(ctx, orgId)
+  if (!person) throw new Rejection('not_found')
+
+  const members = await ctx.tx<{ membership_id: string; role: ProjectRole }[]>`
+    select membership_id, role from project_members where project_id = ${projectId}`
+  // Until it has people, a new project is managed by whoever created it.
+  const starting = members.length === 0 && project.created_by_membership_id === person.membershipId
+  const own = members.find((member) => member.membership_id === person.membershipId)
+  const actor: Actor = { ...person, projectRole: starting ? 'manager' : (own?.role ?? null) }
+  if (!canSeeProject(actor)) throw new Rejection('not_found')
+
+  const archived = project.archived_at !== null
+  if (archived && !archivedOk) throw new Rejection('project_archived')
+  return { orgId, actor, archived }
+}
+
+/** As projectAccess, for what only managers and admins do. */
+export async function manageProject(
+  ctx: WriteContext,
+  projectId: string,
+  opts?: { archivedOk?: boolean },
+): Promise<ProjectAccess> {
+  const access = await projectAccess(ctx, projectId, opts)
+  if (!canManageProject(access.actor)) throw new Rejection('forbidden')
+  return access
+}
+
+/** The user in this company, if they are active there. */
+export async function myMembership(
+  { tx, userId, roles }: WriteContext,
+  orgId: string,
+): Promise<Omit<Actor, 'projectRole'> | undefined> {
+  // Only companies that are locked: nothing about the person changes meanwhile.
+  if (!roles.has(orgId)) return undefined
+  const [row] = await tx<{ id: string; role: Role; can_manage_projects: boolean }[]>`
+    select id, role, can_manage_projects from memberships
+    where org_id = ${orgId} and user_id = ${userId} and status = 'active'`
+  return row && { membershipId: row.id, orgRole: row.role, canManageProjects: row.can_manage_projects }
+}
+
+/** At the end somebody on the project can manage it: active, no guest, with the permission. */
+export function keepManager(ctx: WriteContext, projectId: string) {
+  ctx.defer(`last_manager ${projectId}`, () =>
+    // Whoever made the change may no longer see the project.
+    ctx.asOwner(async () => {
+      const [row] = await ctx.tx<{ found: boolean }[]>`
+        select private.project_managers(${projectId}) <> '{}' as found`
+      if (!row!.found) throw new Rejection('last_manager')
+    }),
+  )
+}
+
+/** At the end there is a status for work not started and one for finished work. */
+export function keepStatuses(ctx: WriteContext, projectId: string) {
+  ctx.defer(`last_status ${projectId}`, () =>
+    ctx.asOwner(async () => {
+      const kinds = await ctx.tx`select distinct category from project_statuses
+        where project_id = ${projectId} and category in ('not_started', 'finished')`
+      if (kinds.length < 2) throw new Rejection('last_status')
+    }),
+  )
 }

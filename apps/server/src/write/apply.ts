@@ -15,6 +15,10 @@ import { departments } from './handlers/departments'
 import { memberships } from './handlers/memberships'
 import { orgs } from './handlers/orgs'
 import { profiles } from './handlers/profiles'
+import { projectLabels } from './handlers/projectLabels'
+import { projectMembers } from './handlers/projectMembers'
+import { projects } from './handlers/projects'
+import { projectStatuses } from './handlers/projectStatuses'
 import { writeRejections } from './handlers/writeRejections'
 
 export type WriteResult = { applied: true } | { applied: false; code: RejectionCode }
@@ -25,8 +29,18 @@ const handlers = new Map<string, Handler>([
   ['memberships', memberships],
   ['departments', departments],
   ['department_members', departmentMembers],
+  ['projects', projects],
+  ['project_members', projectMembers],
+  ['project_statuses', projectStatuses],
+  ['project_labels', projectLabels],
   ['write_rejections', writeRejections],
 ])
+
+/** Tables with org_id, for finding the company of a refused change. */
+const COMPANY_TABLES = [
+  ...['memberships', 'departments', 'department_members'],
+  ...['projects', 'project_members', 'project_statuses', 'project_labels'],
+]
 
 const opSchema = z.object({
   op: z.enum(['PUT', 'PATCH', 'DELETE']),
@@ -105,10 +119,21 @@ function applyOnce(
     try {
       await tx.savepoint(async (sp) => {
         await sp`set local role authenticated`
-        const ctx = { tx: sp, userId, roles, wasDeleted: wasDeletedIn(sp, roles) }
+        const asOwner = asOwnerIn(sp)
+        const checks = new Map<string, { index: number; check: () => Promise<void> }>()
+        const ctx: WriteContext = {
+          ...{ tx: sp, userId, roles, asOwner, wasDeleted: wasDeletedIn(sp, roles, asOwner) },
+          defer: (key, check) => {
+            if (!checks.has(key)) checks.set(key, { index: current, check })
+          },
+        }
         for (const [index, op] of ops.entries()) {
           current = index
           await applyOp(ctx, op)
+        }
+        for (const { index, check } of checks.values()) {
+          current = index // the operation that asked for it is the one refused
+          await check()
         }
       })
     } catch (error) {
@@ -170,15 +195,29 @@ async function lockCompanies(tx: TransactionSql, userId: string): Promise<Map<st
   return new Map([...roles].filter(([orgId]) => companies.includes(orgId)))
 }
 
+/** If `fn` throws, going back to the savepoint also undoes the change of role. */
+function asOwnerIn(tx: TransactionSql): WriteContext['asOwner'] {
+  return async (fn) => {
+    await tx`reset role`
+    const result = await fn()
+    await tx`set local role authenticated`
+    return result
+  }
+}
+
 /** Only admins may read the audit log, so this looks as the table owner. */
-function wasDeletedIn(tx: TransactionSql, roles: Map<string, Role>): WriteContext['wasDeleted'] {
+function wasDeletedIn(
+  tx: TransactionSql,
+  roles: Map<string, Role>,
+  asOwner: WriteContext['asOwner'],
+): WriteContext['wasDeleted'] {
   return async (table, id, action) => {
     const companies = [...roles].filter(([, role]) => can(role, action)).map(([orgId]) => orgId)
-    await tx`reset role`
-    const events = await tx`select from audit_events
-      where org_id = any (${companies}::uuid[]) and entity = ${table} and entity_id = ${id}
-        and action = 'delete' limit 1`
-    await tx`set local role authenticated`
+    const events = await asOwner(
+      () => tx`select from audit_events
+        where org_id = any (${companies}::uuid[]) and entity = ${table} and entity_id = ${id}
+          and action = 'delete' limit 1`,
+    )
     return events.length > 0
   }
 }
@@ -204,7 +243,7 @@ async function companyOf(tx: TransactionSql, roles: Map<string, Role>, raw: unkn
   if (!op) return null
   const { data: named } = uuid.safeParse(op.table === 'orgs' ? op.id : op.data?.org_id)
   if (named) return roles.has(named) ? named : null
-  if (!['memberships', 'departments', 'department_members'].includes(op.table)) return null
+  if (!COMPANY_TABLES.includes(op.table)) return null
   const [row] = await tx<{ org_id: string }[]>`select org_id from ${tx(op.table)}
     where id = ${op.id} and org_id = any (${[...roles.keys()]}::uuid[])`
   return row?.org_id ?? null
