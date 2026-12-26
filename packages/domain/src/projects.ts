@@ -1,0 +1,96 @@
+import type { Role } from './roles'
+
+// Who may do what in a project (stage 2a spec, section 4).
+
+export type ProjectRole = 'manager' | 'member'
+
+export type Actor = {
+  orgRole: Role
+  /** The "project manager" permission, which an admin switches on. */
+  canManageProjects: boolean
+  /** Null when not on the project. */
+  projectRole: ProjectRole | null
+  membershipId: string
+}
+
+export function canCreateProject(a: Pick<Actor, 'orgRole' | 'canManageProjects'>): boolean {
+  return a.orgRole === 'admin' || (a.orgRole !== 'guest' && a.canManageProjects)
+}
+
+/** Also who may comment and mention. */
+export function canSeeProject(a: Actor): boolean {
+  return a.orgRole === 'admin' || a.projectRole !== null
+}
+
+/**
+ * Settings, members, statuses, labels, archiving, the bin and other people's
+ * comments. A manager who has lost the permission acts as a member.
+ */
+export function canManageProject(a: Actor): boolean {
+  return a.orgRole === 'admin' || (a.projectRole === 'manager' && a.canManageProjects)
+}
+
+/** Permanently. */
+export function canDeleteProject(a: Actor): boolean {
+  return a.orgRole === 'admin'
+}
+
+export type TaskFacts = {
+  assigneeId: string | null
+  createdById: string
+  parentAssigneeId: string | null
+  isSubtask: boolean
+  /** Somebody else has added a comment, a file or a subtask. */
+  touched: boolean
+}
+
+export type TaskRights = {
+  /** Every field except the assignee. */
+  editAll: boolean
+  /** Title and description. */
+  editText: boolean
+  assign: boolean
+  /** Assign an unassigned task to yourself. */
+  pickUp: boolean
+  addSubtask: boolean
+  delete: boolean
+}
+
+export function taskRights(a: Actor, t: TaskFacts): TaskRights {
+  const unassigned = t.assigneeId === null
+  if (canManageProject(a)) {
+    return {
+      editAll: true,
+      editText: true,
+      assign: true,
+      pickUp: unassigned,
+      addSubtask: true,
+      delete: true,
+    }
+  }
+  const on = a.projectRole !== null
+  const me = a.membershipId
+  const assigned = t.assigneeId === me
+  const createdByMe = t.createdById === me
+  const underMine = t.isSubtask && t.parentAssigneeId === me
+  const editAll = on && (assigned || underMine)
+  return {
+    editAll,
+    editText: editAll || (on && createdByMe && unassigned),
+    assign: on && underMine,
+    pickUp: on && unassigned,
+    addSubtask: on && assigned && !t.isSubtask,
+    delete: on && createdByMe && !t.touched && (unassigned || assigned),
+  }
+}
+
+/** `parent` is null for a top-level task. */
+export function canCreateTask(
+  a: Actor,
+  t: { assigneeId: string | null; parent: { assigneeId: string | null } | null },
+): boolean {
+  if (canManageProject(a)) return true
+  if (a.projectRole === null) return false
+  if (t.parent) return t.parent.assigneeId === a.membershipId
+  return t.assigneeId === null || t.assigneeId === a.membershipId
+}

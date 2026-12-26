@@ -50,6 +50,10 @@ const messages: Record<RejectionCode, string> = {
   deactivated: 'This person is deactivated.',
   not_found: 'This no longer exists.',
   unknown_field: 'This version of the app sent something the server does not accept.',
+  not_on_project: 'This person is not on the project.',
+  project_archived: 'This project is archived.',
+  last_manager: 'A project needs at least one manager.',
+  last_status: 'A project needs a status for work not started and one for finished work.',
 }
 
 const ATTEMPTS = 3

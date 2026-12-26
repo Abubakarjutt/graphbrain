@@ -1,5 +1,27 @@
 export type { Role } from './roles'
 export { can, type Action } from './permissions'
+export { positionBetween } from './position'
+export {
+  canCreateProject,
+  canCreateTask,
+  canDeleteProject,
+  canManageProject,
+  canSeeProject,
+  taskRights,
+  type Actor,
+  type ProjectRole,
+  type TaskFacts,
+  type TaskRights,
+} from './projects'
+export {
+  DEFAULT_STATUSES,
+  PRIORITIES,
+  projectKeySchema,
+  STATUS_CATEGORIES,
+  suggestKey,
+  type Priority,
+  type StatusCategory,
+} from './tasks'
 export { depthAfterMove, MAX_DEPARTMENT_DEPTH, wouldCreateCycle } from './tree'
 export { currencySchema, nameSchema, timezoneSchema, titleSchema } from './validation'
 export {

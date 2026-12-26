@@ -30,3 +30,7 @@ export type RejectionCode =
   | 'deactivated'
   | 'not_found'
   | 'unknown_field'
+  | 'not_on_project'
+  | 'project_archived'
+  | 'last_manager'
+  | 'last_status'
