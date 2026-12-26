@@ -19,6 +19,7 @@ const newOrg = z.strictObject({
     }),
   timezone: z
     .string({ error: 'Choose a time zone.' })
+    // eslint-disable-next-line no-control-regex -- Postgres refuses NUL in text
     .regex(/^[^\u0000]+$/, { error: 'Choose a time zone.' }),
   currency: z.string().regex(/^[A-Z]{3}$/, { error: 'Choose a currency.' }),
 })

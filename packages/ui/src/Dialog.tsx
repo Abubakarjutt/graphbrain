@@ -56,7 +56,7 @@ function OpenDialog({ title, header, className = '', onClose, children, footer, 
         latestReturn.current?.()
       })
     }
-    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it opens
   }, [])
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDialogElement>) {

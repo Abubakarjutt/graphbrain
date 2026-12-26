@@ -103,6 +103,7 @@ export function useRovingItems<E extends HTMLElement>(
   const openIsHere = openId !== null && ids.includes(openId)
   useLayoutEffect(() => {
     if (openIsHere) find(openId)?.scrollIntoView({ block: 'nearest' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `find` only reads the page
   }, [openId, openIsHere])
 
   /** Just before this update. Not from focus events: React drops those that happen in an update. */

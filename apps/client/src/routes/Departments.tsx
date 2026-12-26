@@ -44,6 +44,7 @@ export function Departments() {
 
   // Only when it is in the tree: until then its panel has nothing to show.
   const arrived = created !== null && Boolean(directory?.department.has(created))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `show` is new in every render, and `arrived` ends it
   useEffect(() => {
     if (!arrived) return
     setCreated(null)

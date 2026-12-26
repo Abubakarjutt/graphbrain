@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { dismissRefusal, undoDismissal } from '../data/actions'
 import type { Change, Names, Refusal, Waiting } from '../lib/changes'
-import { companyPath, plural, useCompanies } from '../lib/company'
+import { companyPath, useCompanies } from '../lib/company'
 import { problemText } from '../lib/problem'
 import { useDb, useRows } from '../lib/rows'
 

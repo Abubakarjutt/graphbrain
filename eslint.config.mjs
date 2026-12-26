@@ -12,7 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Workspaces have their own checks.
+    // Workspaces have their own checks: npm run lint:workspaces
     "apps/**",
     "packages/**",
     // Throwaway proofs.

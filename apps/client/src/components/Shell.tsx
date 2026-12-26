@@ -70,12 +70,13 @@ function Shell({ company }: { company: Company }) {
   useEffect(() => setMenu(false), [location])
   useEffect(() => {
     if (!menu) return
+    const sidebar = side.current
     menuButton.current = document.activeElement
-    side.current?.querySelector<HTMLElement>('a, button')?.focus()
+    sidebar?.querySelector<HTMLElement>('a, button')?.focus()
     return () => {
       // Only from the menu itself: a new page or dialog has its own place for focus.
       const from = menuButton.current
-      if (side.current?.contains(document.activeElement) && from instanceof HTMLElement) from.focus()
+      if (sidebar?.contains(document.activeElement) && from instanceof HTMLElement) from.focus()
     }
   }, [menu])
 
