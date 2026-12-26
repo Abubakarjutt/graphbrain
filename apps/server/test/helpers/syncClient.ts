@@ -27,10 +27,39 @@ const schema = new Schema({
   invitations: new Table({ org_id: text, email: text, role: text, department_id: text }),
   audit_events: new Table({ org_id: text, action: text, entity: text, entity_id: text }),
   write_rejections: new Table({ user_id: text, org_id: text, reason_code: text, dismissed_at: text }),
+  projects: new Table({
+    ...{ org_id: text, name: text, key: text, colour: text, archived_at: text },
+    ...{ created_by_membership_id: text },
+  }),
+  project_members: new Table({ org_id: text, project_id: text, membership_id: text, role: text }),
+  project_statuses: new Table({
+    ...{ org_id: text, project_id: text, name: text, category: text, colour: text, position: text },
+  }),
+  project_labels: new Table({ org_id: text, project_id: text, name: text, colour: text }),
+  tasks: new Table({
+    ...{ org_id: text, project_id: text, parent_id: text, title: text, status_id: text },
+    ...{ priority: text, due_date: text, assignee_membership_id: text, position: text },
+    ...{ created_by_membership_id: text, description_mentions: text, deleted_at: text },
+  }),
+  task_labels: new Table({ org_id: text, project_id: text, task_id: text, label_id: text }),
+  task_updates: new Table({
+    ...{ org_id: text, project_id: text, task_id: text, data: text, author_membership_id: text },
+  }),
+  comments: new Table({
+    ...{ org_id: text, project_id: text, task_id: text, author_membership_id: text },
+    ...{ body: text, mentions: text, edited_at: text, deleted_at: text },
+  }),
+  attachments: new Table({
+    ...{ org_id: text, project_id: text, task_id: text, uploader_membership_id: text },
+    ...{ name: text, size: column.integer, mime_type: text, path: text },
+  }),
+  task_events: new Table({ org_id: text, project_id: text, task_id: text, field: text }),
+  notifications: new Table({ org_id: text, user_id: text, project_id: text, read_at: text }),
   // Never synced. Declared so that rows() can prove it.
   department_closure: new Table({ org_id: text }),
   applied_transactions: new Table({ user_id: text }),
   department_people: new Table({ org_id: text }),
+  project_people: new Table({ org_id: text }),
 })
 
 const WAIT_MS = 30_000
@@ -98,13 +127,25 @@ export async function syncAs(
     execute: (sql: string, params?: unknown[]) => db.execute(sql, params as never[]),
     /** Resolves when everything committed in Postgres before this call is on the device. */
     async waitForSync() {
-      const signal = AbortSignal.timeout(WAIT_MS)
-      const request = await db.requestCheckpoint()
-      await request.waitForSync({ signal })
+      const end = Date.now() + WAIT_MS
+      for (;;) {
+        try {
+          const request = await db.requestCheckpoint()
+          await request.waitForSync({ signal: AbortSignal.timeout(Math.max(1, end - Date.now())) })
+          return
+        } catch (error) {
+          // A new subscription restarts the connection, which ends a wait that is under way.
+          const restarted = /before retry|No iteration is active/.test((error as Error).message)
+          if (!restarted || Date.now() >= end) throw error
+          await new Promise((resolve) => setTimeout(resolve, 100))
+        }
+      }
     },
     /** Asks for a stream, with parameters that any client can make up. */
-    async subscribe(stream: string, parameters: Record<string, string>) {
-      subscriptions.push(await db.syncStream(stream, parameters).subscribe())
+    async subscribe(stream: string, parameters: Record<string, unknown> | null) {
+      const subscription = await db.syncStream(stream, parameters as never).subscribe()
+      subscriptions.push(subscription)
+      return subscription
     },
     goOffline: () => db.disconnect(),
     goOnline,

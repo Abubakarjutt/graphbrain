@@ -1,21 +1,30 @@
 # What each device receives. docs/superpowers/specs/2026-12-25-stage-1-foundation-design.md,
-# sections 4-6.
+# sections 4-6, and 2026-12-26-stage-2a-projects-design.md, section 11.
 #
 # Streams bypass row-level security, so this file repeats the select policies in
-# supabase/migrations/20261226000004_stage1_rls.sql and, for invitations,
-# 20261226000014_stage1_hr_invitations.sql. Change both together:
-# apps/server/test/streams.test.ts compares them. The one difference is the audit log,
-# which RLS shows in full and devices receive for 90 days (`synced`, see ageAudit).
+# supabase/migrations/20261226000004_stage1_rls.sql, for invitations
+# 20261226000014_stage1_hr_invitations.sql, and for projects 20261227000004_stage2a_rls.sql.
+# Change both together: apps/server/test/streams.test.ts compares them. The differences:
+# - RLS shows the audit log, task history and notifications in full. Devices receive them
+#   for 90 days (`synced`), and older task history through `task_history`.
+# - Devices receive the content of archived projects, and admins that of projects they are
+#   not in, only when they ask for it (`project_open`).
+# - RLS shows a project without people to its creator, for the moment of creating it.
 #
 # - Every query about a company starts from an active membership of the signed-in user.
 #   Deactivating it therefore removes the company's rows at the next sync.
 # - Columns are listed one by one, so a new column stays on the server until it is added
 #   here. invitations.token_hash and memberships.deactivated_at must never be added.
+#   projects.next_number and notifications.emailed_at are the server's own business.
 #   invited_by_membership_id is only left out because the app does not use it: admins do
 #   receive it inside audit events. department_closure and applied_transactions never sync.
 # - Roles are listed too: a role added later receives nothing until somebody decides.
-# - Every stream is auto_subscribe and uses auth.user_id() alone. Values that the client
-#   sends (subscription or connection parameters) must not decide what it gets.
+# - Guests never receive the history of a task (task_events).
+# - Values that the client sends must never decide what it may get. Only `project_open` and
+#   `task_history` read one: subscription.parameter() with the id that is asked for. It sits
+#   in a query that starts from the active membership of the signed-in user, joined with AND,
+#   so it picks one of the rows that they may read anyway. Another id gives nothing. Every
+#   other stream is auto_subscribe and uses auth.user_id() alone.
 #
 # About powersync_role: the grants in 20261226000009 limit what it can query, not what it
 # can see. REPLICATION lets it read the changes of every table in the database, whatever
@@ -30,11 +39,12 @@ streams:
     auto_subscribe: true
     queries:
       - |
-        SELECT id, email, full_name, avatar_path, timezone, created_at, updated_at
+        SELECT id, email, full_name, avatar_path, timezone, email_notifications,
+          created_at, updated_at
         FROM profiles WHERE id = auth.user_id()
       - |
         SELECT id, org_id, user_id, role, status, title, manager_membership_id,
-          full_name, email, avatar_path, timezone, created_at, updated_at
+          full_name, email, avatar_path, timezone, can_manage_projects, created_at, updated_at
         FROM memberships WHERE user_id = auth.user_id() AND status = 'active'
       - |
         SELECT id, user_id, org_id, client_tx_id, reason_code, message, payload,
@@ -56,7 +66,7 @@ streams:
       # Deactivated people too, so that history keeps names.
       - |
         SELECT id, org_id, user_id, role, status, title, manager_membership_id,
-          full_name, email, avatar_path, timezone, created_at, updated_at
+          full_name, email, avatar_path, timezone, can_manage_projects, created_at, updated_at
         FROM memberships WHERE org_id IN member_orgs
       - |
         SELECT id, org_id, name, parent_id, lead_membership_id, archived_at,
@@ -97,7 +107,7 @@ streams:
       - |
         SELECT membership_id AS id, org_id, user_id, role, status, title,
           manager_membership_id, full_name, email, avatar_path, timezone,
-          created_at, updated_at
+          can_manage_projects, created_at, updated_at
         FROM department_people AS memberships WHERE department_id IN guest_departments
 
   # Whoever may invite sees what is pending.
@@ -123,3 +133,206 @@ streams:
       - |
         SELECT id, org_id, actor_id, action, entity, entity_id, before, after, at
         FROM audit_events WHERE org_id IN admin_orgs AND synced = true
+
+  # Everything in the unarchived projects I am in, for guests without the history.
+  project:
+    auto_subscribe: true
+    with:
+      staff_projects: |
+        SELECT p.id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+          JOIN projects p ON p.id = mine.project_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND p.archived_at IS NULL
+          AND me.role IN ARRAY['admin', 'hr', 'finance', 'member']
+      guest_projects: |
+        SELECT p.id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+          JOIN projects p ON p.id = mine.project_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND p.archived_at IS NULL
+          AND me.role = 'guest'
+    queries:
+      - |
+        SELECT id, org_id, project_id, name, category, colour, position, created_at, updated_at
+        FROM project_statuses
+        WHERE project_id IN staff_projects OR project_id IN guest_projects
+      - |
+        SELECT id, org_id, project_id, name, colour, created_at, updated_at
+        FROM project_labels
+        WHERE project_id IN staff_projects OR project_id IN guest_projects
+      - |
+        SELECT id, org_id, project_id, parent_id, number, title, status_id, priority, due_date,
+          assignee_membership_id, position, created_by_membership_id, description_mentions,
+          completed_at, deleted_at, created_at, updated_at
+        FROM tasks
+        WHERE project_id IN staff_projects OR project_id IN guest_projects
+      - |
+        SELECT id, org_id, project_id, task_id, label_id, created_at, updated_at
+        FROM task_labels
+        WHERE project_id IN staff_projects OR project_id IN guest_projects
+      - |
+        SELECT id, org_id, project_id, task_id, data, author_membership_id, created_at, updated_at
+        FROM task_updates
+        WHERE project_id IN staff_projects OR project_id IN guest_projects
+      - |
+        SELECT id, org_id, project_id, task_id, author_membership_id, body, mentions,
+          edited_at, deleted_at, created_at, updated_at
+        FROM comments
+        WHERE project_id IN staff_projects OR project_id IN guest_projects
+      - |
+        SELECT id, org_id, project_id, task_id, uploader_membership_id, name, size,
+          mime_type, path, created_at, updated_at
+        FROM attachments
+        WHERE project_id IN staff_projects OR project_id IN guest_projects
+      - |
+        SELECT id, org_id, project_id, task_id, actor_membership_id, field, old_value, new_value, at
+        FROM task_events
+        WHERE project_id IN staff_projects AND synced = true
+
+  # The projects themselves and who is in them, archived ones too. One bucket per project
+  # I am in, and one per company I am admin of.
+  project_list:
+    auto_subscribe: true
+    with:
+      my_projects: |
+        SELECT mine.project_id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+      admin_orgs: |
+        SELECT org_id FROM memberships
+        WHERE user_id = auth.user_id() AND status = 'active' AND role = 'admin'
+    queries:
+      - |
+        SELECT id, org_id, name, key, colour, archived_at, created_by_membership_id,
+          created_at, updated_at
+        FROM projects WHERE id IN my_projects
+      - |
+        SELECT id, org_id, project_id, membership_id, role, created_at, updated_at
+        FROM project_members WHERE project_id IN my_projects
+      - |
+        SELECT id, org_id, name, key, colour, archived_at, created_by_membership_id,
+          created_at, updated_at
+        FROM projects WHERE org_id IN admin_orgs
+      - |
+        SELECT id, org_id, project_id, membership_id, role, created_at, updated_at
+        FROM project_members WHERE org_id IN admin_orgs
+
+  # The content of one project that I ask for, also an archived one. The parameter only
+  # narrows what these queries allow. An id I may not read looks like an empty project.
+  project_open:
+    auto_subscribe: false
+    with:
+      as_staff: |
+        SELECT mine.project_id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+          AND me.role IN ARRAY['admin', 'hr', 'finance', 'member']
+          AND mine.project_id = subscription.parameter('project_id')
+      as_guest: |
+        SELECT mine.project_id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'guest'
+          AND mine.project_id = subscription.parameter('project_id')
+      as_admin: |
+        SELECT p.id FROM memberships me
+          JOIN projects p ON p.org_id = me.org_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'admin'
+          AND p.id = subscription.parameter('project_id')
+    queries:
+      - |
+        SELECT id, org_id, project_id, name, category, colour, position, created_at, updated_at
+        FROM project_statuses
+        WHERE project_id IN as_staff OR project_id IN as_guest OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, name, colour, created_at, updated_at
+        FROM project_labels
+        WHERE project_id IN as_staff OR project_id IN as_guest OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, parent_id, number, title, status_id, priority, due_date,
+          assignee_membership_id, position, created_by_membership_id, description_mentions,
+          completed_at, deleted_at, created_at, updated_at
+        FROM tasks
+        WHERE project_id IN as_staff OR project_id IN as_guest OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, label_id, created_at, updated_at
+        FROM task_labels
+        WHERE project_id IN as_staff OR project_id IN as_guest OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, data, author_membership_id, created_at, updated_at
+        FROM task_updates
+        WHERE project_id IN as_staff OR project_id IN as_guest OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, author_membership_id, body, mentions,
+          edited_at, deleted_at, created_at, updated_at
+        FROM comments
+        WHERE project_id IN as_staff OR project_id IN as_guest OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, uploader_membership_id, name, size,
+          mime_type, path, created_at, updated_at
+        FROM attachments
+        WHERE project_id IN as_staff OR project_id IN as_guest OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, actor_membership_id, field, old_value, new_value, at
+        FROM task_events
+        WHERE (project_id IN as_staff OR project_id IN as_admin) AND synced = true
+
+  # The whole history of one task, also what no longer syncs by itself. Not for guests.
+  task_history:
+    auto_subscribe: false
+    with:
+      as_staff: |
+        SELECT t.id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+          JOIN tasks t ON t.project_id = mine.project_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+          AND me.role IN ARRAY['admin', 'hr', 'finance', 'member']
+          AND t.id = subscription.parameter('task_id')
+      as_admin: |
+        SELECT t.id FROM memberships me
+          JOIN tasks t ON t.org_id = me.org_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'admin'
+          AND t.id = subscription.parameter('task_id')
+    queries:
+      - |
+        SELECT id, org_id, project_id, task_id, actor_membership_id, field, old_value, new_value, at
+        FROM task_events
+        WHERE task_id IN as_staff OR task_id IN as_admin
+
+  # Guests also see the people of their projects. As with departments, these come from a
+  # copy that triggers keep (project_people, 20261227000002).
+  guest_people:
+    auto_subscribe: true
+    with:
+      guest_projects: |
+        SELECT mine.project_id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'guest'
+    queries:
+      - |
+        SELECT membership_id AS id, org_id, user_id, role, status, title,
+          manager_membership_id, full_name, email, avatar_path, timezone,
+          can_manage_projects, created_at, updated_at
+        FROM project_people AS memberships WHERE project_id IN guest_projects
+
+  # My notifications, but not about projects that I can no longer see. That costs a bucket
+  # per project.
+  mine:
+    auto_subscribe: true
+    with:
+      my_projects: |
+        SELECT mine.project_id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+      admin_orgs: |
+        SELECT org_id FROM memberships
+        WHERE user_id = auth.user_id() AND status = 'active' AND role = 'admin'
+    queries:
+      - |
+        SELECT id, org_id, user_id, type, project_id, task_id, comment_id, actor_membership_id,
+          read_at, created_at, updated_at
+        FROM notifications
+        WHERE user_id = auth.user_id() AND project_id IN my_projects AND synced = true
+      - |
+        SELECT id, org_id, user_id, type, project_id, task_id, comment_id, actor_membership_id,
+          read_at, created_at, updated_at
+        FROM notifications
+        WHERE user_id = auth.user_id() AND org_id IN admin_orgs AND synced = true

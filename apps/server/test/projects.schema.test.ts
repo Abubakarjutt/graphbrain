@@ -557,6 +557,17 @@ describe('leaving', () => {
     expect(await told()).toEqual(['unassigned admin', 'unassigned manager'])
   })
 
+  it('does not tell a guest who has the manager role and the permission', async () => {
+    await sql`update memberships set role = 'guest', can_manage_projects = true
+      where id = ${bob.membershipId}`
+    await sql`update project_members set role = 'manager'
+      where project_id = ${project.id} and membership_id = ${bob.membershipId}`
+    await change(child, { deleted_at: new Date() })
+    await forget()
+    await leave(ann)
+    expect(await told()).toEqual(['unassigned manager'])
+  })
+
   it('does not tell the manager who removed them', async () => {
     await by(manager, (tx) => leave(ann, tx))
     expect(await told()).toEqual([])
@@ -754,6 +765,24 @@ describe('a project left without a manager', () => {
     await join(project.id, second, 'manager')
     await forget()
     await setRole(second, 'member')
+    expect(await told()).toEqual(['no_manager admin'])
+  })
+
+  it('is told to the admins when the last manager becomes a guest, who keeps the switch', async () => {
+    await by(second, (tx) => setRole(manager, 'guest', tx))
+    expect(await told()).toEqual(['no_manager admin'])
+    // The guest was no manager any more, so nothing is lost now.
+    await by(second, (tx) => deactivate(manager, tx))
+    expect(await told()).toEqual([])
+  })
+
+  it('is told when the only manager left is a guest with the permission', async () => {
+    await sql`update memberships set role = 'guest', can_manage_projects = true
+      where id = ${ann.membershipId}`
+    await sql`update project_members set role = 'manager'
+      where project_id = ${project.id} and membership_id = ${ann.membershipId}`
+    await forget()
+    await by(second, (tx) => deactivate(manager, tx))
     expect(await told()).toEqual(['no_manager admin'])
   })
 

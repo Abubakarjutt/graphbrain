@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { TransactionSql } from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { as } from './helpers/as'
+import { as, attempt, DENIED, type Run } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
+import { PROJECT_TABLES } from './helpers/projects'
 
-const DENIED = 'denied'
 const roles = ['admin', 'hr', 'finance', 'member', 'guest'] as const
 type Role = (typeof roles)[number]
 
@@ -87,24 +87,6 @@ beforeAll(async () => {
 })
 
 afterAll(() => sql.end())
-
-type Run = (tx: TransactionSql) => PromiseLike<{ count: number }>
-
-/** Number of rows the statement touched for that user, or DENIED. Changes are rolled back. */
-async function attempt(userId: string, run: Run): Promise<number | typeof DENIED> {
-  let count = 0
-  const undo = new Error('undo')
-  try {
-    await as(userId, async (tx) => {
-      count = (await run(tx)).count
-      throw undo
-    })
-  } catch (error) {
-    if ((error as { code?: string }).code === '42501') return DENIED
-    if (error !== undo) throw error
-  }
-  return count
-}
 
 /** Ids of this company's rows that the user can read. */
 async function visible(userId: string, table: string) {
@@ -375,10 +357,12 @@ describe('privileges', () => {
   const tables = [
     ...['orgs', 'profiles', 'memberships', 'departments', 'department_members'],
     ...['department_closure', 'invitations', 'audit_events', 'applied_transactions'],
-    ...['write_rejections', 'department_people'],
+    ...['write_rejections', 'department_people', 'project_people', ...PROJECT_TABLES],
   ]
 
-  const serverOnly = ['department_closure', 'applied_transactions', 'department_people']
+  const serverOnly = [
+    ...['department_closure', 'applied_transactions', 'department_people', 'project_people'],
+  ]
 
   // The complete list. Anything a client may not write must not appear here.
   it('to write are exactly these', async () => {
@@ -392,6 +376,22 @@ describe('privileges', () => {
     const of = (privilege: string) =>
       rows.filter((r) => r.privilege === privilege).map((r) => r.col as string).sort()
     expect(of('insert')).toEqual([
+      'attachments.id',
+      'attachments.mime_type',
+      'attachments.name',
+      'attachments.org_id',
+      'attachments.path',
+      'attachments.project_id',
+      'attachments.size',
+      'attachments.task_id',
+      'attachments.uploader_membership_id',
+      'comments.author_membership_id',
+      'comments.body',
+      'comments.id',
+      'comments.mentions',
+      'comments.org_id',
+      'comments.project_id',
+      'comments.task_id',
       'department_members.department_id',
       'department_members.id',
       'department_members.membership_id',
@@ -401,8 +401,58 @@ describe('privileges', () => {
       'departments.name',
       'departments.org_id',
       'departments.parent_id',
-    ])
+      'project_labels.colour',
+      'project_labels.id',
+      'project_labels.name',
+      'project_labels.org_id',
+      'project_labels.project_id',
+      'project_members.id',
+      'project_members.membership_id',
+      'project_members.org_id',
+      'project_members.project_id',
+      'project_members.role',
+      'project_statuses.category',
+      'project_statuses.colour',
+      'project_statuses.id',
+      'project_statuses.name',
+      'project_statuses.org_id',
+      'project_statuses.position',
+      'project_statuses.project_id',
+      'projects.colour',
+      'projects.created_by_membership_id',
+      'projects.id',
+      'projects.key',
+      'projects.name',
+      'projects.org_id',
+      'task_labels.id',
+      'task_labels.label_id',
+      'task_labels.org_id',
+      'task_labels.project_id',
+      'task_labels.task_id',
+      'task_updates.author_membership_id',
+      'task_updates.data',
+      'task_updates.id',
+      'task_updates.org_id',
+      'task_updates.project_id',
+      'task_updates.task_id',
+      'tasks.assignee_membership_id',
+      'tasks.created_by_membership_id',
+      'tasks.description_mentions',
+      'tasks.due_date',
+      'tasks.id',
+      'tasks.org_id',
+      'tasks.parent_id',
+      'tasks.position',
+      'tasks.priority',
+      'tasks.project_id',
+      'tasks.status_id',
+      'tasks.title',
+    ].sort())
     expect(of('update')).toEqual([
+      'comments.body',
+      'comments.deleted_at',
+      'comments.edited_at',
+      'comments.mentions',
       'department_members.department_id',
       'department_members.membership_id',
       'departments.archived_at',
@@ -411,20 +461,44 @@ describe('privileges', () => {
       'departments.parent_id',
       'memberships.manager_membership_id',
       'memberships.title',
+      'notifications.read_at',
       'orgs.currency',
       'orgs.name',
       'orgs.timezone',
       'profiles.avatar_path',
+      'profiles.email_notifications',
       'profiles.full_name',
       'profiles.timezone',
+      'project_labels.colour',
+      'project_labels.name',
+      'project_members.role',
+      'project_statuses.category',
+      'project_statuses.colour',
+      'project_statuses.name',
+      'project_statuses.position',
+      'projects.archived_at',
+      'projects.colour',
+      'projects.key',
+      'projects.name',
+      'tasks.assignee_membership_id',
+      'tasks.deleted_at',
+      'tasks.description_mentions',
+      'tasks.due_date',
+      'tasks.position',
+      'tasks.priority',
+      'tasks.status_id',
+      'tasks.title',
       'write_rejections.dismissed_at',
-    ])
+    ].sort())
   })
 
-  it('to delete cover department members only', async () => {
+  it('to delete cover only links, statuses, labels and files', async () => {
     const rows = await sql`select t from unnest(${tables}::text[]) t
       where has_table_privilege('authenticated', 'public.' || t, 'delete')`
-    expect([...rows]).toEqual([{ t: 'department_members' }])
+    expect(rows.map((r) => r.t as string).sort()).toEqual([
+      ...['attachments', 'department_members', 'project_labels', 'project_members'],
+      ...['project_statuses', 'task_labels'],
+    ])
   })
 
   it('to read leave out the server-only tables and columns', async () => {
@@ -438,9 +512,12 @@ describe('privileges', () => {
     expect(closed.filter((c) => !serverOnly.includes(c.split('.')[0]!)).sort()).toEqual([
       'invitations.invited_by_membership_id',
       'invitations.token_hash',
-      'memberships.can_manage_projects',
       'memberships.deactivated_at',
       'audit_events.synced',
+      'notifications.emailed_at',
+      'notifications.synced',
+      'projects.next_number',
+      'task_events.synced',
     ].sort())
     for (const table of serverOnly) {
       expect(await attempt(users.admin, (tx) => tx`select from ${tx(table)}`)).toBe(DENIED)

@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Role } from '@graphbrain/domain'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createUser, sql, uniqueEmail } from './helpers/db'
+import { addMember } from './helpers/app'
+import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
+import { addProject } from './helpers/projects'
 import { checkpointCounts, syncAs } from './helpers/syncClient'
 
 // The size stage 1 is built for: docs/superpowers/specs/2026-12-25-stage-1-foundation-design.md,
@@ -164,4 +166,28 @@ it('a guest in 10 departments that each have everybody', async () => {
   expect(result.buckets).toBe(12)
   expect(result.parameterResults).toBeLessThan(50)
   expect(result.firstSyncMs).toBeLessThan(FIRST_SYNC_MS)
+}, 60_000)
+
+it.each(['member', 'guest'] as const)('a %s in 50 projects', async (role) => {
+  const PROJECTS = 50
+  const founder = await createUser(uniqueEmail('admin'))
+  const company = await createOrg(founder.id)
+  const person = await addMember(company.orgId, role)
+  for (let i = 0; i < PROJECTS; i++) {
+    await addProject(company.orgId, { ...founder, membershipId: company.membershipId }, [[person]])
+  }
+  const start = new Date()
+  const device = await syncAs(person)
+  try {
+    await device.waitForSync()
+    expect(await device.rows('tasks')).toHaveLength(2 * PROJECTS)
+    expect(await device.rows('notifications')).toHaveLength(PROJECTS)
+    const last = (await checkpointCounts(person.id, start)).at(-1)!
+    console.log(role, 'in 50 projects', last)
+    // Three times as many must fit as well.
+    expect(3 * last.buckets).toBeLessThan(LIMIT)
+    expect(3 * last.parameterResults).toBeLessThan(LIMIT)
+  } finally {
+    await device.close()
+  }
 }, 60_000)

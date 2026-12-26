@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { ageAudit } from '../src/jobs/ageAudit'
 import { addMember, type Person } from './helpers/app'
-import { as } from './helpers/as'
+import { as, readable } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
+import { addProject, CONTENT, type TestProject } from './helpers/projects'
 import { syncAs, type Device } from './helpers/syncClient'
 
 const roles = ['admin', 'hr', 'finance', 'member', 'guest'] as const
@@ -14,24 +15,28 @@ const roles = ['admin', 'hr', 'finance', 'member', 'guest'] as const
 /** Every synced table, with the columns that must stay on the server. */
 const synced: Record<string, string[]> = {
   orgs: [],
-  // email_notifications and can_manage_projects join the streams with the project tables.
-  profiles: ['email_notifications'],
-  memberships: ['deactivated_at', 'can_manage_projects'],
+  profiles: [],
+  memberships: ['deactivated_at'],
   departments: [],
   department_members: [],
   invitations: ['token_hash', 'invited_by_membership_id'],
   audit_events: ['synced', 'created_at', 'updated_at'],
   write_rejections: [],
+  projects: ['next_number'],
+  project_members: [],
+  project_statuses: [],
+  project_labels: [],
+  tasks: [],
+  task_labels: [],
+  task_updates: [],
+  comments: [],
+  attachments: [],
+  task_events: ['synced', 'created_at', 'updated_at'],
+  notifications: ['synced', 'emailed_at'],
 }
 const tables = Object.keys(synced)
 /** Read by the service to build `memberships` rows for guests, and never sent itself. */
-const serverSide = ['department_people']
-/** Published for stage 2a, but in no stream yet. */
-const notStreamed = [
-  ...['projects', 'project_members', 'project_statuses', 'project_labels', 'tasks'],
-  ...['task_labels', 'task_updates', 'comments', 'attachments', 'task_events'],
-  ...['notifications', 'project_people'],
-]
+const serverSide = ['department_people', 'project_people']
 const SECRET = `secret-${randomUUID()}`
 
 let orgId: string
@@ -43,6 +48,9 @@ let hidden: string // department of finance only
 const links = {} as Record<string, string>
 let invitation: string
 const rejections = {} as Record<'member' | 'formerAdmin', string>
+/** Of the member, the guest and both former people. Finance was removed from it. */
+let project: TestProject
+let theirProject: TestProject
 
 const devices: Device[] = []
 afterAll(async () => {
@@ -101,16 +109,6 @@ async function newOrg() {
   return { orgId, admin: { ...admin, membershipId } }
 }
 
-/** What row-level security lets the user read, less the audit events that no longer sync. */
-async function readable(userId: string, table: string) {
-  const rows = await as(userId, (tx) => tx`select id from ${tx(table)}`)
-  const ids = rows.map((r) => r.id as string).sort()
-  if (table !== 'audit_events') return ids
-  // People cannot read this column.
-  const unsynced = await sql`select id from audit_events where id in ${sql(ids)} and not synced`
-  return ids.filter((id) => !unsynced.some((row) => row.id === id))
-}
-
 beforeAll(async () => {
   ;({ orgId, admin: people.admin } = await newOrg())
   for (const role of ['hr', 'finance', 'member', 'guest'] as const) {
@@ -132,6 +130,14 @@ beforeAll(async () => {
   rejections.formerAdmin = await addRejection(orgId, people.formerAdmin.id)
   await sql`insert into applied_transactions (client_tx_id, user_id)
     values (${randomUUID()}, ${people.admin.id})`
+  project = await addProject(
+    orgId,
+    people.guest,
+    (['member', 'guest', 'finance', 'formerAdmin', 'formerGuest'] as const).map((who) => [people[who]]),
+    people.member,
+  )
+  await sql`delete from project_members where project_id = ${project.id}
+    and membership_id = ${people.finance.membershipId}`
   await deactivate(people.formerAdmin.membershipId, people.formerGuest.membershipId)
 
   // The other company has a row in every table too.
@@ -140,6 +146,7 @@ beforeAll(async () => {
   await addLink(otherOrg, department, outsider.membershipId)
   await addInvitation(otherOrg)
   await addRejection(otherOrg, outsider.id)
+  theirProject = await addProject(otherOrg, outsider, [[outsider, 'manager']])
 })
 
 describe('what each role receives', () => {
@@ -151,6 +158,28 @@ describe('what each role receives', () => {
     invitations: [],
     audit_events: [],
     write_rejections: [],
+    projects: [],
+    project_members: [],
+    ...Object.fromEntries(CONTENT.map((table) => [table, []])),
+    notifications: [],
+  })
+  const idsWhere = async (table: string, column: string, value: string) =>
+    (await sql`select id from ${sql(table)} where ${sql(column)} = ${value}`)
+      .map((r) => r.id as string)
+      .sort()
+  const listed = async () => ({
+    projects: [project.id],
+    project_members: await idsWhere('project_members', 'project_id', project.id),
+  })
+  /** Of somebody who is on the project. */
+  const projectOf = async (person: Person) => ({
+    ...(await listed()),
+    ...Object.fromEntries(
+      await Promise.all(
+        CONTENT.map(async (table) => [table, await idsWhere(table, 'project_id', project.id)]),
+      ),
+    ),
+    notifications: await idsWhere('notifications', 'user_id', person.id),
   })
   const auditOf = async (org: string) =>
     (await sql`select id from audit_events where org_id = ${org}`).map((r) => r.id as string).sort()
@@ -158,16 +187,23 @@ describe('what each role receives', () => {
   const expected: Record<Role, () => Promise<Record<string, string[]>>> = {
     admin: async () => ({
       ...directory(),
+      ...(await listed()), // its content only when asked for
       invitations: [invitation],
       audit_events: await auditOf(orgId),
     }),
     hr: async () => ({ ...directory(), invitations: [invitation] }),
     finance: async () => directory(),
-    member: async () => ({ ...directory(), write_rejections: [rejections.member] }),
+    member: async () => ({
+      ...directory(),
+      ...(await projectOf(people.member)),
+      write_rejections: [rejections.member],
+    }),
     guest: async () => {
       const { member, guest, formerAdmin, formerGuest } = people
       return {
         ...directory(),
+        ...(await projectOf(guest)),
+        task_events: [], // guests do not see history
         memberships: sorted(
           ...[member, guest, formerAdmin, formerGuest].map((p) => p.membershipId),
         ),
@@ -199,9 +235,13 @@ describe('what each role receives', () => {
     )
   })
 
-  it('is exactly what row-level security lets them read', async () => {
+  it('is exactly what row-level security lets them read, once they ask for every project', async () => {
     for (const [who, user] of Object.entries({ ...people, outsider })) {
       const device = await deviceOf(user)
+      for (const { id } of [project, theirProject]) {
+        await device.subscribe('project_open', { project_id: id })
+      }
+      await device.waitForSync()
       for (const table of tables) {
         expect(await ids(device, table), `${who}: ${table}`).toEqual(await readable(user.id, table))
       }
@@ -216,6 +256,7 @@ describe('columns', () => {
     await addLink(org, await addDepartment(org, 'Any'), admin.membershipId)
     await addInvitation(org)
     await addRejection(org, admin.id)
+    await addProject(org, admin, [[admin, 'manager']])
     const device = await deviceOf(admin)
 
     for (const table of tables) {
@@ -233,7 +274,9 @@ describe('columns', () => {
         } else if (value !== null && typeof value === 'object') {
           expect(JSON.parse(row![column] as string), `${table}.${column}`).toEqual(value)
         } else {
-          expect(row![column], `${table}.${column}`).toEqual(value)
+          // SQLite has no booleans, and the driver reads a bigint as text.
+          const got = row![column]
+          expect(got, `${table}.${column}`).toEqual(typeof got === 'number' ? Number(value) : value)
         }
       }
     }
@@ -266,14 +309,14 @@ describe('columns', () => {
     const published = await sql`select tablename from pg_publication_tables
       where pubname = 'powersync' and schemaname = 'public'`
     expect(published.map((r) => r.tablename).sort()).toEqual(
-      [...tables, ...serverSide, ...notStreamed].sort(),
+      [...tables, ...serverSide].sort(),
     )
     const privileges = await sql`select c.relname as table, p as privilege
       from pg_class c, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
         and has_table_privilege('powersync_role', c.oid, p)`
     expect(privileges.map((r) => `${r.privilege} ${r.table}`).sort()).toEqual(
-      [...tables, ...serverSide, ...notStreamed].map((table) => `SELECT ${table}`).sort(),
+      [...tables, ...serverSide].map((table) => `SELECT ${table}`).sort(),
     )
   })
 })
@@ -291,30 +334,58 @@ describe('the streams', () => {
     }
   })
 
-  // The tests here only see what a device receives by itself. A stream it has to
-  // ask for, or that trusts what it sends, would go unnoticed without this.
-  it('are these five, all automatic, and depend on the signed-in user alone', async () => {
+  const read = async () => {
     const file = new URL('../../../infra/powersync/sync-streams.yaml', import.meta.url)
-    const config = parse(await readFile(file, 'utf8')) as { streams: Record<string, Stream> }
+    return parse(await readFile(file, 'utf8')) as { streams: Record<string, Stream> }
+  }
+  const onDemand: Record<string, string> = { project_open: 'project_id', task_history: 'task_id' }
+
+  // Without this, a stream that a device has to ask for, or that trusts what it sends,
+  // could go unnoticed.
+  it('are these, and all but two are automatic', async () => {
+    const config = await read()
     expect(Object.keys(config).sort()).toEqual(['config', 'streams'])
-    expect(Object.keys(config.streams).sort()).toEqual(
-      ['admin', 'company', 'guest', 'invitations', 'own'],
-    )
+    const automatic = [
+      ...['admin', 'company', 'guest', 'guest_people', 'invitations', 'mine', 'own'],
+      ...['project', 'project_list'],
+    ]
+    expect(Object.keys(config.streams).sort()).toEqual([...automatic, ...Object.keys(onDemand)].sort())
     for (const [name, stream] of Object.entries(config.streams)) {
-      expect(stream.auto_subscribe, name).toBe(true)
+      expect(stream.auto_subscribe, name).toBe(!(name in onDemand))
       const known = ['auto_subscribe', 'queries', 'with']
       expect(Object.keys(stream).filter((key) => !known.includes(key)), name).toEqual([])
-      for (const query of [...stream.queries, ...Object.values(stream.with ?? {})]) {
-        expect(query).not.toMatch(/subscription|connection|request|parameter/i)
-        // Includes every other function of `auth`.
-        expect(query.match(/\w+\s*\(/g) ?? []).toEqual(
-          (query.match(/auth\.user_id\(\)/g) ?? []).map(() => 'user_id('),
-        )
+    }
+  })
+
+  it('depend on the signed-in user, and what a device asks for only narrows that', async () => {
+    for (const [name, stream] of Object.entries((await read()).streams)) {
+      const ctes = stream.with ?? {}
+      const asked = onDemand[name] && `subscription.parameter('${onDemand[name]}')`
+      for (const [cte, query] of Object.entries(ctes)) {
+        expect(query, `${name}.${cte}`).toMatch(/ me\.user_id = auth\.user_id\(\)| user_id = auth\.user_id\(\)/)
+        expect(query, `${name}.${cte}`).toMatch(/status = 'active'/)
+        // With OR, the value could widen the query.
+        expect(query, `${name}.${cte}`).not.toMatch(/\bOR\b/i)
+        if (asked) expect(query.split(asked), `${name}.${cte}`).toHaveLength(2)
       }
-      // Every query, or the CTE it uses, starts from the user.
       for (const query of stream.queries) {
-        const used = Object.keys(stream.with ?? {}).find((cte) => query.includes(` IN ${cte}`))
-        expect(used ? stream.with![used] : query, name).toContain('user_id()')
+        const used = Object.keys(ctes).filter((cte) => query.includes(` IN ${cte}`))
+        if (used.length === 0) expect(query, name).toContain('id = auth.user_id()')
+        // Nothing but a CTE decides which project.
+        if (asked) expect(used.length, name).toBeGreaterThan(0)
+        if (query.includes('FROM task_events')) {
+          // Never for guests.
+          for (const cte of used) expect(ctes[cte], `${name}.${cte}`).toMatch(/me\.role (= 'admin'|IN ARRAY)/)
+          for (const cte of used) expect(ctes[cte], `${name}.${cte}`).not.toContain('guest')
+        }
+        if (asked) expect(query, name).not.toContain(asked)
+      }
+      for (const query of [...stream.queries, ...Object.values(ctes)]) {
+        const rest = asked ? query.replace(asked, '') : query
+        expect(rest, name).not.toMatch(/subscription|connection|request|parameter/i)
+        // Includes every other function of `auth`.
+        const calls = rest.replace(/\b(WHERE|AND) \(/g, '').match(/\w+\s*\(/g) ?? []
+        expect(calls, name).toEqual((rest.match(/auth\.user_id\(\)/g) ?? []).map(() => 'user_id('))
       }
     }
   })
@@ -323,14 +394,16 @@ describe('the streams', () => {
     const claims = {
       ...{ user_id: people.admin.id, sub: people.admin.id, role: 'admin', status: 'active' },
       ...{ org_id: orgId, id: orgId, department_id: hidden, member_orgs: orgId, admin_orgs: orgId },
+      ...{ project_id: project.id, task_id: project.task, my_projects: project.id },
+      ...{ as_staff: project.id, as_admin: project.id },
     }
     for (const user of [outsider, people.guest, people.formerAdmin]) {
       const device = await syncAs(user, claims)
       devices.push(device)
       // Offline, because each new subscription would restart the connection.
       await device.goOffline()
-      const names = ['own', 'company', 'guest', 'invitations', 'admin']
-      for (const name of [...names, 'memberships', 'department_people']) {
+      const names = Object.keys((await read()).streams)
+      for (const name of [...names, 'memberships', 'department_people', 'project_people']) {
         await device.subscribe(name, claims)
       }
       await device.goOnline()
