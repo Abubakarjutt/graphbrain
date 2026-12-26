@@ -5,14 +5,19 @@ import { App } from './App'
 import { startDataClient } from './data/client'
 import { readConfig } from './data/config'
 import { startTheme } from './lib/theme'
+import { followUpdates, updateAtStart } from './lib/update'
 
 startTheme()
-startDataClient(readConfig(import.meta.env))
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </StrictMode>,
-)
+if (!(await updateAtStart())) {
+  startDataClient(readConfig(import.meta.env))
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </StrictMode>,
+  )
+  // Vite's dev server has no service worker.
+  if (import.meta.env.PROD) void followUpdates()
+}

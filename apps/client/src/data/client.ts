@@ -1,7 +1,7 @@
 import { SyncStreamConnectionMethod, type CommonPowerSyncDatabase } from '@powersync/common'
 import { createContext, use, useSyncExternalStore } from 'react'
 import { Api } from './api'
-import { browserLock, createStore, isWebKit, type Lock, type Store } from './browser'
+import { browserLock, createStore, isFirefox, isWebKit, type Lock, type Store } from './browser'
 import type { Config } from './config'
 import { Connector } from './connector'
 import { Photos } from './photos'
@@ -511,7 +511,9 @@ export class DataClient {
         authenticator: open.connector,
         upload: open.connector.upload,
         // WebKit holds back a small HTTP response until more follows, here up to 20 seconds.
-        connectionMethod: isWebKit()
+        // Firefox leaves the HTTP stream of a closed page open when a service worker is there,
+        // and with six of them nothing else gets through to the sync service.
+        connectionMethod: isWebKit() || isFirefox()
           ? SyncStreamConnectionMethod.WEB_SOCKET
           : SyncStreamConnectionMethod.HTTP,
       })

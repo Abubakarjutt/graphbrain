@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Brand } from './Brand'
 import { ThemeToggle } from './ThemeToggle'
+import { UpdateNotice } from './UpdateNotice'
 
 /** A page outside a company: signing in, invitations and creating a company. */
 export function AuthPage({
@@ -17,6 +18,9 @@ export function AuthPage({
   return (
     <main className="auth">
       <title>{`${title} · Graphbrain`}</title>
+      <div role="status" className="auth-notice">
+        <UpdateNotice />
+      </div>
       <div className="auth-top">
         <Brand />
         <ThemeToggle />

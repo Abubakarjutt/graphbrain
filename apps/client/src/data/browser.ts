@@ -1,6 +1,8 @@
 /** Safari, and every browser on iPhones and iPads. */
 export const isWebKit = () => navigator.vendor?.startsWith('Apple') ?? false
 
+export const isFirefox = () => navigator.userAgent.includes('Firefox/')
+
 /** Runs `fn` while no other tab of this app holds the lock of that name. */
 export type Lock = <T>(name: string, fn: () => Promise<T>) => Promise<T>
 

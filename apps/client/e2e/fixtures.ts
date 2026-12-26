@@ -16,7 +16,11 @@ export const test = base.extend<object, { sqlConnection: void }>({
   /** With a profile on disk: WebKit treats Playwright's usual one as private and gives it no OPFS. */
   context: async ({ playwright, browserName, baseURL }, use) => {
     const profile = await mkdtemp(join(tmpdir(), 'graphbrain-profile-'))
-    const context = await playwright[browserName].launchPersistentContext(profile, { baseURL })
+    const context = await playwright[browserName].launchPersistentContext(profile, {
+      baseURL,
+      // They would answer instead of `page.route`. offline.spec.ts is about them.
+      serviceWorkers: 'block',
+    })
     await use(context)
     // All of these WebKit profiles share one OPFS, so the files would pile up in it.
     const page = await blankPage(context)

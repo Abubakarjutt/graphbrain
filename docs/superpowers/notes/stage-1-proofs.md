@@ -80,6 +80,19 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 - **Private windows in WebKit have no OPFS**, so the database does not open there.
 - **Playwright's WebKit shares one OPFS between profiles**, also temporary ones. Tests must delete their own files and search for unique text.
 
+- **Firefox keeps the HTTP sync stream of a closed page open when a service worker is present.** After about five page loads the browser's six connections to the sync service were used up, and uploads no longer completed. Without the service worker it did not happen. The client uses `web-socket` on Firefox too. Measured in Playwright's Firefox 153, over HTTP/1.1.
+- **A WebSocket that a browser cannot open leaves `downloadError` undefined** in the SDK's status. The client therefore also counts an ended attempt as offline.
+- **Two versions of the SDK's worker cannot share one database.** With a tab of each open, Playwright's Firefox did not open the database in the new one, and Chromium's stayed at "Syncing". So all tabs change version together.
+
+### Hosting the web app
+
+`apps/client/dist` has its own service worker (`apps/client/src/worker/sw.ts`, written by `build/serviceWorker.ts`), with no library. The web server must:
+
+- serve the files byte for byte, because the worker checks each against its hash. A host that rewrites HTML or scripts stops all updates;
+- answer `/` without a redirect, unknown pages with `index.html`, and unknown files under `/assets/` with 404;
+- not let `/sw.js` be cached for long by a CDN;
+- use HTTPS (or `localhost`).
+
 ### To check by hand: Safari
 
 This takes about 10 minutes on a Mac with macOS 14 or later. Do the setup in "Run it again" first, up to and including `npx vite build`. Then open Terminal in the `spikes/powersync` folder.

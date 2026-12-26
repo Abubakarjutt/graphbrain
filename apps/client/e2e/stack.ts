@@ -27,8 +27,7 @@ export type Person = { id: string; email: string; password: string; orgId: strin
 /** For cleaning up after a test. */
 export const createdIds: string[] = []
 
-/** A new account that is the admin of a new company called `company`. */
-export async function createAdmin(company: string): Promise<Person> {
+async function createAccount() {
   const email = `client-${randomUUID()}@example.com`
   const password = randomUUID()
   const res = await fetch(`${STACK.supabaseUrl}/auth/v1/signup`, {
@@ -39,6 +38,12 @@ export async function createAdmin(company: string): Promise<Person> {
   if (!res.ok) throw new Error(`signup failed: ${res.status} ${await res.text()}`)
   const { user } = (await res.json()) as { user: { id: string } }
   createdIds.push(user.id)
+  return { id: user.id, email, password }
+}
+
+/** A new account that is the admin of a new company called `company`. */
+export async function createAdmin(company: string): Promise<Person> {
+  const user = await createAccount()
   const orgId = randomUUID()
   await sql.begin(async (tx) => {
     await tx`insert into orgs (id, name, slug, timezone, currency)
@@ -46,7 +51,14 @@ export async function createAdmin(company: string): Promise<Person> {
     await tx`insert into memberships (id, org_id, user_id, role)
       values (${randomUUID()}, ${orgId}, ${user.id}, 'admin')`
   })
-  return { id: user.id, email, password, orgId }
+  return { ...user, orgId }
+}
+
+/** A new account in an existing company. */
+export async function createMember(orgId: string): Promise<Person> {
+  const user = await createAccount()
+  await sql`insert into memberships (id, org_id, user_id, role) values (${randomUUID()}, ${orgId}, ${user.id}, 'member')`
+  return { ...user, orgId }
 }
 
 /** Colleagues who never sign in. Returns the ids of their memberships. */
@@ -71,7 +83,7 @@ export async function addPeople(orgId: string, people: { name: string; title?: s
 }
 
 /** A cable between the page and one server that can be pulled out, also for its workers. */
-async function cable(target: string) {
+export async function cable(target: string) {
   const { hostname, port } = new URL(target)
   const sockets = new Set<Socket>()
   let plugged = true

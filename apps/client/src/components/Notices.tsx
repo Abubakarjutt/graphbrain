@@ -1,8 +1,9 @@
-import { Button, Icon, type IconName } from '@graphbrain/ui'
-import type { ReactNode } from 'react'
+import { Button } from '@graphbrain/ui'
 import { useNavigate } from 'react-router'
 import { useDataClient, useDataState } from '../data/client'
 import { useOffline } from '../lib/online'
+import { Notice } from './Notice'
+import { ReloadNotice, UpdateNotice } from './UpdateNotice'
 
 /** What the person has to know wherever they are. Each stays until it no longer holds. */
 export function Notices({ offlineNote }: { offlineNote?: string }) {
@@ -28,10 +29,11 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
         </Notice>
       )}
       {updateRequired && (
-        <Notice icon="alert" action={<Button onClick={() => location.reload()}>Reload to update</Button>}>
+        <ReloadNotice icon="alert">
           This version of Graphbrain is too old to sync. Your changes are kept on this device.
-        </Notice>
+        </ReloadNotice>
       )}
+      {!updateRequired && <UpdateNotice />}
       {storage === 'may_be_cleared' && (
         <Notice icon="alert">
           Your browser may delete Graphbrain&apos;s data from this device when space runs low, with changes that are not
@@ -50,16 +52,6 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
           {offlineNote ?? 'Keep working: your changes are saved on this device and upload later.'}
         </Notice>
       )}
-    </div>
-  )
-}
-
-function Notice({ icon, action, children }: { icon: IconName; action?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="note">
-      <Icon name={icon} />
-      <span>{children}</span>
-      {action}
     </div>
   )
 }
