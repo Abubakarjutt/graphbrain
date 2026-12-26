@@ -30,7 +30,7 @@ describe('the sync state', () => {
   ])('%o is shown as "%s", and explained', async (state, label, title) => {
     const { user } = await signedIn()
     act(() => syncStateStore.set(state))
-    await user.click(within(screen.getByRole('navigation')).getByRole('button', { name: label }))
+    await user.click(await within(screen.getByRole('navigation')).findByRole('button', { name: label }))
     const details = screen.getByRole('dialog', { name: 'Sync status' })
     expect(within(details).getByRole('heading', { name: title })).toBeTruthy()
   })

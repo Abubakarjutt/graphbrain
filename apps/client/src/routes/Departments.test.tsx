@@ -2,7 +2,7 @@
 import type { Role } from '@graphbrain/domain'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { company, person, setOnline, setupApp } from '../../test/app'
+import { company, person, setOnline, setupApp, toast } from '../../test/app'
 
 type Row = [string, Record<string, string | null>]
 const department = (id: string, name: string, parent_id: string | null = null, more: Record<string, string> = {}): Row => [
@@ -110,7 +110,7 @@ describe('offline', () => {
     await user.click(dialog.getByRole('button', { name: 'Create department' }))
     expect(await dialog.findByText('Enter a name.')).toBeTruthy()
     await user.type(dialog.getByLabelText('Name'), 'Partners{Enter}')
-    expect(await screen.findByText('Saved on this device')).toBeTruthy()
+    expect(await toast('Saved on this device')).toBeTruthy()
     expect(await panel().findByRole('heading', { name: 'Partners' })).toBeTruthy()
     expect(panel().getByText(/Changes are saved on this device/)).toBeTruthy()
 

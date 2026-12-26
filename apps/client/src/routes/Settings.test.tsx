@@ -2,7 +2,7 @@
 import type { Role } from '@graphbrain/domain'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { expect, describe, it } from 'vitest'
-import { company, person, setOnline, setupApp } from '../../test/app'
+import { company, person, setOnline, setupApp, toast } from '../../test/app'
 import { queued } from '../../test/db'
 
 type Row = [string, Record<string, string | null>]
@@ -66,14 +66,15 @@ describe('who gets there', () => {
 
 describe('company settings', () => {
   it('are saved on this device when offline', async () => {
-    const { user, db } = await open('/settings')
+    const { user, db, saved } = await open('/settings')
     act(() => setOnline(false))
     const name = await screen.findByLabelText('Company name')
     await user.clear(name)
     await user.type(name, 'Halden Ltd')
     await user.selectOptions(screen.getByLabelText('Currency'), 'PKR')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved on this device')).toBeTruthy()
+    await saved()
+    expect(await toast('Saved on this device')).toBeTruthy()
     expect(await db().getAll('select name, currency, timezone from orgs')).toEqual([
       { name: 'Halden Ltd', currency: 'PKR', timezone: 'UTC' },
     ])
@@ -105,6 +106,28 @@ describe('company settings', () => {
 })
 
 describe('the audit log', () => {
+  it('quotes names, so that none reads like more of the entry', async () => {
+    const fake = 'Design", Department archived, Lead set to "Eve'
+    await open('/settings/audit', 'admin', [
+      person('p4', 'Ann, Role changed from Member to Admin'),
+      ['departments', { id: 'd2', org_id: 'o1', name: fake }],
+      event('memberships', 'p1', { manager_membership_id: 'p4' }, { manager_membership_id: 'gone' }),
+      event('departments', 'd1', { lead_membership_id: null }, { lead_membership_id: 'p4' }),
+      event('departments', 'd1', { parent_id: null }, { parent_id: 'd2' }),
+      event('department_members', 'x', null, { department_id: 'd2', membership_id: 'p1' }),
+      event('departments', 'd1', { name: 'A “b” «c»' }, { name: fake }),
+    ])
+    await screen.findByRole('grid', { name: 'Audit log' })
+    const safe = `"Design', Department archived, Lead set to 'Eve"`
+    expect(rows().reverse()).toEqual([
+      'Sunniva Aldergate Line manager changed from "Ann, Role changed from Member to Admin" to somebody or something no longer listed',
+      'Design Lead set to "Ann, Role changed from Member to Admin"',
+      `Design Moved into ${safe}`,
+      `Sunniva Aldergate Added to ${safe}`,
+      `Design Name changed from "A 'b' 'c'" to ${safe}`,
+    ])
+  })
+
   const rows = () =>
     screen.getAllByRole('row').slice(1).map((row) => row.querySelector('.audit-what')!.textContent)
 
@@ -130,9 +153,9 @@ describe('the audit log', () => {
       'Sunniva Aldergate Joined as Member',
       'Sunniva Aldergate Role changed from Member to HR, Title set to "Lead"',
       'Sunniva Aldergate Deactivated',
-      'Design Name changed from "Studio" to "Design", Moved into Somebody or something no longer listed',
-      'Sunniva Aldergate Added to Design',
-      'Sunniva Aldergate Removed from Design',
+      'Design Name changed from "Studio" to "Design", Moved into somebody or something no longer listed',
+      'Sunniva Aldergate Added to "Design"',
+      'Sunniva Aldergate Removed from "Design"',
       'new@example.com Invited as Guest',
       'new@example.com Invitation revoked',
       'Halden Works Currency changed from USD to EUR, later set to "x"',

@@ -1,5 +1,6 @@
 import type { Role } from '@graphbrain/domain'
-import { cleanup, render } from '@testing-library/react'
+import type { CommonPowerSyncDatabase } from '@powersync/common'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -25,6 +26,33 @@ HTMLElement.prototype.showPopover = function () {
 }
 Element.prototype.scrollIntoView = function () {}
 
+/** Counts the writes in progress, so that a test can wait for them and not for a clock. */
+function countWrites() {
+  const running = new Set<Promise<unknown>>()
+  return {
+    watch<Db extends CommonPowerSyncDatabase>(db: Db): Db {
+      const write = db.writeTransaction.bind(db)
+      db.writeTransaction = (...args) => {
+        const done = write(...args)
+        const settled: Promise<unknown> = done.then(
+          () => running.delete(settled),
+          () => running.delete(settled),
+        )
+        running.add(settled)
+        return done
+      }
+      return db
+    },
+    /** A form saves its fields one after the other, so the end of one write can start the next. */
+    async done() {
+      do {
+        await Promise.all(running)
+        await new Promise((resolve) => setTimeout(resolve))
+      } while (running.size > 0)
+    },
+  }
+}
+
 const clients: DataClient[] = []
 beforeEach(() => {
   localStorage.clear()
@@ -37,6 +65,9 @@ afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.stop()))
 })
 
+/** The short message at the bottom. A hidden region repeats it for screen readers a moment later. */
+export const toast = (text: string) => screen.findByText(text, { selector: '.ui-toast *' })
+
 export function setOnline(online: boolean) {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: online })
   window.dispatchEvent(new Event(online ? 'online' : 'offline'))
@@ -45,6 +76,7 @@ export function setOnline(online: boolean) {
 /** The whole app on a real SQLite file. `syncStateStore` is the test's: nothing here syncs. */
 export async function setupApp({ storageStatus = 'persistent' }: { storageStatus?: StorageStatus } = {}) {
   const disk = await device()
+  const writes = countWrites()
   const backend = fakeBackend('ann')
   backend.uploadsDown = true
   const clock = { now: Date.now() }
@@ -65,7 +97,7 @@ export async function setupApp({ storageStatus = 'persistent' }: { storageStatus
     lock,
     config: { supabaseUrl: AUTH_URL, publishableKey: 'key', apiUrl: API_URL, powerSyncUrl: 'http://127.0.0.1:9' },
     syncState: createStore<SyncState>({ kind: 'syncing' }),
-    open: (userId, generation) => disk.open(dbFilename(userId, generation)),
+    open: (userId, generation) => writes.watch(disk.open(dbFilename(userId, generation))),
     remove: async (file) => (await disk.remove(file), true),
     list: () => disk.list(),
     storageStatus: async () => storageStatus,
@@ -86,6 +118,8 @@ export async function setupApp({ storageStatus = 'persistent' }: { storageStatus
     storage,
     tokens,
     db,
+    /** Waits until everything that was being saved is written. */
+    saved: () => act(() => writes.done()),
     /** As if sync had brought these rows. */
     async receive(rows: [table: string, row: Record<string, string | null>][]) {
       await db().writeTransaction(async (tx) => {

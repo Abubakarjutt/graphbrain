@@ -2,7 +2,7 @@
 import type { Role } from '@graphbrain/domain'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { company, person, setOnline, setupApp } from '../../test/app'
+import { company, person, setOnline, setupApp, toast } from '../../test/app'
 
 type Row = [string, Record<string, string | null>]
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
@@ -121,7 +121,7 @@ describe('controls a role cannot use are absent', () => {
 
 describe('editing offline', () => {
   it('saves here at once, and shows what is not uploaded yet', async () => {
-    const { user, db } = await people('hr', '/p2')
+    const { user, db, saved } = await people('hr', '/p2')
     act(() => setOnline(false))
     await user.keyboard('e')
     const title = panel().getByLabelText('Title')
@@ -134,10 +134,15 @@ describe('editing offline', () => {
     await user.click(panel().getByRole('button', { name: 'Remove Sales' }))
     await user.selectOptions(panel().getByLabelText('Departments'), 'Design')
     await user.click(button('Save')!)
-    expect(await screen.findByText('Saved on this device')).toBeTruthy()
+    await saved()
+    expect(await toast('Saved on this device')).toBeTruthy()
     expect(await panel().findByText(/Changes are saved on this device/)).toBeTruthy()
-    const row = screen.getByRole('row', { name: /Philippa/ })
-    expect(row.textContent).toMatch(/Not uploaded yet.*QA Lead.*Design.*Ann Lee/)
+    // The first of the writes marks the row, before the list has read the others.
+    await waitFor(() =>
+      expect(screen.getByRole('row', { name: /Philippa/ }).textContent).toMatch(
+        /Not uploaded yet.*QA Lead.*Design.*Ann Lee/,
+      ),
+    )
     expect(await db().getAll("select data ->> 'op' as op, data ->> 'type' as type from ps_crud order by id")).toEqual([
       { op: 'PATCH', type: 'memberships' },
       { op: 'PATCH', type: 'memberships' },
@@ -153,7 +158,7 @@ describe('editing offline', () => {
     await user.click(button('Edit')!)
     await user.type(panel().getByLabelText('Title'), ' II')
     await user.keyboard('{Enter}')
-    await screen.findByText('Saved on this device')
+    await toast('Saved on this device')
     await user.click(screen.getByRole('button', { name: /^Offline/ }))
     const details = within(screen.getByRole('dialog', { name: 'Sync status' }))
     expect((await details.findByText('Philippa Dunn')).closest('li')!.textContent).toContain('Title changed')
@@ -308,7 +313,7 @@ describe('what the server does', () => {
     }
     await user.type(dialog.getByLabelText('Email addresses'), 'a@example.com b@example.com c@example.com d@example.com')
     await user.click(dialog.getByRole('button', { name: 'Send 4 invitations' }))
-    expect(await screen.findByText('2 invitations sent')).toBeTruthy()
+    expect(await toast('2 invitations sent')).toBeTruthy()
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(backend.requests).toHaveLength(2)
     expect(document.querySelector('dialog')).toBeNull()

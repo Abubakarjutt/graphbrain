@@ -34,6 +34,16 @@ type Show = (value: string, names: Names) => string
 const asIs: Show = (value) => value
 const role: Show = (value) => (ROLE_NAMES as Record<string, string>)[value] ?? value
 const one: Show = (id, names) => names(id) ?? 'Somebody or something no longer listed'
+/**
+ * What people typed, in a sentence. It holds no other double quotes, so it is clear where it
+ * ends and a name cannot pass for more of the entry.
+ */
+const quote = (value: string) => `"${value.replace(/["\u201c-\u201f\u00ab\u00bb\u2033\u2036\u301d-\u301f\uff02]/g, "'")}"`
+/** `one`, in a sentence. */
+const quotedOne = (id: string | null, names: Names) => {
+  const name = names(id ?? undefined)
+  return name === undefined ? 'somebody or something no longer listed' : quote(name)
+}
 const time: Show = (value) => dateTime(value)
 const STATUS: Record<string, string> = { active: 'Active', deactivated: 'Deactivated' }
 
@@ -71,7 +81,7 @@ const FIELDS: Record<string, Record<string, [label: string, show: Show]>> = {
     revoked_at: ['Revoked', time],
   },
 }
-/** What people typed is quoted in a sentence, so that it is clear where it ends. */
+/** What people typed. */
 const FREE_TEXT = new Set(['name', 'full_name', 'title'])
 /** Says nothing to people, or is told elsewhere. */
 const LEFT_OUT = new Set(['id', 'org_id', 'user_id', 'created_at', 'updated_at'])
@@ -139,7 +149,7 @@ function what(
   fields: Field[],
   names: Names,
 ): string {
-  const department = () => one(text(now.department_id) ?? '', names)
+  const department = () => quotedOne(text(now.department_id), names)
   if (action === 'insert') {
     if (entity === 'orgs') return 'Company created'
     if (entity === 'memberships') return `Joined as ${role(text(now.role) ?? '', names)}`
@@ -151,15 +161,18 @@ function what(
   if (action === 'delete') return entity === 'department_members' ? `Removed from ${department()}` : 'Deleted'
   const changes = fields.map(({ label, before: from, after: to }, i) => {
     const key = keys[i]!
-    const say = (value: string) => (FREE_TEXT.has(key) || !FIELDS[entity]?.[key] ? `"${value}"` : value)
+    const show = FIELDS[entity]?.[key]?.[1]
+    const say = (value: string, id: unknown) =>
+      show === one ? quotedOne(text(id), names) : FREE_TEXT.has(key) || !show ? quote(value) : value
     if (key === 'status') return to === STATUS.active ? 'Activated again' : (to ?? 'Status removed')
     if (key === 'accepted_at' && to) return 'Invitation accepted'
     if (key === 'revoked_at' && to) return 'Invitation revoked'
     if (key === 'archived_at') return to ? 'Department archived' : 'Department restored'
     if (key === 'avatar_path') return to ? 'Photo changed' : 'Photo removed'
-    if (key === 'parent_id') return to ? `Moved into ${to}` : 'Moved to the top level'
+    if (key === 'parent_id') return to ? `Moved into ${say(to, now[key])}` : 'Moved to the top level'
     if (to === null) return `${label} removed`
-    return before[key] === null || from === null ? `${label} set to ${say(to)}` : `${label} changed from ${say(from)} to ${say(to)}`
+    const after = say(to, now[key])
+    return from === null ? `${label} set to ${after}` : `${label} changed from ${say(from, before[key])} to ${after}`
   })
   return changes.join(', ') || 'Changed'
 }
