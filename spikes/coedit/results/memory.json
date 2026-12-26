@@ -50,8 +50,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   52,
-   44
+   48,
+   40
   ]
  },
  {
@@ -107,7 +107,7 @@
   "orders": 8,
   "rowChars": [
    100,
-   100
+   92
   ]
  },
  {
@@ -209,8 +209,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
-   32
+   36,
+   36
   ]
  },
  {
@@ -266,7 +266,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   116,
+   112,
    96
   ]
  },
@@ -347,7 +347,7 @@
    124,
    36,
    124,
-   28,
+   32,
    36
   ]
  },
@@ -360,8 +360,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   104,
-   40
+   100,
+   36
   ]
  },
  {
@@ -387,7 +387,7 @@
   "orders": 8,
   "rowChars": [
    44,
-   36
+   40
   ]
  },
  {
@@ -445,7 +445,7 @@
   "name": "new: both type in the same new document",
   "pass": true,
   "problems": [],
-  "result": "p(zulu) p(yankee)",
+  "result": "p(yankee) p(zulu)",
   "notes": [],
   "orders": 4,
   "rowChars": [
@@ -465,7 +465,7 @@
   "orders": 8,
   "rowChars": [
    44,
-   44
+   40
   ]
  },
  {
@@ -528,7 +528,7 @@
    "doubled: india (2 times)",
    "not deleted: hotel"
   ],
-  "result": "p(alpha bravo charlie delta  hotel india india)",
+  "result": "p(alpha bravo charlie delta  india hotel india)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -584,12 +584,12 @@
   "name": "both add an item after the same one",
   "pass": true,
   "problems": [],
-  "result": "li(one) li(yankee) li(zulu) li(two) li(three)",
+  "result": "li(one) li(zulu) li(yankee) li(two) li(three)",
   "notes": [],
   "orders": 8,
   "rowChars": [
-   144,
-   144
+   148,
+   136
   ]
  },
  {
@@ -732,7 +732,7 @@
    "doubled: echo (2 times)",
    "doubled: foxtrot (2 times)"
   ],
-  "result": "p(alpha bravo) p( charlie delta echo foxtrot) p( echo foxtrot) p(golf hotel india)",
+  "result": "p(alpha bravo) p( echo foxtrot) p( charlie delta echo foxtrot) p(golf hotel india)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -751,8 +751,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   52,
-   36
+   56,
+   40
   ]
  },
  {
@@ -777,7 +777,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   44,
+   48,
    48
   ]
  },
@@ -803,16 +803,16 @@
   "name": "three: checklist, ticks, new items and typing",
   "pass": true,
   "problems": [],
-  "result": "[x](milk) [ ](eggs zulu) [ ](xray) [ ](yankee) [x](bread)",
+  "result": "[x](milk) [ ](eggs zulu) [ ](yankee) [ ](xray) [x](bread)",
   "notes": [],
   "orders": 792,
   "rowChars": [
-   32,
-   140,
-   32,
+   36,
    144,
-   28,
-   32
+   36,
+   148,
+   32,
+   36
   ]
  },
  {
@@ -851,7 +851,7 @@
   "orders": 8,
   "rowChars": [
    112,
-   36
+   40
   ]
  },
  {
@@ -879,7 +879,7 @@
   "orders": 8,
   "rowChars": [
    120,
-   36
+   40
   ]
  },
  {
@@ -913,7 +913,7 @@
   "notes": [],
   "orders": 4,
   "rowChars": [
-   132,
+   140,
    140
   ]
  },
@@ -922,14 +922,14 @@
   "name": "new: both type in the same empty line",
   "pass": true,
   "problems": [],
-  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(zuluyankee)",
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(yankeezulu)",
   "notes": [
    "an open editor wrote a row only because it received some"
   ],
   "orders": 8,
   "rowChars": [
    44,
-   40
+   44
   ]
  },
  {
@@ -1044,7 +1044,7 @@
   "name": "attributes: indent once against twice, same attribute",
   "pass": true,
   "problems": [],
-  "result": "li(one) >li(two) li(three)",
+  "result": "li(one) >>li(two) li(three)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -1087,8 +1087,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   12,
-   36
+   16,
+   40
   ]
  },
  {
@@ -1219,7 +1219,7 @@
   "orders": 8,
   "rowChars": [
    88,
-   40
+   36
   ]
  },
  {
@@ -1244,8 +1244,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   52,
-   52
+   48,
+   48
   ]
  },
  {
@@ -1270,7 +1270,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   52,
+   48,
    16
   ]
  },
@@ -1283,8 +1283,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   48,
-   36
+   56,
+   40
   ]
  },
  {
@@ -1349,7 +1349,7 @@
   "orders": 792,
   "rowChars": [
    16,
-   36,
+   40,
    16,
    72,
    40,
@@ -1365,12 +1365,12 @@
   "notes": [],
   "orders": 792,
   "rowChars": [
-   52,
+   48,
    120,
    48,
-   116,
+   120,
    40,
-   52
+   48
   ]
  },
  {
@@ -1382,8 +1382,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   52,
-   40
+   56,
+   36
   ]
  },
  {
@@ -1396,7 +1396,7 @@
   "orders": 8,
   "rowChars": [
    56,
-   40
+   36
   ]
  },
  {
@@ -1422,7 +1422,7 @@
   "orders": 8,
   "rowChars": [
    16,
-   40
+   36
   ]
  },
  {
@@ -1475,7 +1475,7 @@
   "name": "new: both type in the same empty line",
   "pass": true,
   "problems": [],
-  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(yankeezulu)",
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(zuluyankee)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -1492,8 +1492,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   52,
-   120
+   48,
+   116
   ]
  },
  {
@@ -1518,7 +1518,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   96,
+   92,
    40
   ]
  },
@@ -1532,8 +1532,231 @@
   "orders": 27,
   "rowChars": [
    52,
-   40,
+   36,
    72
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: typing right behind a mention somebody deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu bravo) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: typing right before a mention somebody deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha [@Ann] bravo) p(zulu charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: typing on both sides of a mention",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha yankee[@Ann]zulu bravo) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   40,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: both delete the same mention",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha  bravo) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: overlapping deletions that share a mention",
+  "pass": true,
+  "problems": [],
+  "result": "p( charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: mentioning inside a range somebody deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p( [@Zoe]) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   84
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: both mention somebody at the same place",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha [@Ann] bravo [@Yan] [@Zoe]) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   84,
+   84
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: splitting right before a mention, typing right behind it",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha ) p([@Ann]zulu bravo) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   56,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: splitting right behind a mention, typing right before it",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu[@Ann]) p( bravo) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   56,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: one splits before a mention, one behind it",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha ) p([@Ann]) p( bravo) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   52,
+   56
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: splitting beside a mention somebody deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha ) p( bravo) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   52,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: joining a line that begins with a mention, typing behind it",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha [@Ann] bravo[@Bob]zulu charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: joining a line that begins with a mention somebody deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha [@Ann] bravo charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: deleting a line whole while somebody mentions in it",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha [@Ann] bravo) p( [@Zoe]delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   12,
+   80
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: bold over a mention, italic over part of it, and typing behind it",
+  "pass": true,
+  "problems": [],
+  "result": "p(<bold:alpha ><bold+italic:[@Ann]><italic:zulu bravo>) p([@Bob] charlie) p(delta [@Cid])",
+  "notes": [],
+  "orders": 30,
+  "rowChars": [
+   64,
+   76,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: making a line code while somebody mentions in it",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha [@Ann] bravo) code([@Bob] charlie [@Zoe]) p(delta [@Cid])",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   52,
+   84
+  ]
+ },
+ {
+  "group": "text",
+  "name": "mention: three: a mention deleted, bold, and split",
+  "pass": true,
+  "problems": [],
+  "result": "p(<bold:alpha >) p(<bold: bravo>) p(<bold:[@Bob]><bold: charlie>) p(delta [@Cid])",
+  "notes": [],
+  "orders": 30,
+  "rowChars": [
+   16,
+   124,
+   52
   ]
  },
  {
@@ -1545,7 +1768,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   48,
+   52,
    44
   ]
  },
@@ -1571,7 +1794,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   48,
+   52,
    44
   ]
  },
@@ -1580,7 +1803,7 @@
   "name": "attributes: heading against list, same attribute",
   "pass": true,
   "problems": [],
-  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel india)",
+  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel india)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -1593,12 +1816,12 @@
   "name": "attributes: indent once against twice, same attribute",
   "pass": true,
   "problems": [],
-  "result": "li(one) >li(two) li(three)",
+  "result": "li(one) >>li(two) li(three)",
   "notes": [],
   "orders": 8,
   "rowChars": [
-   52,
-   76
+   48,
+   72
   ]
  },
  {
@@ -1637,7 +1860,7 @@
    "doubled: echo (2 times)",
    "doubled: foxtrot (2 times)"
   ],
-  "result": "p(alpha bravo) p( echo foxtrot) p( charlie delta echo foxtrot) p(golf hotel india)",
+  "result": "p(alpha bravo) p( charlie delta echo foxtrot) p( echo foxtrot) p(golf hotel india)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -1670,7 +1893,7 @@
   "orders": 8,
   "rowChars": [
    164,
-   36
+   40
   ]
  },
  {

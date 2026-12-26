@@ -262,17 +262,41 @@ export class FlatClient extends Client {
 const { CoEditing, LineBinding } = await import('./binding.mjs')
 const { lineExtensions } = await import('./lines.mjs')
 const { keepFormatting } = await import('./copies.mjs')
+const { mentionExtensions } = await import('./mentions.mjs')
+const { placed } = await import('./objects.mjs')
 
 export class TextClient extends FlatClient {
   static layout = 'text'
   extensions() {
     this.binding = new LineBinding(this.doc.getText('lines'))
-    return [...lineExtensions, CoEditing.configure({ binding: this.binding })]
+    return [...lineExtensions, ...mentionExtensions(() => []), CoEditing.configure({ binding: this.binding })]
   }
   receive(row) {
     if (this.binding) return this.binding.receive(decode(row), 'row')
     keepFormatting(this.doc.getText('lines'))
     super.receive(row)
+  }
+  /** A word like @Ann in the text is a mention. In `shape` it is [@Ann]. */
+  seed(lines) {
+    this.editor.commands.setContent({ type: 'doc', content: lines.map(({ text, ...attrs }) => ({ type: 'line', attrs: { ...LINE, ...attrs },
+      content: text.split(/(@\S+)/).filter(Boolean).map((part) => (part[0] === '@' ? { type: 'mention', attrs: { id: `id-${part.slice(1)}`, label: part.slice(1) } } : { type: 'text', text: part })) })) })
+  }
+  at(word, { end = false } = {}) {
+    let found
+    this.editor.state.doc.forEach((line, pos) => {
+      if (found !== undefined) return
+      const { text, from, to } = placed(line)
+      const i = text.indexOf(word)
+      if (i >= 0) found = pos + 1 + (end ? to[i + word.length - 1] : from[i])
+    })
+    if (found === undefined) throw new Error(`${this.name} has no "${word}" in ${this.shape()}`)
+    return found
+  }
+  text() { return this.editor.state.doc.content.content.map((line) => placed(line).text).join('\n') }
+  /** Behind a word, a space and a mention. */
+  mention(word, name, id = `id-${name}`) {
+    const { state, view } = this.editor
+    view.dispatch(state.tr.insert(this.at(word, { end: true }), [state.schema.text(' '), state.schema.nodes.mention.create({ id, label: name })]))
   }
   enter(word) { this.caretAfter(word).splitLine() }
   enterBefore(word) { this.caretBefore(word).splitLine() }
@@ -280,9 +304,10 @@ export class TextClient extends FlatClient {
 
 const SHORT = { paragraph: 'p', heading: 'h', bulletList: 'ul', orderedList: 'ol', listItem: 'li', taskList: 'tasks', codeBlock: 'code' }
 export function shapeOf(node) {
-  if (node.type === 'text') {
+  if (['text', 'mention', 'unknown'].includes(node.type)) {
     const marks = (node.marks ?? []).map((m) => m.type).sort().join('+')
-    return marks ? `<${marks}:${node.text}>` : node.text
+    const text = node.text ?? (node.type === 'mention' ? `[@${node.attrs.label}]` : '[...]')
+    return marks ? `<${marks}:${text}>` : text
   }
   const inner = (node.content ?? []).map(shapeOf)
   if (node.type === 'doc') return inner.join(' ')

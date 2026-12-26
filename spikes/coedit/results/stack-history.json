@@ -61,6 +61,24 @@
     "found": [],
     "doubled": []
    }
+  },
+  {
+   "name": "text: B mentions somebody in a line that A joins to the one before, compacted meanwhile",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha bravo charlie delta echo foxtrotgolf hotel [@Zoe] )",
+    "found": [],
+    "doubled": []
+   }
+  },
+  {
+   "name": "text: a mention that both delete and both bring back, offline, is there once and told once",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha [@Zoe] bravo charlie delta echo foxtrot) p(golf hotel [@Zoe] india)",
+    "told": 1,
+    "afterASecondMention": "not told again"
+   }
   }
  ],
  "sizes": {}

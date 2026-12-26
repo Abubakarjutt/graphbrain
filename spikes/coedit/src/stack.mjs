@@ -6,12 +6,13 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { column, PowerSyncDatabase, Schema, Table } from '@powersync/node'
-import { asUser } from '../../../apps/server/src/db.ts'
+import { asOwnerFor, asUser } from '../../../apps/server/src/db.ts'
 import { addMember } from '../../../apps/server/test/helpers/app.ts'
 import { createOrg, createUser, sql, uniqueEmail } from '../../../apps/server/test/helpers/db.ts'
 import { TEST_POWERSYNC } from '../../../apps/server/test/helpers/target.ts'
 import { BATCH_MS, Client, FlatClient, TextClient, Y, decode, encode, sleep } from './client.mjs'
 import { compact, everTyped, lost } from './find.mjs'
+import { mentionsIn } from './objects.mjs'
 import { LIST, PLAIN, TASKS } from './scenarios.mjs'
 
 const { text } = column
@@ -72,6 +73,10 @@ class Device {
       if (this.refuse) { this.refused.push(data); continue }
       await asUser(sql, this.user.id, (t) => t`insert into spike_updates (id, org_id, task_id, author, data)
         values (${op.id}, ${org_id}, ${task_id}, ${author}, ${data}) on conflict (id) do nothing`)
+      // As the server would: adds whom the row mentions, never takes anybody away. Two at once wait for each other.
+      const mentioned = mentionsIn(decode(data))
+      if (mentioned.length) await asOwnerFor(sql, this.user.id, (t) => t`update tasks set description_mentions =
+        (select jsonb_agg(distinct x) from jsonb_array_elements(description_mentions || ${t.json(mentioned)}) x) where id = ${task_id}`)
     }
     await tx.complete()
   }
@@ -172,6 +177,7 @@ try {
       ['B types in a line that A joins to the one before', (c) => c.join('golf'), (c) => { c.typeAfter('hotel', ' zulu'); c.remove('india') }, ['zulu']],
       ['A indents and makes a list, B types in the same line', (c) => { c.toList('hotel'); c.indent('hotel') }, (c) => c.typeAfter('hotel', ' zulu'), ['zulu']],
       ['both split the same paragraph', (c) => c.enter('bravo'), (c) => c.enter('delta'), []],
+      ...(Layout === TextClient ? [['B mentions somebody in a line that A joins to the one before', (c) => c.join('golf'), (c) => { c.mention('hotel', 'Zoe'); c.remove('india') }, ['@Zoe']]] : []),
     ])
       await check(`${Layout.layout}: ${name}, compacted meanwhile`, async () => {
         const id = randomUUID()
@@ -196,6 +202,32 @@ try {
         must(gone.every((w) => found.some((f) => f.text.includes(w))), `lost and not noticed: ${gone}`)
         return { document: x.shape(), found, doubled: all.filter((w) => count(x.text(), w) > 1) }
       })
+  // Task 1e, with the real tasks table and its trigger: who is told of a mention.
+  await check('text: a mention that both delete and both bring back, offline, is there once and told once', async () => {
+    const zoe = await addMember(orgId, 'member')
+    const [project, status, task] = [randomUUID(), randomUUID(), randomUUID()]
+    const me = (await sql`select id from memberships where org_id = ${orgId} and user_id = ${admin.id}`)[0].id
+    await sql`insert into projects (id, org_id, name, key, colour, created_by_membership_id) values (${project}, ${orgId}, 'Website', 'WEB', 'blue', ${me})`
+    for (const p of [me, member.membershipId, zoe.membershipId]) await sql`insert into project_members (id, org_id, project_id, membership_id, role) values (${randomUUID()}, ${orgId}, ${project}, ${p}, 'member')`
+    await sql`insert into project_statuses (id, org_id, project_id, name, category, colour, position) values (${status}, ${orgId}, ${project}, 'To do', 'not_started', 'grey', 'V')`
+    await sql`insert into tasks (id, org_id, project_id, title, status_id, position, created_by_membership_id) values (${task}, ${orgId}, ${project}, 'Mentions', ${status}, 'V', ${me})`
+    const told = async () => (await sql`select user_id from notifications where task_id = ${task} and type = 'mention'`).map((n) => n.user_id)
+    const [x, y] = [await A.edit(task, TextClient), await B.edit(task, TextClient)]
+    x.seed(PLAIN); await A.settle(); await B.settle()
+    x.mention('hotel', 'Zoe', zoe.membershipId); await A.settle(); await B.settle()
+    must(JSON.stringify(await told()) === JSON.stringify([zoe.id]), `told after the mention: ${await told()}`)
+    await A.db.disconnect(); await B.db.disconnect()
+    for (const c of [x, y]) { c.binding.undo.stopCapturing(); c.remove('@Zoe') }
+    await sleep(BATCH_MS + 100) // the deletion is a row of its own
+    for (const c of [x, y]) { c.editor.commands.undo(); await sleep(20) }
+    await sleep(BATCH_MS + 100); await A.writes; await B.writes
+    await A.connect(); await B.connect(); await A.settle(); await B.settle(); await A.settle()
+    await same(task, x, y)
+    must(count(x.text(), '@Zoe') === 1, x.text())
+    must((await told()).length === 1, `told ${(await told()).length} times`)
+    y.mention('alpha', 'Zoe', zoe.membershipId); await B.settle(); await A.settle()
+    return { document: x.shape(), told: (await told()).length, afterASecondMention: 'not told again' }
+  })
   } else {
   const task = randomUUID()
   let a = await A.edit(task)

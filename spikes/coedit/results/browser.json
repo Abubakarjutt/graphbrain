@@ -975,18 +975,489 @@
   },
   {
    "browser": "chromium",
+   "group": "9 mentions",
+   "name": "@an, Enter, and typing on",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "arrows down and round, and Tab",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "by the second name",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Escape closes it, and Enter is Enter again",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "nobody of that name: Enter is Enter",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "in front of a space: no second one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "at the start of a line, in an empty item, twice in a row",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "in bold text the mention is bold",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "no list in an e-mail address or in code",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "a click in the list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: types before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: presses Enter before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: presses Enter behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: types right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: adds a letter in it, so that it is nobody",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Backspace behind it, Delete before it: gone whole",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Backspace and Delete of the letters beside it leave it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "one arrow key goes over it, both ways",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Shift and an arrow select it, and typing replaces it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "typing before one that starts a line, behind one that ends it, and beside a lone one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "typing between two that touch",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Enter right before and right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Backspace at the start of a line that begins with one, Delete at the end of one that ends with one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Shift-Tab in code that begins with one leaves it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "bold over one with keys, also on for somebody who types behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "a click on it, then typing, loses nothing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "typing over the end of the line before: a mention of somebody who has left stays one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "Backspace over the end of the line before: a mention of somebody who has left stays one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the same with an object from a newer app",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "undo of a choice gives the letters back, redo the mention",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "undo of its deletion, somebody typed beside it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "both delete it unseen and both undo unseen: there once",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the cursor put behind an old @, an undone choice and a pasted @ open no list; typing on does",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the cursor is before it, and somebody deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody types at the same place",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the cursor is before it, and somebody types behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody presses Enter behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody joins its line to the one before",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "both choose somebody at the same place, unseen",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "one deletes the line while the other mentions somebody in it: the mention stays",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right behind it, and somebody types elsewhere",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right behind it, and somebody types on its other side",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right behind it, and somebody deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right behind it, and somebody presses Enter before its line's end",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right before it, and somebody types elsewhere",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right before it, and somebody types on its other side",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right before it, and somebody deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing right before it, and somebody presses Enter before its line's end",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing at the start of a line, before one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing at the end of a line, behind one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "composing between two that touch",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "a name that is composed: the list follows, Enter chooses",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "copied in this editor and pasted: still mentions, with their bold",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "one mention alone, copied into the middle of a word",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "one mention pasted over another",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "a copy of somebody who may not be mentioned here becomes text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "foreign: an unknown id is text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "foreign: a known id gets its own name, not the one shown",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "foreign: in pieces: one mention, one text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "foreign: marked as if copied from this editor",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "foreign: no id, an empty one, another element, a script in the name",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "foreign: in a list and in code",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "foreign: an imitated object of a newer app",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "plain text that looks like one stays text; pasted into code too",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "9 mentions",
+   "name": "objects from a newer app are shown, stay, and do not end a line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
    "group": "7 random",
    "name": "three people, real keys, random syncing",
    "pass": true,
    "detail": {
     "runs": 100,
     "edits": 6000,
-    "typed": 11226,
+    "typed": 11227,
+    "mentions": 281,
     "lost": 0,
     "doubled": 0,
     "cameBack": 0,
     "doubledByTwoUndos": 0,
-    "runsDoubled": []
+    "runsDoubled": [],
+    "runsBack": []
    },
    "problems": []
   },
@@ -998,12 +1469,14 @@
    "detail": {
     "runs": 100,
     "edits": 6000,
-    "typed": 10657,
+    "typed": 10556,
+    "mentions": 309,
     "lost": 0,
     "doubled": 0,
     "cameBack": 0,
     "doubledByTwoUndos": 0,
-    "runsDoubled": []
+    "runsDoubled": [],
+    "runsBack": []
    },
    "problems": []
   },
@@ -1016,8 +1489,8 @@
    "detail": {
     "keyToFrame": {
      "median": 7.9,
-     "p95": 8.2,
-     "max": 9,
+     "p95": 8.5,
+     "max": 8.8,
      "n": 100
     },
     "bindingPerKey": {
@@ -1029,19 +1502,19 @@
     "remoteLetter": {
      "median": 0.2,
      "p95": 0.3,
-     "max": 0.8,
+     "max": 1.1,
      "n": 100
     },
     "bindingPerEnter": {
-     "median": 0.1,
+     "median": 0,
      "p95": 0.1,
      "max": 0.1,
      "n": 21
     },
-    "paste1000Lines": 46,
-    "allLinesToList": 115,
-    "receiveBoth": 31,
-    "open": 9
+    "paste1000Lines": 36,
+    "allLinesToList": 110,
+    "receiveBoth": 32,
+    "open": 10
    }
   },
   {
@@ -1053,31 +1526,31 @@
    "detail": {
     "keyToFrame": {
      "median": 7.9,
-     "p95": 8.7,
-     "max": 9,
+     "p95": 8.5,
+     "max": 9.1,
      "n": 100
     },
     "bindingPerKey": {
      "median": 0.1,
      "p95": 0.2,
-     "max": 0.3,
+     "max": 0.2,
      "n": 100
     },
     "remoteLetter": {
-     "median": 0.4,
-     "p95": 0.5,
-     "max": 1.4,
+     "median": 0.5,
+     "p95": 0.7,
+     "max": 1.7,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0.1,
-     "p95": 0.2,
+     "p95": 0.1,
      "max": 0.2,
      "n": 21
     },
-    "paste1000Lines": 42,
-    "allLinesToList": 345,
-    "receiveBoth": 71,
+    "paste1000Lines": 46,
+    "allLinesToList": 357,
+    "receiveBoth": 70,
     "open": 16
    }
   },
@@ -1090,32 +1563,32 @@
    "detail": {
     "keyToFrame": {
      "median": 7.9,
-     "p95": 9,
-     "max": 10.4,
+     "p95": 10.3,
+     "max": 11.4,
      "n": 100
     },
     "bindingPerKey": {
      "median": 0.1,
      "p95": 0.2,
-     "max": 0.5,
+     "max": 0.4,
      "n": 100
     },
     "remoteLetter": {
-     "median": 1.6,
-     "p95": 1.8,
-     "max": 2.8,
+     "median": 1.7,
+     "p95": 2,
+     "max": 3.2,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0.1,
      "p95": 0.2,
-     "max": 0.2,
+     "max": 0.3,
      "n": 21
     },
-    "paste1000Lines": 55,
-    "allLinesToList": 2726,
-    "receiveBoth": 495,
-    "open": 46
+    "paste1000Lines": 53,
+    "allLinesToList": 2784,
+    "receiveBoth": 496,
+    "open": 48
    }
   },
   {
@@ -1750,18 +2223,405 @@
   },
   {
    "browser": "webkit",
+   "group": "9 mentions",
+   "name": "@an, Enter, and typing on",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "arrows down and round, and Tab",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "by the second name",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Escape closes it, and Enter is Enter again",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "nobody of that name: Enter is Enter",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "in front of a space: no second one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "at the start of a line, in an empty item, twice in a row",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "in bold text the mention is bold",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "no list in an e-mail address or in code",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "a click in the list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: types before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: presses Enter before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: presses Enter behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: types right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: adds a letter in it, so that it is nobody",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the list is open, and somebody: deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Backspace behind it, Delete before it: gone whole",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Backspace and Delete of the letters beside it leave it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "one arrow key goes over it, both ways",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Shift and an arrow select it, and typing replaces it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "typing before one that starts a line, behind one that ends it, and beside a lone one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "typing between two that touch",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Enter right before and right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Backspace at the start of a line that begins with one, Delete at the end of one that ends with one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Shift-Tab in code that begins with one leaves it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "bold over one with keys, also on for somebody who types behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "a click on it, then typing, loses nothing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "typing over the end of the line before: a mention of somebody who has left stays one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "Backspace over the end of the line before: a mention of somebody who has left stays one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the same with an object from a newer app",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "undo of a choice gives the letters back, redo the mention",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "undo of its deletion, somebody typed beside it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "both delete it unseen and both undo unseen: there once",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the cursor put behind an old @, an undone choice and a pasted @ open no list; typing on does",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the cursor is before it, and somebody deletes it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody types at the same place",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the cursor is before it, and somebody types behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody presses Enter behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "the cursor is behind it, and somebody joins its line to the one before",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "both choose somebody at the same place, unseen",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "one deletes the line while the other mentions somebody in it: the mention stays",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "copied in this editor and pasted: still mentions, with their bold",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "one mention alone, copied into the middle of a word",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "one mention pasted over another",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "a copy of somebody who may not be mentioned here becomes text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "foreign: an unknown id is text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "foreign: a known id gets its own name, not the one shown",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "foreign: in pieces: one mention, one text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "foreign: marked as if copied from this editor",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "foreign: no id, an empty one, another element, a script in the name",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "foreign: in a list and in code",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "foreign: an imitated object of a newer app",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "plain text that looks like one stays text; pasted into code too",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "9 mentions",
+   "name": "objects from a newer app are shown, stay, and do not end a line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
    "group": "7 random",
    "name": "three people, real keys, random syncing",
    "pass": true,
    "detail": {
     "runs": 100,
     "edits": 6000,
-    "typed": 10967,
+    "typed": 10789,
+    "mentions": 330,
     "lost": 0,
     "doubled": 0,
     "cameBack": 0,
     "doubledByTwoUndos": 0,
-    "runsDoubled": []
+    "runsDoubled": [],
+    "runsBack": []
    },
    "problems": []
   },
@@ -1773,12 +2633,14 @@
    "detail": {
     "runs": 100,
     "edits": 6000,
-    "typed": 10242,
+    "typed": 10152,
+    "mentions": 321,
     "lost": 0,
     "doubled": 0,
     "cameBack": 0,
     "doubledByTwoUndos": 0,
-    "runsDoubled": []
+    "runsDoubled": [],
+    "runsBack": []
    },
    "problems": []
   },
@@ -1791,7 +2653,7 @@
    "detail": {
     "keyToFrame": {
      "median": 18,
-     "p95": 18,
+     "p95": 19,
      "max": 19,
      "n": 100
     },
@@ -1809,12 +2671,12 @@
     },
     "bindingPerEnter": {
      "median": 0,
-     "p95": 1,
+     "p95": 0,
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 44,
-    "allLinesToList": 138,
+    "paste1000Lines": 46,
+    "allLinesToList": 140,
     "receiveBoth": 37,
     "open": 8
    }
@@ -1829,7 +2691,7 @@
     "keyToFrame": {
      "median": 18,
      "p95": 19,
-     "max": 21,
+     "max": 19,
      "n": 100
     },
     "bindingPerKey": {
@@ -1841,19 +2703,19 @@
     "remoteLetter": {
      "median": 1,
      "p95": 2,
-     "max": 3,
+     "max": 2,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0,
-     "p95": 1,
-     "max": 1,
+     "p95": 0,
+     "max": 0,
      "n": 21
     },
-    "paste1000Lines": 47,
-    "allLinesToList": 517,
-    "receiveBoth": 104,
-    "open": 10
+    "paste1000Lines": 50,
+    "allLinesToList": 481,
+    "receiveBoth": 91,
+    "open": 11
    }
   },
   {
@@ -1865,7 +2727,7 @@
    "detail": {
     "keyToFrame": {
      "median": 16,
-     "p95": 18,
+     "p95": 17,
      "max": 18,
      "n": 100
     },
@@ -1887,10 +2749,10 @@
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 90,
-    "allLinesToList": 3637,
-    "receiveBoth": 694,
-    "open": 25
+    "paste1000Lines": 93,
+    "allLinesToList": 3764,
+    "receiveBoth": 712,
+    "open": 30
    }
   }
  ],
@@ -1899,8 +2761,8 @@
    "10": {
     "keyToFrame": {
      "median": 7.9,
-     "p95": 8.2,
-     "max": 9,
+     "p95": 8.5,
+     "max": 8.8,
      "n": 100
     },
     "bindingPerKey": {
@@ -1912,79 +2774,79 @@
     "remoteLetter": {
      "median": 0.2,
      "p95": 0.3,
-     "max": 0.8,
+     "max": 1.1,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0,
+     "p95": 0.1,
+     "max": 0.1,
+     "n": 21
+    },
+    "paste1000Lines": 36,
+    "allLinesToList": 110,
+    "receiveBoth": 32,
+    "open": 10
+   },
+   "1000": {
+    "keyToFrame": {
+     "median": 7.9,
+     "p95": 8.5,
+     "max": 9.1,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.2,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 0.5,
+     "p95": 0.7,
+     "max": 1.7,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0.1,
      "p95": 0.1,
-     "max": 0.1,
-     "n": 21
-    },
-    "paste1000Lines": 46,
-    "allLinesToList": 115,
-    "receiveBoth": 31,
-    "open": 9
-   },
-   "1000": {
-    "keyToFrame": {
-     "median": 7.9,
-     "p95": 8.7,
-     "max": 9,
-     "n": 100
-    },
-    "bindingPerKey": {
-     "median": 0.1,
-     "p95": 0.2,
-     "max": 0.3,
-     "n": 100
-    },
-    "remoteLetter": {
-     "median": 0.4,
-     "p95": 0.5,
-     "max": 1.4,
-     "n": 100
-    },
-    "bindingPerEnter": {
-     "median": 0.1,
-     "p95": 0.2,
      "max": 0.2,
      "n": 21
     },
-    "paste1000Lines": 42,
-    "allLinesToList": 345,
-    "receiveBoth": 71,
+    "paste1000Lines": 46,
+    "allLinesToList": 357,
+    "receiveBoth": 70,
     "open": 16
    },
    "5000": {
     "keyToFrame": {
      "median": 7.9,
-     "p95": 9,
-     "max": 10.4,
+     "p95": 10.3,
+     "max": 11.4,
      "n": 100
     },
     "bindingPerKey": {
      "median": 0.1,
      "p95": 0.2,
-     "max": 0.5,
+     "max": 0.4,
      "n": 100
     },
     "remoteLetter": {
-     "median": 1.6,
-     "p95": 1.8,
-     "max": 2.8,
+     "median": 1.7,
+     "p95": 2,
+     "max": 3.2,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0.1,
      "p95": 0.2,
-     "max": 0.2,
+     "max": 0.3,
      "n": 21
     },
-    "paste1000Lines": 55,
-    "allLinesToList": 2726,
-    "receiveBoth": 495,
-    "open": 46
+    "paste1000Lines": 53,
+    "allLinesToList": 2784,
+    "receiveBoth": 496,
+    "open": 48
    }
   },
   "chromium version": "151.0.7922.34",
@@ -1992,7 +2854,7 @@
    "10": {
     "keyToFrame": {
      "median": 18,
-     "p95": 18,
+     "p95": 19,
      "max": 19,
      "n": 100
     },
@@ -2010,12 +2872,12 @@
     },
     "bindingPerEnter": {
      "median": 0,
-     "p95": 1,
+     "p95": 0,
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 44,
-    "allLinesToList": 138,
+    "paste1000Lines": 46,
+    "allLinesToList": 140,
     "receiveBoth": 37,
     "open": 8
    },
@@ -2023,7 +2885,7 @@
     "keyToFrame": {
      "median": 18,
      "p95": 19,
-     "max": 21,
+     "max": 19,
      "n": 100
     },
     "bindingPerKey": {
@@ -2035,24 +2897,24 @@
     "remoteLetter": {
      "median": 1,
      "p95": 2,
-     "max": 3,
+     "max": 2,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0,
-     "p95": 1,
-     "max": 1,
+     "p95": 0,
+     "max": 0,
      "n": 21
     },
-    "paste1000Lines": 47,
-    "allLinesToList": 517,
-    "receiveBoth": 104,
-    "open": 10
+    "paste1000Lines": 50,
+    "allLinesToList": 481,
+    "receiveBoth": 91,
+    "open": 11
    },
    "5000": {
     "keyToFrame": {
      "median": 16,
-     "p95": 18,
+     "p95": 17,
      "max": 18,
      "n": 100
     },
@@ -2074,10 +2936,10 @@
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 90,
-    "allLinesToList": 3637,
-    "receiveBoth": 694,
-    "open": 25
+    "paste1000Lines": 93,
+    "allLinesToList": 3764,
+    "receiveBoth": 712,
+    "open": 30
    }
   },
   "webkit version": "26.5"

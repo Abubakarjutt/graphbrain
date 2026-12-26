@@ -1172,6 +1172,187 @@
   },
   {
    "layout": "text",
+   "name": "mention: typing right behind a mention somebody deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: @Ann",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: typing right before a mention somebody deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: @Bob",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: typing on both sides of a mention",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "mention: both delete the same mention",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: @Ann"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: overlapping deletions that share a mention",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: alpha, @Ann, bravo, @Bob",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: mentioning inside a range somebody deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: alpha, @Ann, bravo",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: both mention somebody at the same place",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "mention: splitting right before a mention, typing right behind it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "mention: splitting right behind a mention, typing right before it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "mention: one splits before a mention, one behind it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "mention: splitting beside a mention somebody deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: @Ann",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: joining a line that begins with a mention, typing behind it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: joining a line that begins with a mention somebody deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: @Bob",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: deleting a line whole while somebody mentions in it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: charlie, @Bob",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "mention: bold over a mention, italic over part of it, and typing behind it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "mention: making a line code while somebody mentions in it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "mention: three: a mention deleted, bold, and split",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: @Ann",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
    "name": "attributes: indent, and make it a checklist item",
    "reallyLost": [],
    "merge": [],
@@ -1269,7 +1450,7 @@
    "how": "merge",
    "runs": 500,
    "exceptions": 0,
-   "views": 16698,
+   "views": 16815,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1282,7 +1463,7 @@
    "how": "keep",
    "runs": 500,
    "exceptions": 0,
-   "views": 16698,
+   "views": 16815,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1295,7 +1476,7 @@
    "how": "two",
    "runs": 500,
    "exceptions": 0,
-   "views": 16698,
+   "views": 16815,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1479,44 +1660,44 @@
   "flat": {
    "once": {
     "rows": 334,
-    "rowChars": 19264,
-    "merge": 13892,
-    "keep": 3724,
-    "drop": 3672,
-    "kept": 3724,
-    "snapshotForEveryRow": 32220,
-    "lastSnapshot": 176
+    "rowChars": 16876,
+    "merge": 12552,
+    "keep": 3528,
+    "drop": 3476,
+    "kept": 3528,
+    "snapshotForEveryRow": 30940,
+    "lastSnapshot": 172
    },
    "rewritten": {
     "rows": 1674,
-    "rowChars": 98196,
-    "merge": 69344,
-    "keep": 14072,
-    "drop": 4692,
-    "kept": 14072,
-    "snapshotForEveryRow": 177260,
-    "lastSnapshot": 188
+    "rowChars": 85664,
+    "merge": 62624,
+    "keep": 13508,
+    "drop": 4384,
+    "kept": 13508,
+    "snapshotForEveryRow": 170620,
+    "lastSnapshot": 184
    }
   },
   "text": {
    "once": {
     "rows": 335,
-    "rowChars": 27088,
-    "merge": 21656,
-    "keep": 3688,
-    "drop": 3636,
-    "kept": 3688,
-    "snapshotForEveryRow": 32224,
-    "lastSnapshot": 176
+    "rowChars": 23440,
+    "merge": 19108,
+    "keep": 3436,
+    "drop": 3380,
+    "kept": 3436,
+    "snapshotForEveryRow": 30952,
+    "lastSnapshot": 172
    },
    "rewritten": {
     "rows": 1675,
-    "rowChars": 137860,
-    "merge": 108728,
-    "keep": 11076,
-    "drop": 5012,
-    "kept": 11076,
-    "snapshotForEveryRow": 171904,
+    "rowChars": 119000,
+    "merge": 95992,
+    "keep": 10660,
+    "drop": 4596,
+    "kept": 10660,
+    "snapshotForEveryRow": 170632,
     "lastSnapshot": 184
    }
   }

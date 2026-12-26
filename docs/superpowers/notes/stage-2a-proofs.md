@@ -514,3 +514,60 @@ Line kinds, indents and ticks moved from the line's end into a map `kinds`, unde
 ### Not tested
 
 Everything in 1c's list for a person to try. Mentions: the binding still takes every object in the text for a line's end. An app version without this rule would show both copies.
+
+## Proof 1e: @mentions in the one-text binding (2026-12-27)
+
+**Result: passes.** A mention can be typed, picked, deleted, undone, copied and co-edited like a letter, also in the random runs of 1c and 1d. Bringing one back with undo tells nobody a second time. Real input methods, Safari, Electron, the system clipboard and screen readers were not tested, as in 1c.
+
+### How it works
+
+- **In Yjs** a mention is `{ m: membership id, n: name }`, one character in the text. A line's end is `{ l: id }`. Any other object, from a newer app, is shown as `[...]` and kept as it is.
+- **In the editor** it is Tiptap's own mention node (`@tiptap/extension-mention` and `@tiptap/suggestion` 3.35.3, both new) with our list. Arrows, Enter, Tab and Escape work the list, and a name is found by any of its parts, without accents.
+- `src/objects.mjs` (42 lines, no editor, so the server can use it) and `src/mentions.mjs` (121). `src/binding.mjs` grew from 497 to 513.
+
+### What was tested
+
+| | Result |
+|---|---|
+| `npm run browser` | 328 of 328 in Chromium and WebKit, 122 of them about mentions: the list, keys beside a mention, undo, somebody else's edits, composing (Chromium only), paste |
+| Random edits in the browsers, now with mentions | 400 runs, 1,241 mentions picked: nothing lost, doubled or back |
+| `npm run undos` | 290 of 290 cases, 98 of them new; 9,000 random runs with mentions, 0 failures |
+| `npm run memory`, one text | 56 of 58: all 17 new mention cases. The same two as before fail, both about moving a line |
+| `npm run history` | 58 cases and 3 × 500 random runs with mentions: nothing lost, and deleted mentions are found |
+| `./stack.sh history` | 8 of 8 through PowerSync, two of them new. One uses the real `tasks` table and its trigger |
+
+`memory` still ends with 27 failures in all: the other 25 are older cases on the two layouts that were not chosen, and one refusal case from proof 1. Speed is as in 1c. A row with a new mention has about 130 characters, its deletion 16, the undo of that 152.
+
+Parts were taken out to see whether the tests notice. They did for 12 of 14, one of them only after a missing case was added. The other two made no difference to what happens; one was removed.
+
+### Faults found on the way, all fixed
+
+- **A mention of somebody who has left could turn into plain text,** and the line around it was written again as a copy. Typing over the end of the line before was enough, in both browsers. The editor then reads its own page again, and the check of who may be mentioned was applied there too. It now applies only to what is pasted. The app must not put that check into the editor's schema either.
+- **The list opened when the cursor was only put behind an old "@",** and Enter then inserted a person. It now opens only because of what the person types.
+- **Shift-Tab in a code line that begins with a mention** would have deleted it.
+
+Three test expectations were wrong and were changed: a pasted name that is no mention keeps its bold; undoing a deletion that somebody already undid goes on to the step before (known from 1d); and in the random browser runs the name is no longer what is typed to find it, because two people can pick from the same "@".
+
+### Who is mentioned, and telling them once
+
+- `mentionsOf(text)`: everybody in the text now.
+- `mentionsIn(row)`: everybody a single row brings in, without those it takes out again.
+- **Proposed for the app:** when the server accepts a row, it adds `mentionsIn(row)` to `tasks.description_mentions`, in the same transaction, and never takes anybody out. The existing trigger then notifies exactly those who are new. The column so means "has been told", and needs no change to the database. The app sends no list of its own, so an old device cannot shorten it. The author of the row is the one who mentioned.
+- Tested on the stack: two people deleted the same mention offline and both undid it. The person was told once.
+- **The price:** each person is told once per description. Removing a mention and making a new one months later tells nobody. To change that, the column would have to hold single mentions instead of people. This needs a decision.
+- The server must add only people on the project. Otherwise somebody who joins later counts as told.
+- The compacted rows must not be read for this, only rows from people.
+
+### Paste
+
+Any web page can imitate a mention. What is pasted stays one only if its id belongs to somebody who may be mentioned here, and it then gets that person's real name. Everything else becomes the text it shows. So a page that knows a colleague's membership id can still make a real mention of them, under their real name.
+
+### To know for the app
+
+- The name is the one from when the mention was made. The app should show the current one by the id, and not trust `n`: a changed client can write any name there.
+- No list in code lines. Pasting into code gives "@Ann" as text. A line that is made code keeps its mentions.
+- `**@Ann**` typed does not become bold; the bold key works. (Tiptap ignores such patterns around objects.)
+- If two people pick from the same "@an" at the same moment, both mentions are there. This follows from how it works and was not tested by itself.
+- The list needs "@" at the start of a line or after a space.
+- An app version from before mentions would take one for a line's end.
+- A person has to try: VoiceOver with the list, composing a name in Safari, a click on a mention on a phone.

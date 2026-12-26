@@ -781,6 +781,594 @@
    "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
   },
   {
+   "name": "the same mention: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same mention: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, and a range with it: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "ranges that share only a mention: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "across lines, with two mentions: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: both undo before anything syncs (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: deletions synced, undos unseen (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: undos one after the other (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: one undoes offline, the other online (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: compacted between (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: both undo before anything syncs (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: deletions synced, undos unseen (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: undos one after the other (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: one undoes offline, the other online (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: compacted between (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: both undo before anything syncs (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: deletions synced, undos unseen (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: undos one after the other (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: one undoes offline, the other online (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "three people, one mention: compacted between (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a join before a mention: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a bold mention: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold:[@Ann]> charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention, then redo and undo again by both: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention made by A, deleted by both: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "a mention taken out before its row is sent: nobody is told",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "the same, and it comes back with undo in a later row: now that person is told",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo [@Ann] charlie delta [@Zoe]) [ ]([@Bob] echo)"
+  },
+  {
+   "name": "history: a deleted mention is found, and nothing counts as lost",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  charlie delta) [ ]([@Bob] echo)"
+  },
+  {
    "name": "then one redoes: both undo before anything syncs",
    "pass": true,
    "problems": [],
@@ -1196,20 +1784,20 @@
    "entries": 1,
    "ofThatTheMap": 56,
    "syncMs": 0,
-   "device": 372,
-   "history": 392,
-   "rows": 372
+   "device": 380,
+   "history": 396,
+   "rows": 380
   },
   "1,000 lines": {
    "deletionRow": 5124,
-   "undoMs": 105,
-   "undoRow": 290988,
+   "undoMs": 85,
+   "undoRow": 281660,
    "entries": 1999,
-   "ofThatTheMap": 103568,
-   "syncMs": 291,
-   "device": 518752,
-   "history": 799640,
-   "rows": 804756
+   "ofThatTheMap": 95572,
+   "syncMs": 285,
+   "device": 500096,
+   "history": 778320,
+   "rows": 783432
   }
  }
 }

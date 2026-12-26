@@ -1,7 +1,9 @@
 // Undo by several people of deletions they made without seeing each other. Usage: npm run undos
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { TextClient, Y, encode, sleep } from './client.mjs'
+import { decode } from './client.mjs'
 import { compact, everTyped, lost } from './find.mjs'
+import { mentionsIn } from './objects.mjs'
 
 const PLAIN = [{ text: 'alpha bravo charlie delta echo foxtrot' }, { text: 'golf hotel india' }]
 const WORDS = PLAIN.flatMap((l) => l.text.split(' '))
@@ -12,11 +14,14 @@ const tick = () => sleep(0)
 /** People with a document each. `server` has the rows, `got` which of them each person has. */
 class Group {
   server = []
+  mentions = new Set() // of the task, as the server keeps them: it adds those of each row
+  told = [] // whom it notified
   constructor(people, seen) { this.people = people; this.got = seen }
   static async open(lines, names, id = () => undefined) {
     const seed = new TextClient('seed', { id: id() }); await tick(); seed.seed(lines); seed.flush()
     const g = new Group([], new Map()); g.id = id
     g.server = [...seed.rows]; seed.close()
+    g.mentions = new Set(g.server.flatMap((row) => mentionsIn(decode(row))))
     for (const name of names) await g.add(name)
     return g
   }
@@ -31,7 +36,7 @@ class Group {
     this.people.splice(this.people.indexOf(c), 1); c.close()
     return this.add(name)
   }
-  send(c) { c.flush(); for (const row of c.rows.slice(c.sent)) { this.server.push(row); this.got.get(c).add(row) } c.sent = c.rows.length }
+  send(c) { c.flush(); for (const row of c.rows.slice(c.sent)) { this.server.push(row); this.got.get(c).add(row); for (const id of mentionsIn(decode(row))) if (!this.mentions.has(id)) { this.mentions.add(id); this.told.push(id) } } c.sent = c.rows.length }
   receive(c) { for (const row of this.server) if (!this.got.get(c).has(row)) { this.got.get(c).add(row); c.receive(row) } }
   sync(...names) { const who = names.length ? names.map((n) => this[n]) : this.people; for (let i = 0; i < 3; i++) for (const c of who) { this.send(c); this.receive(c) } }
   /** As the server does: one row without deleted text for the devices, and history with it. */
@@ -115,6 +120,23 @@ await everyWay('a line deleted whole', { lines: KINDS, shape: SHAPE }, (g) => { 
 const bold = (g) => { g.A.select('bravo', 'charlie').toggleBold(); g.A.select('charlie', 'delta').toggleItalic(); g.A.select('echo').setLink({ href: 'https://example.com' }); g.sync() }
 await everyWay('bold, italic and a link', { shape: 'p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)' }, (g) => { bold(g); remove(['A', 'bravo', 'delta'], ['B', 'charlie', 'echo'])(g) })
 
+// Mentions: a character like any other for all of this.
+const NAMED = [{ text: 'alpha bravo @Ann charlie delta' }, { kind: 'check', text: '@Bob echo' }]
+const NAMES = 'p(alpha bravo [@Ann] charlie delta) [ ]([@Bob] echo)'
+const quiet = async (g, is) => { g.sync(); is('told', g.told, []) }
+await everyWay('the same mention', { lines: NAMED, shape: NAMES }, remove(['A', '@Ann'], ['B', '@Ann']), quiet)
+await everyWay('a mention, and a range with it', { lines: NAMED, shape: NAMES }, remove(['A', '@Ann'], ['B', 'bravo', 'charlie']), quiet)
+await everyWay('ranges that share only a mention', { lines: NAMED, shape: NAMES }, remove(['A', 'bravo', '@Ann'], ['B', '@Ann', 'charlie']), quiet)
+await everyWay('across lines, with two mentions', { lines: NAMED, shape: NAMES }, remove(['A', '@Ann', '@Bob'], ['B', 'delta', 'echo']), quiet)
+await everyWay('three people, one mention', { lines: NAMED, shape: NAMES, names: ['A', 'B', 'C'] }, remove(['A', '@Ann'], ['B', 'bravo', '@Ann'], ['C', '@Ann', '@Bob']), quiet)
+await everyWay('a join before a mention', { lines: NAMED, shape: NAMES }, (g) => { for (const c of g.people) { step(c); c.join('@Bob') } }, quiet)
+await everyWay('a bold mention', { lines: NAMED, shape: NAMES.replace('bravo [@Ann]', '<bold:bravo ><bold:[@Ann]>') }, (g) => { g.A.select('bravo', '@Ann').toggleBold(); g.sync(); remove(['A', '@Ann'], ['B', 'bravo', 'charlie'])(g) }, quiet)
+await everyWay('a mention, then redo and undo again by both', { lines: NAMED, shape: NAMES }, remove(['A', '@Ann'], ['B', 'bravo', 'charlie']), async (g, is) => { for (let i = 0; i < 3; i++) { await g.redo('A', 'B'); if (i % 2) g.sync(); await g.undo('A', 'B'); g.sync() } await quiet(g, is) })
+await everyWay('a mention made by A, deleted by both', { lines: NAMED, shape: NAMES.replace('delta', 'delta [@Zoe]') }, (g) => { g.A.mention('delta', 'Zoe'); g.sync(); g.A.binding.undo.clear(); remove(['A', '@Zoe'], ['B', 'delta', '@Zoe'])(g) }, async (g, is) => { g.sync(); is('told', g.told, ['id-Zoe']) })
+await test('a mention taken out before its row is sent: nobody is told', { lines: NAMED, shape: NAMES }, async (g, is) => { g.A.mention('delta', 'Zoe'); g.A.remove(' @Zoe'); await quiet(g, is) })
+await test('the same, and it comes back with undo in a later row: now that person is told', { lines: NAMED }, async (g, is) => { step(g.A); g.A.mention('delta', 'Zoe'); step(g.A); g.A.remove(' @Zoe'); g.sync(); is('told', g.told, []); await g.undo('A'); g.sync(); is('told', g.told, ['id-Zoe']) })
+await test('history: a deleted mention is found, and nothing counts as lost', { lines: NAMED }, async (g, is) => { remove(['A', '@Ann'])(g); g.sync(); is('lost', lost(g.server), []); g.compact(); is('found', everTyped([g.history]).join('\n').includes('@Ann'), true) })
+
 // Redo, and undo again.
 // If B had brought the word back already, A's undo changed nothing, and there is nothing for A to redo.
 await everyWay('then one redoes', {}, remove(['A', 'charlie'], ['B', 'charlie']), async (g, is) => {
@@ -194,7 +216,7 @@ async function fuzz(seed, people) {
   let n = 0
   const word = () => { const u = String.fromCodePoint(0x4e00 + n++); return `${u}${n}${u}` }
   const seedWords = Array.from({ length: 12 }, word)
-  const lines = [0, 1, 2].map((i) => ({ kind: of(['text', 'check', 'bullet', 'heading']), text: seedWords.slice(i * 4, i * 4 + 4).join(' ') }))
+  const lines = [0, 1, 2].map((i) => ({ kind: of(['text', 'check', 'bullet', 'heading']), text: seedWords.slice(i * 4, i * 4 + 4).map((w, j) => (j === 1 ? `@${w}` : w)).join(' ') }))
   const names = ['A', 'B', 'C', 'D'].slice(0, people)
   const g = await Group.open(lines, names, () => 1 + int(1e9)) // so that a run can be repeated
   const typedBy = new Map(seedWords.map((w) => [w, 'seed']))
@@ -202,18 +224,19 @@ async function fuzz(seed, people) {
   const ever = new Map(names.map((x) => [x, new Set()])) // what each person's edits removed
   const bad = [], log = []
   const present = (c) => { const t = c.text(); return new Set([...typedBy.keys()].filter((w) => t.includes(w))) }
-  const runs = []
+  const runs = [], made = []
   try {
     for (let i = 0; i < 50; i++) {
       const name = of(names), c = g[name]
       const before = present(c), here = [...before]
-      const kind = of(['remove', 'remove', 'remove', 'undo', 'undo', 'undo', 'redo', 'redo', 'type', 'enter', 'join', 'kind', 'bold'])
+      const kind = of(['remove', 'remove', 'remove', 'undo', 'undo', 'undo', 'redo', 'redo', 'type', 'enter', 'join', 'kind', 'bold', 'mention', 'mention'])
       log.push(`${name} ${kind}`)
       if (next() < 0.7 && !['undo', 'redo'].includes(kind)) step(c)
       if (kind === 'undo' || kind === 'redo') { c.editor.commands[kind](); await tick() }
       else if (here.length) {
         const w = of(here)
         if (kind === 'type') { const x = [word(), word()]; for (const y of x) typedBy.set(y, name); runs.push(x); c.typeAfter(w, ` ${x.join(' ')}`) }
+        else if (kind === 'mention') { const x = word(); typedBy.set(x, name); made.push(x); c.mention(w, x) }
         else if (kind === 'remove') { const t = c.text(); const order = here.sort((a, b) => t.indexOf(a) - t.indexOf(b)); const from = int(order.length); c.remove(order[from], order[Math.min(order.length - 1, from + int(5))]) }
         else if (kind === 'enter') c.enter(w)
         else if (kind === 'join') { if (c.block(w).pos > 0) c.join(w) }
@@ -235,6 +258,10 @@ async function fuzz(seed, people) {
     const mix = (rows) => { const out = [...rows]; for (let i = out.length - 1; i > 0; i--) { const j = int(i + 1); [out[i], out[j]] = [out[j], out[i]] } return out }
     bad.push(...await g.problems(mix))
     const text = g.people[0].text()
+    // Who is in the text was told once, whoever deleted the mention and undid that; those there from the start never.
+    const told = (w) => g.told.filter((id) => id === `id-${w}`).length
+    for (const x of made) if (told(x) > 1 || (!told(x) && text.includes(x))) bad.push(`${x} was told ${told(x)} times`)
+    for (const w of seedWords) if (told(w)) bad.push(`mentioned from the start, but told again: ${w}`)
     const report = { seed, people, bad, log, doubled: [], lost: [], undone: [], order: 0 }
     for (const w of typedBy.keys()) {
       const k = count(text, w)

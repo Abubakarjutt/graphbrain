@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs src/stack.mjs (all of Task 1, or with "history" the cases of Task 1b) on the test stack (containers graphbrain-test*, ports 553xx) with a table and a
+# Runs src/stack.mjs (all of Task 1, or with "history" the cases of Tasks 1b and 1e) on the test stack (containers graphbrain-test*, ports 553xx) with a table and a
 # stream of its own, and always removes both again.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -24,7 +24,8 @@ served() {
 restore() {
   rm -f "$SPIKE_STREAMS"
   psql -c 'drop table if exists public.spike_updates, public.spike_history'
-  "$root/infra/test-stack/start.sh" >/dev/null || true # recreates PowerSync with the app's own streams
+  # PowerSync with the app's own streams. Not start.sh: that would also apply migrations somebody is still writing.
+  docker compose -f "$root/infra/test-stack/powersync/docker-compose.yml" up -d --wait --force-recreate --no-deps powersync || true
   if served no; then echo 'Test stack restored.'; else echo 'TEST STACK NOT RESTORED: run stack:start' >&2; fi
 }
 trap restore EXIT

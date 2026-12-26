@@ -4,6 +4,8 @@ import * as Y from 'yjs'
 import { CoEditing, LineBinding } from '../binding.mjs'
 import { keepFormatting } from '../copies.mjs'
 import { lineExtensions } from '../lines.mjs'
+import { mentionExtensions } from '../mentions.mjs'
+import { mentionsIn, mentionsOf, placed, shown } from '../objects.mjs'
 
 const toText = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s) }
 const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
@@ -24,19 +26,27 @@ window.start = ({ rows = [], id, hold = true, timed = false } = {}) => {
     const write = binding.write.bind(binding)
     binding.write = (trs) => { const t = performance.now(); write(trs); if (trs.some((tr) => tr.docChanged && !tr.getMeta('row'))) spent.write.push(performance.now() - t) }
   }
-  const editor = new Editor({ element: document.getElementById('editor'), extensions: [...lineExtensions, CoEditing.configure({ binding })] })
+  const people = [{ id: 'id-Ann', name: 'Ann' }, { id: 'id-Bob', name: 'Bob Baker' }, { id: 'id-Anne', name: 'Änne Öst' }]
+  const editor = new Editor({ element: document.getElementById('editor'), extensions: [...lineExtensions, ...mentionExtensions(() => people), CoEditing.configure({ binding })] })
   const app = {
-    Y, doc, editor, binding, errors, spent,
+    Y, doc, editor, binding, errors, spent, people,
+    /** A word like @Ann in the text is a mention. */
+    seed: (lines) => editor.commands.setContent({ type: 'doc', content: lines.map(({ text, ...attrs }) => ({ type: 'line', attrs,
+      content: text.split(/(@\w+)/).filter(Boolean).map((part) => (part[0] === '@' ? { type: 'mention', attrs: { id: `id-${part.slice(1)}`, label: part.slice(1) } } : { type: 'text', text: part })) })) }),
+    /** The names in the open list, the chosen one with a star. Null if it is closed. */
+    list: () => { const el = document.querySelector('ul.mentions'); return el && !el.hidden ? [...el.children].map((li) => li.textContent + (li.getAttribute('aria-selected') === 'true' ? '*' : '')) : null },
+    mentioned: () => mentionsOf(binding.ytext),
+    mentionedIn: (row) => mentionsIn(toBytes(row)),
     /**
      * What was written since the last time, as one row, or null. Not in the middle of a composition: nobody
      * else needs to see "nihao" become 你好, or could delete it and bring it back with undo.
      */
     take() { if (binding.waiting) return null; const row = out.length ? toText(Y.mergeUpdates(out)) : null; out = []; return row },
     receive(row) { const t = performance.now(); binding.receive(toBytes(row), 'row'); if (timed) document.body.offsetHeight; spent.receive.push(performance.now() - t) },
-    lines: () => editor.state.doc.content.content.map((l) => ({ ...l.attrs, text: l.textContent })),
-    texts: () => editor.state.doc.content.content.map((l) => l.textContent),
-    /** kind|indent|text with marks, one per line */
-    shape: () => editor.state.doc.content.content.map((l) => `${l.attrs.kind}${l.attrs.indent || ''}${l.attrs.checked ? '!' : ''}|${l.content.content.map((n) => (n.marks.length ? `<${n.marks.map((m) => m.type.name + (m.attrs.href ? `=${m.attrs.href}` : '')).sort().join('+')}:${n.text}>` : n.text)).join('')}`),
+    lines: () => editor.state.doc.content.content.map((l) => ({ ...l.attrs, text: placed(l).text })),
+    texts: () => editor.state.doc.content.content.map((l) => placed(l).text),
+    /** kind|indent|text with marks, one per line; a mention as [@Ann] */
+    shape: () => editor.state.doc.content.content.map((l) => `${l.attrs.kind}${l.attrs.indent || ''}${l.attrs.checked ? '!' : ''}|${l.content.content.map((n) => (n.marks.length ? `<${n.marks.map((m) => m.type.name + (m.attrs.href ? `=${m.attrs.href}` : '')).sort().join('+')}:${n.isText ? n.text : `[${shown(n)}]`}>` : n.isText ? n.text : `[${shown(n)}]`)).join('')}`),
     json: () => JSON.stringify(editor.getJSON()),
     /** Where the editor, Yjs and the page itself disagree. */
     problems() {
@@ -50,7 +60,7 @@ window.start = ({ rows = [], id, hold = true, timed = false } = {}) => {
     },
     find(word, end = false) {
       let at
-      editor.state.doc.descendants((node, pos) => { if (at === undefined && node.isTextblock) { const i = node.textContent.indexOf(word); if (i >= 0) at = pos + 1 + i + (end ? word.length : 0) } })
+      editor.state.doc.descendants((node, pos) => { if (at === undefined && node.isTextblock) { const { text, from, to } = placed(node); const i = text.indexOf(word); if (i >= 0) at = pos + 1 + (end ? to[i + word.length - 1] : from[i]) } })
       if (at === undefined) throw new Error(`no "${word}" in ${JSON.stringify(app.texts())}`)
       return at
     },
@@ -72,7 +82,7 @@ window.start = ({ rows = [], id, hold = true, timed = false } = {}) => {
     /** The selection as text around it, from the editor and from the browser. */
     where() {
       const { anchor, head, from, to } = editor.state.selection
-      const all = (a, b) => editor.state.doc.textBetween(a, b, '\n')
+      const all = (a, b) => editor.state.doc.textBetween(a, b, '\n', shown)
       const dom = getSelection()
       const at = dom.rangeCount && document.getElementById('editor').contains(dom.anchorNode)
         ? [editor.view.posAtDOM(dom.anchorNode, dom.anchorOffset), editor.view.posAtDOM(dom.focusNode, dom.focusOffset)] : null

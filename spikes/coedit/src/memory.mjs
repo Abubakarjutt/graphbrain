@@ -52,7 +52,7 @@ async function editApart(clients, edits) {
   }
 }
 
-async function run(Layout, { group = Layout.layout, name, seed, edits, once, never, together, attrs, oneOf }) {
+async function run(Layout, { group = Layout.layout, name, seed, edits, once, never, together, beside, attrs, oneOf }) {
   const start = await seedRow(seed, Layout)
   const clients = Object.keys(edits).map((n) => new Layout(n, { rows: start }))
   await sleep(20)
@@ -101,6 +101,7 @@ async function run(Layout, { group = Layout.layout, name, seed, edits, once, nev
   problems.push(...textProblems(first.text(), { once, never }))
   if (together && !problems.length && !first.text().split('\n').some((line) => together.every((w) => line.includes(w))))
     problems.push(`in the wrong place: ${together} are not in one line`)
+  if (beside && !first.text().includes(beside)) problems.push(`not there: ${beside}`)
   for (const [word, want] of Object.entries(attrs ?? {}))
     for (const [key, value] of Object.entries(want))
       if (first.attrs(word)[key] !== value) problems.push(`${word} has ${key} ${first.attrs(word)[key]}`)
@@ -231,7 +232,7 @@ async function reading() {
 
 const ONLY = process.env.ONLY // one layout, without writing results
 for (const Layout of [Client, FlatClient, TextClient].filter((l) => !ONLY || l.layout === ONLY))
-  for (const s of scenarios) if (!s.flat || Layout !== Client) await run(Layout, s)
+  for (const s of scenarios) if ((!s.flat || Layout !== Client) && (!s.mention || Layout === TextClient)) await run(Layout, s)
 if (ONLY) process.exit(results.some((r) => !r.pass) ? 1 : 0)
 // Other ways to perform Enter, on flat lines.
 const plain = PLAIN.flatMap((line) => line.text.split(' '))

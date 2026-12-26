@@ -1,6 +1,6 @@
 // Edits made at the same time by people who cannot see each other's, for every layout.
 // Every word is unique, so `once` and `never` catch lost, doubled and undeleted text. `together` are
-// words that must end up in one line, `ticked` and `attrs` what must be true of a line.
+// words that must end up in one line, `beside` a text that must be there as it is, `ticked` and `attrs` what must be true of a line.
 const lines = (kind, ...texts) => texts.map((text) => ({ kind, text }))
 export const PLAIN = lines('text', 'alpha bravo charlie delta echo foxtrot', 'golf hotel india')
 export const CODE = PLAIN.map((line) => ({ ...line, kind: 'code' }))
@@ -12,6 +12,8 @@ const plain = words('alpha bravo charlie delta echo foxtrot golf hotel india')
 const except = (all, ...out) => all.filter((w) => !out.includes(w))
 const list = ['one', 'two', 'three']
 const tasks = ['milk', 'eggs', 'bread']
+const NAMED = lines('text', 'alpha @Ann bravo', '@Bob charlie', 'delta @Cid')
+const named = ['alpha', '@Ann', 'bravo', '@Bob', 'charlie', 'delta', '@Cid']
 const typing = (word, text) => (c) => c.typeAfter(word, text)
 const both = (edit) => ({ A: [edit], B: [edit] })
 
@@ -104,6 +106,27 @@ export const scenarios = [
   { name: 'new: making a line code while somebody types and makes bold in it', seed: PLAIN, flat: true,
     edits: { A: [(c) => c.setAttrs('hotel', () => ({ kind: 'code' }))], B: [typing('hotel', ' zulu'), (c) => c.select('golf').toggleBold()] },
     once: [...plain, 'zulu'], together: ['hotel', 'zulu'], attrs: { hotel: { kind: 'code' } } },
+
+  // --- new in Task 1e: beside a mention, which only the one text knows (`mention`)
+  ...[
+    { name: 'typing right behind a mention somebody deletes', edits: { A: [(c) => c.remove('@Ann')], B: [typing('@Ann', 'zulu')] }, once: [...except(named, '@Ann'), 'zulu'], never: ['@Ann'], together: ['alpha', 'zulu', 'bravo'] },
+    { name: 'typing right before a mention somebody deletes', edits: { A: [(c) => c.remove('@Bob')], B: [(c) => c.typeBefore('@Bob', 'zulu')] }, once: [...except(named, '@Bob'), 'zulu'], never: ['@Bob'], together: ['zulu', 'charlie'] },
+    { name: 'typing on both sides of a mention', edits: { A: [(c) => c.typeBefore('@Ann', 'yankee')], B: [typing('@Ann', 'zulu')] }, once: [...named, 'yankee', 'zulu'], beside: 'yankee@Annzulu' },
+    { name: 'both delete the same mention', edits: both((c) => c.remove('@Ann')), once: except(named, '@Ann'), never: ['@Ann'] },
+    { name: 'overlapping deletions that share a mention', edits: { A: [(c) => c.remove('alpha', '@Ann')], B: [(c) => c.remove('@Ann', '@Bob')] }, once: ['charlie', 'delta', '@Cid'], never: ['alpha', '@Ann', 'bravo', '@Bob'] },
+    { name: 'mentioning inside a range somebody deletes', edits: { A: [(c) => c.remove('alpha', 'bravo')], B: [(c) => c.mention('@Ann', 'Zoe')] }, once: ['@Zoe', '@Bob', 'charlie'], never: ['alpha', '@Ann', 'bravo'] },
+    { name: 'both mention somebody at the same place', edits: { A: [(c) => c.mention('bravo', 'Yan')], B: [(c) => c.mention('bravo', 'Zoe')] }, once: [...named, '@Yan', '@Zoe'], together: ['bravo', '@Yan', '@Zoe'] },
+    { name: 'splitting right before a mention, typing right behind it', edits: { A: [(c) => c.enterBefore('@Ann')], B: [typing('@Ann', 'zulu')] }, once: [...named, 'zulu'], beside: '@Annzulu bravo' },
+    { name: 'splitting right behind a mention, typing right before it', edits: { A: [(c) => c.enter('@Ann')], B: [(c) => c.typeBefore('@Ann', 'zulu')] }, once: [...named, 'zulu'], beside: 'zulu@Ann', together: ['alpha', '@Ann'] },
+    { name: 'one splits before a mention, one behind it', edits: { A: [(c) => c.enterBefore('@Ann')], B: [(c) => c.enter('@Ann')] }, once: named },
+    { name: 'splitting beside a mention somebody deletes', edits: { A: [(c) => c.enter('@Ann')], B: [(c) => c.remove('@Ann')] }, once: except(named, '@Ann'), never: ['@Ann'] },
+    { name: 'joining a line that begins with a mention, typing behind it', edits: { A: [(c) => c.join('@Bob')], B: [typing('@Bob', 'zulu')] }, once: [...named, 'zulu'], beside: '@Bobzulu', together: ['bravo', 'zulu', 'charlie'] },
+    { name: 'joining a line that begins with a mention somebody deletes', edits: { A: [(c) => c.join('@Bob')], B: [(c) => c.remove('@Bob')] }, once: except(named, '@Bob'), never: ['@Bob'], together: ['bravo', 'charlie'] },
+    { name: 'deleting a line whole while somebody mentions in it', edits: { A: [(c) => c.removeBlock('charlie')], B: [(c) => c.mention('charlie', 'Zoe')] }, once: ['alpha', '@Ann', '@Zoe', '@Cid'], never: ['charlie', '@Bob'] },
+    { name: 'bold over a mention, italic over part of it, and typing behind it', edits: { A: [(c) => c.select('alpha', '@Ann').toggleBold()], B: [(c) => c.select('@Ann', 'bravo').toggleItalic()], C: [typing('@Ann', 'zulu')] }, once: [...named, 'zulu'], beside: '@Annzulu' },
+    { name: 'making a line code while somebody mentions in it', edits: { A: [(c) => c.setAttrs('charlie', () => ({ kind: 'code' }))], B: [(c) => c.mention('charlie', 'Zoe')] }, once: [...named, '@Zoe'], together: ['charlie', '@Zoe'], attrs: { charlie: { kind: 'code' } } },
+    { name: 'three: a mention deleted, bold, and split', edits: { A: [(c) => c.remove('@Ann')], B: [(c) => c.select('alpha', 'charlie').toggleBold()], C: [(c) => c.enterBefore('@Ann')] }, once: except(named, '@Ann'), never: ['@Ann'] },
+  ].map((s) => ({ ...s, name: `mention: ${s.name}`, seed: NAMED, flat: true, mention: true })),
 
   // --- attributes of one line; the nested layout has no such attributes
   { name: 'attributes: indent, and make it a checklist item', flat: true, seed: LIST,

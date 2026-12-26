@@ -89,10 +89,11 @@ async function fuzz(Layout, seed, how) {
     const here = [...typed].filter((w) => count(c.text(), w) === 1)
     if (!here.length) return
     const word = pick(here)
-    const kinds = ['type', 'type', 'type', 'remove', 'enter', 'join', 'indent', 'kind', 'bold']
+    const kinds = ['type', 'type', 'type', 'remove', 'enter', 'join', 'indent', 'kind', 'bold', ...(Layout === TextClient ? ['mention', 'mention'] : [])]
     const kind = pick(kinds)
     if (kind === 'type') { const u = String.fromCharCode(0x4e00 + n++), w = `${u}${n}${u}`; // no shared letters at the ends, so a comparison of texts cannot shift the word
       typed.add(w); c.typeAfter(word, ` ${w}`) }
+    else if (kind === 'mention') { const u = String.fromCharCode(0x4e00 + n++), w = `${u}${n}${u}`; typed.add(w); c.mention(word, w) }
     else if (kind === 'remove') { removed.add(word); c.remove(word) }
     else if (kind === 'enter') c.enter(word)
     else if (kind === 'join') { if (c.block(word).pos > 0) c.join(word) }
@@ -169,7 +170,7 @@ async function sizes(Layout) {
   c.close()
 }
 
-for (const Layout of layouts) for (const s of scenarios) if (!s.flat || Layout !== Client) await tryCase(Layout, s)
+for (const Layout of layouts) for (const s of scenarios) if ((!s.flat || Layout !== Client) && (!s.mention || Layout === TextClient)) await tryCase(Layout, s)
 const FUZZ = Number(process.env.FUZZ ?? 500)
 for (const Layout of [FlatClient, TextClient]) for (const how of ['merge', 'keep', 'two'])
   for (let seed = 1; seed <= FUZZ; seed++)

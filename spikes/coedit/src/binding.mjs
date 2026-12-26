@@ -1,5 +1,6 @@
 // The binding: an editor whose document is a list of lines, kept as one Y.Text. A line ends in an
-// embed, a character of its own, called newline below. It holds only an id. The line's attributes are in
+// embed, a character of its own, called newline below. It holds only an id. A mention is an embed too, see
+// objects.mjs: one character in Yjs and one position in the editor. The line's attributes are in
 // a Y.Map beside the text, under that id. Attributes as formatting of a "\n" do not work: in Yjs
 // formatting also takes what somebody inserts right behind it at the same time, so ticking an item
 // ticked the one added after it. And a newline that is deleted and brought back is a copy: with the id
@@ -14,6 +15,7 @@ import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { ReplaceStep } from '@tiptap/pm/transform'
 import * as Y from 'yjs'
 import { Copies } from './copies.mjs'
+import { isLineEnd, isMention, mentionText } from './objects.mjs'
 
 export const LINE = { kind: 'text', indent: 0, checked: false }
 export const KINDS = ['text', 'heading', 'bullet', 'number', 'check', 'code']
@@ -29,6 +31,14 @@ const valid = {
 }
 const marksOf = (schema, attrs = {}) =>
   Object.entries(attrs).filter(([name, value]) => schema.marks[name] && value !== null).map(([name, value]) => schema.marks[name].create(value))
+/** What is inside a line: a piece of text, or an object. */
+const nodeOf = (schema, insert, attrs) => {
+  const marks = marksOf(schema, attrs)
+  if (typeof insert === 'string') return schema.text(insert, marks)
+  if (isMention(insert)) return schema.nodes.mention.create({ id: insert.m, label: mentionText(insert).slice(1) }, null, marks)
+  return schema.nodes.unknown.create({ data: insert instanceof Y.AbstractType ? insert.toJSON() : insert }, null, marks)
+}
+const objectOf = ({ type, attrs }) => (type.name === 'mention' ? { m: attrs.id, n: attrs.label } : attrs.data)
 const sorted = (attrs) => Object.fromEntries(Object.entries(attrs).sort(([a], [b]) => (a < b ? -1 : 1)))
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 
@@ -50,13 +60,17 @@ function lineAt(doc, index) {
   throw new RangeError(`index ${index} is not in the document`)
 }
 
-/** Every character of some lines, with what it carries. Characters of one run share the object. */
+/**
+ * Every character of some lines, with what it carries. Characters of one run share the object. The `ch` of
+ * an object in the text is only there to compare it by.
+ */
 function charsOf(doc, first, last) {
   const out = []
   for (let i = first; i <= last; i++) {
     const line = doc.child(i)
     line.forEach((node) => {
       const attrs = sorted(Object.fromEntries(node.marks.map((m) => [m.type.name, m.attrs])))
+      if (!node.isText) { const object = objectOf(node); return void out.push({ ch: `\0${JSON.stringify(object)}`, object, attrs }) }
       // A newline inside a line cannot be: it would be a line. `writeStep` has the editor redrawn.
       for (let j = 0; j < node.text.length; j++) out.push(node.text[j] === '\n' ? { ch: ' ', attrs, broken: true } : { ch: node.text[j], attrs })
     })
@@ -222,8 +236,8 @@ export class LineBinding {
         let [run, length] = [[], 0]
         for (; delta[n]?.insert !== undefined; n++) {
           const { insert, attributes: marks } = delta[n]
-          length += insert.length ?? 1
-          if (typeof insert === 'string') run.push(schema.text(insert, marksOf(schema, marks)))
+          length += typeof insert === 'string' ? insert.length : 1
+          if (!isLineEnd(insert)) run.push(nodeOf(schema, insert, marks))
           else { lines.push(type.create(this.#attrs(insert.l), Fragment.from(run))); ids.push(insert.l); run = [] }
         }
         n--
@@ -270,7 +284,7 @@ export class LineBinding {
     let run = []
     const end = (id) => { lines.push(schema.nodes.line.create(this.#attrs(id), Fragment.from(run))); run = [] }
     for (const { insert, attributes } of this.ytext.toDelta())
-      if (typeof insert === 'string') run.push(schema.text(insert, marksOf(schema, attributes)))
+      if (!isLineEnd(insert)) run.push(nodeOf(schema, insert, attributes))
       else { end(insert.l); ends.push(insert.l) }
     const open = run.length > 0 || !lines.length
     if (open) end()
@@ -347,7 +361,7 @@ export class LineBinding {
     const composing = Boolean(this.editor.view.composing || this.timer)
     this.undo.captureTimeout = composing && this.composedBefore ? Infinity : 500
     this.composedBefore = composing
-    if (own.some((tr) => tr.getMeta('paste'))) this.undo.stopCapturing()
+    if (own.some((tr) => tr.getMeta('paste') || tr.getMeta('ownStep'))) this.undo.stopCapturing()
     this.broken = false
     this.changed = []
     let formatting
@@ -401,7 +415,8 @@ export class LineBinding {
       for (let i = 0, end; i < chars.length; i = end) { // in runs, so that a word stays in one piece
         end = i + 1
         if (chars[i].ch === '\n') { this.#newline(base + at + i, line++, chars[i].attrs); continue }
-        for (; end < chars.length && chars[end].ch !== '\n' && same(chars[end].attrs, chars[i].attrs); end++);
+        if (chars[i].object !== undefined) { ytext.insertEmbed(base + at + i, chars[i].object, { ...chars[i].attrs }); continue }
+        for (; end < chars.length && chars[end].ch !== '\n' && chars[end].object === undefined && same(chars[end].attrs, chars[i].attrs); end++);
         ytext.insert(base + at + i, chars.slice(i, end).map((c) => c.ch).join(''), { ...chars[i].attrs })
       }
       old = [...old.slice(0, at), ...chars, ...old.slice(at)]
@@ -454,7 +469,8 @@ export class LineBinding {
       run = { from: i, to: i + 1, change }
     })
     format()
-    if (now.some((c) => c.broken)) this.broken = true
+    // Also if something changed in a way that is not written here, such as the name in a mention.
+    if (now.some((c, i) => c.broken || c.ch !== old[i].ch)) this.broken = true
   }
 }
 

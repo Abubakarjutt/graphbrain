@@ -32,7 +32,7 @@ class Room {
         do: (f, arg) => page.evaluate(f, arg), call: (name, ...args) => page.evaluate(([n, a]) => app[n](...a), [name, args]) }
       await p.do((o) => start(o), { ...options, rows: room.rows, id: options.id?.[i] })
       if (i === 0 && seed) {
-        await p.do((lines) => app.editor.commands.setContent({ type: 'doc', content: lines.map(({ text, ...attrs }) => ({ type: 'line', attrs, ...(text ? { content: [{ type: 'text', text }] } : {}) })) }), seed)
+        await p.do((lines) => app.seed(lines), seed)
         await p.do(() => app.binding.undo.clear())
         room.rows.push(await p.call('take'))
       }
@@ -586,6 +586,178 @@ async function formatting() {
   }, [one, 'text8|echo! foxtrot golf hotel', three])
 }
 
+// --- 9. mentions -------------------------------------------------------------------------------
+async function mentions() {
+  const G = '9 mentions'
+  const Z = 'ControlOrMeta+z', R = 'ControlOrMeta+Shift+z'
+  const M = L('text', 'alpha @Ann bravo', '@Bob charlie', 'delta @Cid')
+  const [one, two, three] = ['text|alpha [@Ann] bravo', 'text|[@Bob] charlie', 'text|delta [@Cid]']
+  const soon = () => sleep(30)
+  /** Keys in A, then what everybody must have. */
+  const keys = (name, seed, run, want, options) => test(G, name, seed, async (room, is) => { await run(room.a, room, is); await soon(); if (want) { await room.settle(); is('lines', await room.a.call('shape'), want) } }, options)
+  const [p1, p2, p3] = PLAIN.map((l) => `text|${l.text}`)
+
+  // The list, with the keyboard only.
+  await keys('@an, Enter, and typing on', PLAIN, async (a, _, is) => {
+    await a.call('caret', 'juliet'); await a.type(' @an'); await soon()
+    is('list', await a.call('list'), ['Ann*', 'Änne Öst']); await a.key('Enter'); is('closed', await a.call('list'), null); await a.type('x')
+    is('cursor', (await a.call('where')).browserAgrees, true); is('mentioned', await a.call('mentioned'), ['id-Ann'])
+  }, [p1, p2, 'text|india juliet [@Ann] x'])
+  await keys('arrows down and round, and Tab', PLAIN, async (a, _, is) => {
+    await a.call('caret', 'juliet'); await a.type(' @'); await soon(); is('list', await a.call('list'), ['Ann*', 'Bob Baker', 'Änne Öst'])
+    await a.key('ArrowUp'); is('round', await a.call('list'), ['Ann', 'Bob Baker', 'Änne Öst*']); await a.key('ArrowDown'); await a.key('ArrowDown'); await a.key('Tab')
+  }, [p1, p2, 'text|india juliet [@Bob Baker] '])
+  await keys('by the second name', PLAIN, async (a) => { await a.call('caret', 'juliet'); await a.type(' @ba'); await soon(); await a.key('Enter') }, [p1, p2, 'text|india juliet [@Bob Baker] '])
+  await keys('Escape closes it, and Enter is Enter again', PLAIN, async (a, _, is) => { await a.call('caret', 'juliet'); await a.type(' @an'); await soon(); await a.key('Escape'); is('list', await a.call('list'), null); await a.key('Enter'); await a.type('x') }, [p1, p2, 'text|india juliet @an', 'text|x'])
+  await keys('nobody of that name: Enter is Enter', PLAIN, async (a) => { await a.call('caret', 'juliet'); await a.type(' @zz'); await soon(); await a.key('Enter'); await a.type('x') }, [p1, p2, 'text|india juliet @zz', 'text|x'])
+  await keys('in front of a space: no second one', PLAIN, async (a) => { await a.call('caret', 'golf'); await a.type(' @an'); await soon(); await a.key('Enter'); await a.type('x') }, [p1, 'text|echo foxtrot golf [@Ann] xhotel', p3])
+  await keys('at the start of a line, in an empty item, twice in a row', L('check', 'milk', ''), async (a) => {
+    await a.call('caret', 'milk', false); await a.type('@an'); await soon(); await a.key('Enter')
+    await a.call('caret', 'milk'); await a.key('ArrowDown'); for (const q of ['@an', '@bo']) { await a.type(q); await soon(); await a.key('Enter') }
+  }, ['check|[@Ann] milk', 'check|[@Ann] [@Bob Baker] '])
+  await keys('in bold text the mention is bold', PLAIN, async (a) => { await a.call('select', 'juliet'); await a.key('ControlOrMeta+b'); await a.call('caret', 'juliet'); await a.type(' @an'); await soon(); await a.key('Enter'); await a.type('x') }, [p1, p2, 'text|india <bold:juliet ><bold:[@Ann]><bold: x>'])
+  await keys('no list in an e-mail address or in code', [...PLAIN, ...L('code', 'kilo')], async (a, _, is) => {
+    await a.call('caret', 'juliet'); await a.type(' me@an'); await soon(); is('address', await a.call('list'), null)
+    await a.call('caret', 'kilo'); await a.type(' @an'); await soon(); is('code', await a.call('list'), null)
+  }, [p1, p2, 'text|india juliet me@an', 'code|kilo @an'])
+  await keys('a click in the list', PLAIN, async (a) => { await a.call('caret', 'juliet'); await a.type(' @'); await soon(); await a.page.locator('ul.mentions li').nth(1).click(); await a.type('x') }, [p1, p2, 'text|india juliet [@Bob Baker] x'])
+  const open = (name, f, arg, want, still = true) => keys(`the list is open, and somebody: ${name}`, PLAIN, async (a, room, is) => {
+    await a.call('caret', 'golf'); await a.type(' @an'); await room.sync(a); await room.sync(room.b); await room.fromB(f, arg); await soon()
+    is('open', await a.call('list') !== null, still)
+    if (still) { await a.key('Enter'); await a.type('x') }
+  }, want)
+  await open('types before it', ...type('echo', ' zulu'), [p1, 'text|echo zulu foxtrot golf [@Ann] xhotel', p3])
+  await open('presses Enter before it', () => { app.caret('echo'); app.editor.commands.splitLine() }, null, [p1, 'text|echo', 'text| foxtrot golf [@Ann] xhotel', p3])
+  await open('presses Enter behind it', () => { app.caret('@an'); app.editor.commands.splitLine() }, null, [p1, 'text|echo foxtrot golf [@Ann] x', 'text| hotel', p3])
+  await open('types right behind it', ...type('@an', 'zulu'), [p1, 'text|echo foxtrot golf [@Ann] xzulu hotel', p3])
+  await open('adds a letter in it, so that it is nobody', ...type('@a', 'x'), [p1, 'text|echo foxtrot golf @axn hotel', p3], false)
+  await open('deletes it', () => { app.select('@an'); app.editor.commands.deleteSelection() }, null, [p1, 'text|echo foxtrot golf  hotel', p3], false)
+
+  // Keys beside a mention.
+  await keys('Backspace behind it, Delete before it: gone whole', M, async (a) => { await a.call('caret', '@Ann'); await a.key('Backspace'); await a.call('caret', '@Bob', false); await a.key('Delete') }, ['text|alpha  bravo', 'text| charlie', three])
+  await keys('Backspace and Delete of the letters beside it leave it', M, async (a) => { await a.call('caret', 'alpha '); await a.key('Backspace'); await a.call('caret', '@Ann'); await a.key('Delete') }, ['text|alpha[@Ann]bravo', two, three])
+  await keys('one arrow key goes over it, both ways', M, async (a, _, is) => {
+    await a.call('caret', 'alpha '); await a.key('ArrowRight'); await a.type('1'); await a.key('ArrowLeft'); await a.key('ArrowLeft'); await a.type('2')
+    is('cursor', (await a.call('where')).browserAgrees, true)
+  }, ['text|alpha 2[@Ann]1 bravo', two, three])
+  await keys('Shift and an arrow select it, and typing replaces it', M, async (a) => { await a.call('caret', 'alpha '); await a.key('Shift+ArrowRight'); await a.type('x') }, ['text|alpha x bravo', two, three])
+  await keys('typing before one that starts a line, behind one that ends it, and beside a lone one', [...M, ...L('text', '@Dan')], async (a) => {
+    await a.call('caret', '@Bob', false); await a.type('x '); await a.call('caret', '@Cid'); await a.type(' y'); await a.call('caret', '@Dan', false); await a.type('1'); await a.call('caret', '@Dan'); await a.type('2')
+  }, [one, 'text|x [@Bob] charlie', 'text|delta [@Cid] y', 'text|1[@Dan]2'])
+  await keys('typing between two that touch', L('text', '@Ann@Bob'), async (a) => { await a.call('caret', '@Ann'); await a.type('x') }, ['text|[@Ann]x[@Bob]'])
+  await keys('Enter right before and right behind it', M, async (a) => { await a.call('caret', '@Ann', false); await a.key('Enter'); await a.call('caret', '@Ann'); await a.key('Enter') }, ['text|alpha ', 'text|[@Ann]', 'text| bravo', two, three])
+  await keys('Backspace at the start of a line that begins with one, Delete at the end of one that ends with one', [...M, ...L('text', 'echo')], async (a) => { await a.call('caret', '@Bob', false); await a.key('Backspace'); await a.call('caret', '@Cid'); await a.key('Delete') }, ['text|alpha [@Ann] bravo[@Bob] charlie', 'text|delta [@Cid]echo'])
+  await keys('Shift-Tab in code that begins with one leaves it', L('code', '@Ann  x'), async (a) => { await a.call('caret', 'x'); await a.key('Shift+Tab') }, ['code|[@Ann]  x'])
+  await keys('bold over one with keys, also on for somebody who types behind it', M, async (a, room) => { await a.call('select', 'alpha', 'bravo'); await a.key('ControlOrMeta+b'); await room.b.do(...type('@Ann', 'zulu')) }, ['text|<bold:alpha ><bold:[@Ann]><bold:zulu bravo>', two, three])
+  await keys('a click on it, then typing, loses nothing', M, async (a) => { await a.page.locator('[data-type=mention]').first().click(); await a.type('x') }, null)
+
+  // WebKit copies what follows into the line above, and the editor reads it from the page again.
+  for (const [how, last] of [['typing', 'x'], ['Backspace', '']]) await keys(`${how} over the end of the line before: a mention of somebody who has left stays one`, L('text', 'alpha', 'bravo @Zed charlie', 'delta'), async (a, room, is) => {
+    const before = await a.do(() => app.doc.store.clients.get(app.doc.clientID).at(-1).id.clock)
+    await a.call('select', 'pha', 'bra'); if (last) await a.page.keyboard.insertText(last); else await a.key('Backspace')
+    await room.b.do(...type('charlie', ' zulu'))
+    is('written', await a.do((n) => app.doc.store.clients.get(app.doc.clientID).filter((s) => s.id.clock > n && !s.deleted && s.content.str).map((s) => s.content.str).join(''), before), last)
+  }, [`text|al${last}vo [@Zed] charlie zulu`, 'text|delta'])
+
+  await keys('the same with an object from a newer app', L('text', 'alpha', 'bravo charlie'), async (a, room, is) => {
+    await room.b.do(() => { app.doc.transact(() => { app.binding.ytext.insertEmbed(11, { x: '"<b>' }) }, 'newer') }); await room.sync(room.b); await room.sync(a)
+    await a.call('select', 'pha', 'bra'); await a.page.keyboard.insertText('x'); await room.settle()
+    is('in Yjs', await room.b.do(() => app.binding.ytext.toDelta().map((x) => x.insert).filter((x) => typeof x !== 'string' && !x.l)), [{ x: '"<b>' }])
+  }, ['text|alxvo[[...]] charlie'])
+
+  // Undo.
+  await keys('undo of a choice gives the letters back, redo the mention', PLAIN, async (a, room, is) => {
+    await a.call('caret', 'juliet'); await a.type(' @an'); await soon(); await a.key('Enter'); await room.fromB(...type('india', ' zulu')); await a.key(Z); await soon()
+    is('undone', (await a.call('shape'))[2], 'text|india zulu juliet @an'); await a.key(R); await soon()
+  }, [p1, p2, 'text|india zulu juliet [@Ann] '])
+  await keys('undo of its deletion, somebody typed beside it', M, async (a, room) => { await a.call('caret', '@Ann'); await a.key('Backspace'); await room.fromB(...type('alpha', ' zulu')); await a.key(Z) }, ['text|alpha zulu [@Ann] bravo', two, three])
+  await keys('both delete it unseen and both undo unseen: there once', M, async (a, room) => {
+    for (const p of [a, room.b]) { await p.call('caret', '@Ann'); await p.key('Backspace') }
+    await room.settle()
+    for (const p of [a, room.b]) await p.key(Z)
+    await soon()
+  }, [one, two, three])
+  await keys('the cursor put behind an old @, an undone choice and a pasted @ open no list; typing on does', L('text', 'one ', 'two '), async (a, room, is) => {
+    await room.b.do(() => { for (const [w, t] of [['one ', '@'], ['two ', '@an']]) { app.caret(w); app.editor.commands.insertContent({ type: 'text', text: t }) } }); await room.sync(room.b); await room.sync(a)
+    await a.call('caret', 'two @an'); await soon(); is('cursor', await a.call('list'), null); await a.call('caret', 'one @'); await soon(); is('cursor, other', await a.call('list'), null)
+    await room.fromB(...type('two', ' zulu')); await soon(); is('remote', await a.call('list'), null)
+    await a.type('b'); await soon(); is('typed', await a.call('list'), ['Bob Baker*']); await a.call('caret', '@an'); await soon(); is('from an open one to another', await a.call('list'), null)
+    await a.call('caret', 'one @b'); await a.key('Enter'); await a.type('x'); await a.call('paste', { 'text/plain': ' @' }); await soon(); is('pasted', await a.call('list'), null)
+  }, null)
+
+  // Somebody else's edits beside it.
+  const beside = (name, at, f, arg, want) => keys(`the cursor is ${at[1] ? 'behind' : 'before'} it, and somebody ${name}`, M, async (a, room, is) => { await a.call('caret', ...at); await room.fromB(f, arg); is('cursor', (await a.call('where')).browserAgrees, true); await a.type('X') }, want)
+  const gone = [() => { app.select('@Ann'); app.editor.commands.deleteSelection() }, null]
+  await beside('deletes it', ['@Ann', true], ...gone, ['text|alpha X bravo', two, three])
+  await beside('deletes it', ['@Ann', false], ...gone, ['text|alpha X bravo', two, three])
+  await beside('types at the same place', ['@Ann', true], ...type('@Ann', 'zulu'), ['text|alpha [@Ann]Xzulu bravo', two, three])
+  await beside('types behind it', ['@Ann', false], ...type('@Ann', 'zulu'), ['text|alpha X[@Ann]zulu bravo', two, three])
+  await beside('presses Enter behind it', ['@Ann', true], () => { app.caret('@Ann'); app.editor.commands.splitLine() }, null, ['text|alpha [@Ann]X', 'text| bravo', two, three])
+  await beside('joins its line to the one before', ['@Bob', true], () => { app.caret('@Bob', false); app.editor.commands.joinLine() }, null, ['text|alpha [@Ann] bravo[@Bob]X charlie', three])
+  await keys('both choose somebody at the same place, unseen', PLAIN, async (a, room) => {
+    for (const [p, q] of [[a, ' @ann'], [room.b, ' @bob']]) { await p.call('caret', 'juliet'); await p.type(q); await soon(); await p.key('Enter') }
+    await room.settle(); const line = (await a.call('shape'))[2]
+    if (count(line, '[@Ann]') !== 1 || count(line, '[@Bob Baker]') !== 1) throw new Error(line)
+  })
+  await keys('one deletes the line while the other mentions somebody in it: the mention stays', PLAIN, async (a, room) => {
+    await a.do(() => { const { doc, tr } = app.editor.state; app.editor.view.dispatch(tr.delete(doc.child(0).nodeSize, doc.child(0).nodeSize + doc.child(1).nodeSize)) })
+    await room.b.call('caret', 'golf'); await room.b.type(' @an'); await soon(); await room.b.key('Enter'); await room.settle()
+    const all = (await a.call('shape')).join('\n'); if (count(all, '[@Ann]') !== 1) throw new Error(all)
+  })
+
+  // Composing.
+  const ime = { browsers: ['chromium'] }
+  const compose = async (p, text) => { await p.cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }); await sleep(15) }
+  const places = { 'right behind it': ['@Ann', true, 'text|alpha [@Ann]你好'], 'right before it': ['@Ann', false, 'text|alpha 你好[@Ann]'] }
+  for (const [where, [word, end, want]] of Object.entries(places)) for (const [what, f, arg, line] of [
+    ['types elsewhere', ...type('bravo', ' zulu'), `${want} bravo zulu`], ['types on its other side', ...type(end ? 'alpha ' : '@Ann', 'zulu'), end ? 'text|alpha zulu[@Ann]你好 bravo' : 'text|alpha 你好[@Ann]zulu bravo'],
+    ['deletes it', ...gone, 'text|alpha 你好 bravo'], ['presses Enter before its line\'s end', () => { app.caret('bravo'); app.editor.commands.splitLine() }, null, `${want} bravo`]])
+    await keys(`composing ${where}, and somebody ${what}`, M, async (a, room, is) => {
+      await a.call('caret', word, end); for (const t of ['n', 'ni', 'nihao']) { await compose(a, t); if (t === 'ni') await room.fromB(f, arg) }
+      await a.cdp.send('Input.insertText', { text: '你好' }); await sleep(150); await room.settle(); is('line', (await room.b.call('shape'))[0], line)
+    }, null, ime)
+  for (const [name, seed, at, want] of [['at the start of a line, before one', M, ['@Bob', false], [one, 'text|你好[@Bob] charlie', three]], ['at the end of a line, behind one', M, ['@Cid', true], [one, two, 'text|delta [@Cid]你好']], ['between two that touch', L('text', '@Ann@Bob'), ['@Ann', true], ['text|[@Ann]你好[@Bob]']]])
+    await keys(`composing ${name}`, seed, async (a) => { await a.call('caret', ...at); for (const t of ['n', 'nihao']) await compose(a, t); await a.cdp.send('Input.insertText', { text: '你好' }); await sleep(150) }, want, ime)
+  await keys('a name that is composed: the list follows, Enter chooses', PLAIN, async (a, room, is) => {
+    await a.do(() => { app.people.push({ id: 'id-an', name: '安娜' }) }); await a.call('caret', 'juliet'); await a.type(' @')
+    for (const t of ['a', 'an']) await compose(a, t)
+    await room.fromB(...type('india', ' zulu')); await a.cdp.send('Input.insertText', { text: '安' }); await sleep(150)
+    is('list', await a.call('list'), ['安娜*']); await a.key('Enter')
+  }, [p1, p2, 'text|india zulu juliet [@安娜] '], ime)
+
+  // Copy and paste. A, who pastes, may mention Ann, Bob Baker and Änne Öst.
+  await keys('copied in this editor and pasted: still mentions, with their bold', L('text', 'alpha @Ann bravo', '@Ann x', ''), async (a, _, is) => {
+    await a.call('select', 'alpha', '@Ann'); await a.key('ControlOrMeta+b'); await a.do(() => { app.editor.commands.setTextSelection({ from: 1, to: app.find(' x') }) })
+    const data = await a.call('copy'); is('as text', data['text/plain'].split(/\n+/), ['alpha @Ann bravo', '@Ann'])
+    await a.do(() => { app.editor.commands.setTextSelection(app.editor.state.doc.content.size - 1) }); await a.call('paste', data)
+  }, ['text|<bold:alpha ><bold:[@Ann]> bravo', 'text|[@Ann] x', 'text|<bold:alpha ><bold:[@Ann]> bravo', 'text|[@Ann]'])
+  await keys('one mention alone, copied into the middle of a word', L('text', 'alpha @Ann bravo'), async (a) => { await a.call('select', '@Ann'); const data = await a.call('copy'); await a.call('caret', 'bra'); await a.call('paste', data); await a.type('x') }, ['text|alpha [@Ann] bra[@Ann]xvo'])
+  await keys('one mention pasted over another', L('text', 'alpha @Ann bravo', '@Bob'), async (a) => { await a.do(() => { app.people.push({ id: 'id-Bob', name: 'Bob' }); app.people.splice(1, 1) }); await a.call('select', '@Bob'); const data = await a.call('copy'); await a.call('select', '@Ann'); await a.call('paste', data) }, ['text|alpha [@Bob] bravo', 'text|[@Bob]'])
+  await keys('a copy of somebody who may not be mentioned here becomes text', L('text', 'alpha @Eve bravo', ''), async (a) => { await a.call('select', 'alpha', 'bravo'); const data = await a.call('copy'); await a.do(() => { app.editor.commands.setTextSelection(app.editor.state.doc.content.size - 1) }); await a.call('paste', data) }, ['text|alpha [@Eve] bravo', 'text|alpha @Eve bravo'])
+  const foreign = (name, source, want) => keys(`foreign: ${name}`, L('text', 'one', '', 'two'), async (a, _, is) => {
+    await a.call('caret', 'one'); await a.key('ArrowDown'); await soon(); await a.call('paste', { 'text/html': source, 'text/plain': 'plain' })
+    is('mentioned', await a.call('mentioned'), want.join('').includes('[@Ann]') ? ['id-Ann'] : []); is('script', await a.do(() => window.hacked ?? null), null)
+  }, ['text|one', ...want, 'text|two'])
+  const span = (id, inner, label = 'Ann') => `<span data-type="mention" data-id="${id}" data-label="${label}" data-mention-suggestion-char="@">${inner}</span>`
+  await foreign('an unknown id is text', `<p>hi ${span('id-Eve', '@Ann')} there</p>`, ['text|hi @Ann there'])
+  await foreign('a known id gets its own name, not the one shown', `<p>hi ${span('id-Ann', '@The Boss', 'The Boss')} there</p>`, ['text|hi [@Ann] there'])
+  await foreign('in pieces: one mention, one text', `<p>${span('id-Ann', '<b>@</b><i>An</i>n')} ${span('id-Eve', '<b>@</b><i>Ev</i>e')}</p>`, ['text|[@Ann] <bold:@><italic:Ev>e'])
+  await foreign('marked as if copied from this editor', `<p data-kind="text" data-pm-slice="1 1 []">hi ${span('id-Eve', '@Ann')}</p>`, ['text|hi @Ann'])
+  await foreign('no id, an empty one, another element, a script in the name', `<p><span data-type="mention">@Ann</span> ${span('', '@Bob')} <a data-type="mention" data-id="id-Ann">@Ann</a> ${span('id-Eve', '&lt;img src=x onerror=hacked=1&gt;<img src=x onerror="hacked=1">')}</p>`, ['text|@Ann @Bob @Ann <img src=x onerror=hacked=1>'])
+  await foreign('in a list and in code', `<ul><li>${span('id-Ann', '@Ann')}</li></ul><pre>${span('id-Ann', '@Ann')} x</pre>`, ['bullet|[@Ann]', 'code|@Ann x'])
+  await foreign('an imitated object of a newer app', `<p>a <span data-unknown='{"m":"id-Eve"}'>b</span></p>`, ['text|a b'])
+  await keys('plain text that looks like one stays text; pasted into code too', [...L('text', 'one'), ...L('code', 'two')], async (a) => {
+    await a.call('caret', 'one'); await a.call('paste', { 'text/plain': ' @Ann.' }); await a.call('caret', 'two'); await a.call('paste', { 'text/html': span('id-Ann', '@Ann'), 'text/plain': ' @Ann' })
+  }, ['text|one @Ann.', 'code|two @Ann'])
+
+  // Objects this version does not know.
+  await keys('objects from a newer app are shown, stay, and do not end a line', PLAIN, async (a, room, is) => {
+    await room.b.do(() => { const { ytext } = app.binding; app.doc.transact(() => { ytext.insertEmbed(5, { x: 1, length: 9 }); ytext.insertEmbed(12, new app.Y.Map([['kind', 'chart']])) }, 'newer') })
+    await room.sync(room.b); await room.sync(a); await a.call('caret', 'charlie'); await a.type('!'); await sleep(550); await a.call('select', 'alpha', 'bravo'); await a.key('Backspace'); await a.key(Z); await soon(); await room.settle()
+    is('in Yjs', await room.b.do(() => { const d = app.binding.ytext.toDelta().map((x) => x.insert).filter((x) => typeof x !== 'string' && !x.l); return [d[0], d[1] instanceof app.Y.Map] }), [{ x: 1, length: 9 }, true])
+  }, ['text|alpha[[...]] bravo[[...]] charlie! delta', p2, p3])
+}
+
 // --- 7. random -----------------------------------------------------------------------------------
 function random(seed) { // mulberry32
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -603,10 +775,12 @@ async function fuzz(seed, withUndo) {
   const fresh = (n) => Array.from({ length: n }, () => String.fromCharCode(char++)).join('')
   const start = Array.from({ length: 5 }, () => ({ kind: of(['text', 'bullet', 'check', 'code']), text: fresh(6) }))
   const room = await Room.open(browser, start, 3, { id: [1, 2, 3].map(() => 1 + int(1e9)) })
+  for (const p of room.people) await p.do(() => { app.people.length = 0 })
+  let chosen = 0
   const removed = new Set(), restored = new Map(), log = [] // restored: who ever brought it back with undo or redo
   const chars = async (p) => { const all = new Map(); for (const c of (await texts(p)).join('')) all.set(c, (all.get(c) ?? 0) + 1); return all } // how often each is there
   const chrome = room.type === 'chromium'
-  const kinds = { type: 8, caret: 3, backspace: 3, enter: 3, range: 3, bold: 1, tab: 1, shiftTab: 1, kind: 2, tick: 1, paste: 2, undo: withUndo ? 2 : 0, redo: withUndo ? 1 : 0, compose: chrome ? 2 : 0, arrows: 2 }
+  const kinds = { type: 8, caret: 3, backspace: 3, enter: 3, range: 3, bold: 1, tab: 1, shiftTab: 1, kind: 2, tick: 1, paste: 2, mention: 3, undo: withUndo ? 2 : 0, redo: withUndo ? 1 : 0, compose: chrome ? 2 : 0, arrows: 2 }
   const bag = Object.entries(kinds).flatMap(([k, n]) => Array(n).fill(k))
   const bad = []
   try {
@@ -632,7 +806,22 @@ async function fuzz(seed, withUndo) {
       else if (kind === 'paste') {
         await place()
         const [x, y, z, w] = [fresh(2), fresh(1), fresh(1), fresh(1)]
-        await p.call('paste', next() < 0.5 ? { 'text/plain': `${x}\n${y}${z}${w}` } : { 'text/html': `<ul><li>${x}</li><li><b>${y}</b>${z}</li></ul><p>${w}</p>`, 'text/plain': `${x}\n${y}${z}\n${w}` })
+        const known = next() < 0.5
+        if (known) await p.do((n) => { app.people.push({ id: `id-${n}`, name: n }) }, w)
+        await p.call('paste', next() < 0.5 ? { 'text/plain': `${x}\n${y}${z}${w}` } : { 'text/html': `<ul><li>${x}</li><li><b>${y}</b>${z}</li></ul><p><span data-type="mention" data-id="id-${w}">@${w}</span></p>`, 'text/plain': `${x}\n${y}${z}\n${w}` })
+        await p.do(() => { app.people.length = 0 })
+      }
+      else if (kind === 'mention') {
+        // The character is only in the name, not in what is typed to find it: two people can choose from the
+        // same "@q", and then it would rightly be there twice. The person can be chosen in this step only.
+        await place()
+        const name = fresh(1)
+        await p.do((n) => { app.people.push({ id: `id-${n}`, name: `q${n}` }) }, name)
+        await p.page.keyboard.insertText(next() < 0.7 ? ' @' : '@'); if (next() < 0.5) await p.page.keyboard.insertText('q')
+        await p.do(() => new Promise((done) => setTimeout(done)))
+        if (next() < 0.3) await room.sync(p) // the list is open and somebody else's edits arrive
+        if (await p.call('list')) { await p.key('Enter'); chosen++ } else await p.page.keyboard.insertText(name) // no list in code, or inside a word
+        await p.do(() => { app.people.length = 0 })
       }
       else if (kind === 'undo' || kind === 'redo') { await p.key(kind === 'undo' ? 'ControlOrMeta+z' : 'ControlOrMeta+Shift+z'); await p.do(() => 0) }
       else if (kind === 'arrows') { for (let i = 0; i < 3; i++) await p.key(of(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Shift+ArrowRight', 'Shift+ArrowDown'])) }
@@ -664,12 +853,12 @@ async function fuzz(seed, withUndo) {
     const doubled = twice.filter((c) => !(restored.get(c)?.size > 1)).length
     const byUndo = twice.length - doubled
     // Text of an input method that was replaced must not stay.
-    const leftovers = (await texts(room.a)).join('').replace(/[\u4e00-\u9fff\s]/g, '')
+    const leftovers = (await texts(room.a)).join('').replace(/[\u4e00-\u9fff\s@q]/g, '')
     if (lost.length) bad.push(`lost: ${lost.join('')}`)
     if (leftovers) bad.push(`left over: ${leftovers}`)
     await room.close()
-    return { seed, bad, lost: lost.length, doubled, byUndo, back: back.length, typed: typed.length, log }
-  } catch (e) { await room.close(); return { seed, bad: [`stopped: ${e.message}${room.crash ? ` ${room.crash}` : ''}`], lost: 0, doubled: 0, byUndo: 0, back: 0, typed: 0, log } }
+    return { seed, bad, lost: lost.length, doubled, byUndo, back: back.length, typed: typed.length, chosen, log }
+  } catch (e) { await room.close(); return { seed, bad: [`stopped: ${e.message}${room.crash ? ` ${room.crash}` : ''}`], lost: 0, doubled: 0, byUndo: 0, back: 0, typed: 0, chosen: 0, log } }
 }
 async function randomEdits() { for (const withUndo of [false, true]) await randomRuns(withUndo) }
 async function randomRuns(withUndo) {
@@ -682,7 +871,7 @@ async function randomRuns(withUndo) {
   runs.sort((x, y) => x.seed - y.seed)
   const sum = (key) => runs.reduce((n, r) => n + r[key], 0)
   const wrong = runs.filter((r) => r.bad.length)
-  const detail = { runs: runs.length, edits: runs.length * 60, typed: sum('typed'), lost: sum('lost'), doubled: sum('doubled'), cameBack: sum('back'), doubledByTwoUndos: sum('byUndo'), runsDoubled: runs.filter((r) => r.doubled || r.byUndo).map((r) => r.seed) }
+  const detail = { runs: runs.length, edits: runs.length * 60, typed: sum('typed'), mentions: sum('chosen'), lost: sum('lost'), doubled: sum('doubled'), cameBack: sum('back'), doubledByTwoUndos: sum('byUndo'), runsDoubled: runs.filter((r) => r.doubled || r.byUndo).map((r) => r.seed), runsBack: runs.filter((r) => r.back).map((r) => r.seed) }
   results.push({ browser: name, group: '7 random', name: `three people, real keys, random syncing${withUndo ? ', with undo and redo' : ''}`, pass: !wrong.length && !detail.doubled && !detail.cameBack && !detail.doubledByTwoUndos, detail, problems: wrong.map((r) => `seed ${r.seed}: ${r.bad.join('; ').slice(0, 500)}`) })
   console.log(`${results.at(-1).pass ? 'PASS' : 'FAIL'} ${name} 7 random ${JSON.stringify(detail)}`)
   for (const r of wrong.slice(0, 6)) console.log(`     seed ${r.seed}: ${r.bad.join('; ').slice(0, 1200)}\n       ${r.log.slice(-6).join(', ')}`)
@@ -695,7 +884,7 @@ async function speedOf() {
   const prose = 'Offline editing has to survive a train tunnel and still merge cleanly afterwards.'
   const name = browser.browserType().name()
   speed[name] = {}
-  for (const size of [10, 1000, 5000]) await test('8 speed', `${size} lines`, Array.from({ length: size }, (_, i) => ({ kind: ['text', 'bullet', 'check', 'code'][i % 4], text: `${i} ${prose}` })), async (room, is) => {
+  for (const size of [10, 1000, 5000]) await test('8 speed', `${size} lines`, Array.from({ length: size }, (_, i) => ({ kind: ['text', 'bullet', 'check', 'code'][i % 4], text: `${i} ${prose}${i % 10 ? '' : ' @Ann'}` })), async (room, is) => {
     const { a, b } = room
     const mid = `${size >> 1} Offline`
     await a.call('caret', mid); await a.do(() => app.editor.commands.scrollIntoView()); await b.call('caret', `${size >> 1} Offline editing`)
@@ -722,7 +911,7 @@ for (const engine of [chromium, webkit]) {
   if (process.env.BROWSER && process.env.BROWSER !== engine.name()) continue
   browser = await engine.launch({ headless: true })
   console.log(`\n=== ${engine.name()} ${browser.version()}`)
-  for (const part of [cursor, undo, composing, paste, code, formatting, randomEdits, speedOf]) await part()
+  for (const part of [cursor, undo, composing, paste, code, formatting, mentions, randomEdits, speedOf]) await part()
   speed[`${engine.name()} version`] = browser.version()
   await browser.close()
 }

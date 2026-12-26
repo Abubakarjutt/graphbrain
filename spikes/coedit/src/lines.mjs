@@ -6,6 +6,9 @@ import StarterKit from '@tiptap/starter-kit'
 import Code from '@tiptap/extension-code'
 import { KINDS, LINE, MAX_INDENT } from './binding.mjs'
 
+/** Spaces at the start of a code line. An object is not one. */
+const spacesOf = (line, end = line.content.size) => line.textBetween(0, end, '', '\ufffc').match(/^\s*/)[0]
+
 /** The lines the selection touches: [node, position]. */
 export function selected(state) {
   const { doc, selection: { $from, $to } } = state
@@ -73,7 +76,7 @@ const Line = Node.create({
         // At the start, the line keeps what it is and an empty one comes above it.
         if (!parentOffset && parent.content.size) tr.insert($from.before(), parent.type.create(next))
         else {
-          const spaces = attrs.kind === 'code' ? parent.textBetween(0, parentOffset).match(/^\s*/)[0] : ''
+          const spaces = attrs.kind === 'code' ? spacesOf(parent, parentOffset) : ''
           tr.split(pos, 1, [{ type: parent.type, attrs: next }])
           if (spaces) tr.insertText(spaces, pos + 2)
           tr.setSelection(TextSelection.create(tr.doc, pos + 2 + spaces.length))
@@ -103,10 +106,10 @@ const Line = Node.create({
     },
     indentLines: (by) => ({ state, tr, dispatch }) => {
       if (!dispatch) return true
-      for (const [{ attrs, textContent }, pos] of selected(state).reverse())
-        if (attrs.kind !== 'code') tr.setNodeAttribute(pos, 'indent', Math.min(Math.max(attrs.indent + by, 0), MAX_INDENT))
+      for (const [line, pos] of selected(state).reverse())
+        if (line.attrs.kind !== 'code') tr.setNodeAttribute(pos, 'indent', Math.min(Math.max(line.attrs.indent + by, 0), MAX_INDENT))
         else if (by > 0) tr.insertText('  ', state.selection.empty ? state.selection.from : pos + 1)
-        else tr.delete(pos + 1, pos + 1 + textContent.match(/^ {0,2}/)[0].length)
+        else tr.delete(pos + 1, pos + 1 + spacesOf(line).match(/^ {0,2}/)[0].length)
       return true
     },
     /** Makes the selected lines this kind, or plain text if they all are. */
