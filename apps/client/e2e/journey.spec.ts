@@ -4,7 +4,7 @@ import { signIn, test } from './device'
 import { addPeople, createAdmin, sql } from './stack'
 import * as steps from './steps'
 
-const { badge } = steps
+const { badge, personRow } = steps
 
 /*
  * Stage 1 as a whole, in Chromium, WebKit and Firefox: sections 1 and 12 of
@@ -31,7 +31,7 @@ test('two people start a company, work on it offline, and end up with the same',
   await steps.joinAs(bob, company, 'Bob Ray')
   await steps.remember(bobsEmail)
   await ann.getByRole('button', { name: /^Active/ }).click()
-  await expect(ann.getByRole('row', { name: 'Bob Ray' })).toBeVisible()
+  await expect(personRow(ann, 'Bob Ray')).toBeVisible()
   await ann.evaluate(async () => void (await navigator.serviceWorker.ready))
 
   site.unplug()
@@ -58,7 +58,7 @@ test('the second of two admins who made each other their manager offline is told
   const annsPage = await signIn(annsDevice, ann)
   let bobsPage = await signIn(bobsDevice, bob)
   await bobsPage.goto(`/c/test-${ann.orgId}/people`)
-  await expect(bobsPage.getByRole('row', { name: 'Ann Lee' })).toBeVisible()
+  await expect(personRow(bobsPage, 'Ann Lee')).toBeVisible()
 
   site.unplug()
   for (const page of [annsPage, bobsPage]) await expect(badge(page)).toHaveText('Offline')
@@ -73,7 +73,8 @@ test('the second of two admins who made each other their manager offline is told
   bobsPage = await bobsDevice.newPage()
   await bobsPage.goto(`/c/test-${ann.orgId}/people`)
   await expect(badge(bobsPage)).toHaveText('Needs attention')
-  await expect(bobsPage.getByRole('row', { name: 'Bob Ray' })).toContainText('Ann Lee')
+  await expect(personRow(bobsPage, 'Bob Ray')).toContainText('Ann Lee')
+  await expect(personRow(bobsPage, 'Ann Lee')).toContainText('No one') // Bob's own change is gone
   await badge(bobsPage).click()
   const refused = bobsPage.getByRole('dialog', { name: 'Sync status' }).getByRole('listitem')
   await expect(refused).toContainText('Line manager not changed to Bob Ray')

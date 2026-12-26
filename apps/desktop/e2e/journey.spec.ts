@@ -26,7 +26,7 @@ test('two people start a company, work on it offline, and end up with the same',
   await bob.getByRole('button', { name: 'Open invitation' }).click()
   await steps.joinAs(bob, company, 'Bob Ray')
   await first.page.getByRole('button', { name: /^Active/ }).click()
-  await expect(first.page.getByRole('row', { name: 'Bob Ray' })).toBeVisible()
+  await expect(steps.personRow(first.page, 'Bob Ray')).toBeVisible()
 
   // Ann quits and starts the app without a network. Bob keeps it open.
   await first.app.close()

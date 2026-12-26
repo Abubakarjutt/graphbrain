@@ -9,6 +9,8 @@ export const newEmail = () => `client-${randomUUID()}@example.com`
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
 const panel = (page: Page) => page.getByRole('complementary')
 export const badge = (page: Page) => page.getByRole('navigation').locator('.sync')
+/** By how it starts: the name of a manager is in other rows too. */
+export const personRow = (page: Page, person: string) => page.getByRole('row', { name: new RegExp(`^${person}`) })
 /** A page of the sidebar. */
 export const goTo = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true }).click()
@@ -84,11 +86,11 @@ export async function addDepartment(page: Page, name: string, { inside, people =
 
 export async function setManager(page: Page, person: string, manager: string) {
   await goTo(page, 'People')
-  await page.getByRole('row', { name: person }).click()
+  await personRow(page, person).click()
   await panel(page).getByRole('button', { name: 'Edit' }).click()
   await panel(page).getByLabel('Reports to').selectOption(manager)
   await panel(page).getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('row', { name: person })).toContainText(manager)
+  await expect(personRow(page, person)).toContainText(manager)
 }
 
 /** What the lists of people and departments say. The same for everybody, once all is synced. */
@@ -121,7 +123,7 @@ export async function expectTheSame(ann: Page, bob: Page, company: string, bobsE
     await goTo(page, 'Departments')
     await expect(page.getByRole('treeitem')).toHaveCount(3)
     await goTo(page, 'People')
-    await expect(page.getByRole('row', { name: 'Bob Ray' })).toContainText('Ann Lee')
+    await expect(personRow(page, 'Bob Ray')).toContainText('Ann Lee')
   }
   const seen = await shown(ann)
   expect(await shown(bob)).toEqual(seen)
