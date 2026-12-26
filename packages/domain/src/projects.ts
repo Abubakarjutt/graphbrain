@@ -24,9 +24,11 @@ export function canSeeProject(a: Actor): boolean {
 
 /**
  * Settings, members, statuses, labels, archiving, the bin and other people's
- * comments and files. A manager who has lost the permission acts as a member.
+ * comments and files. A manager who has lost the permission acts as a member,
+ * and so does a guest: a guest is never a project manager.
  */
 export function canManageProject(a: Actor): boolean {
+  if (a.orgRole === 'guest') return false
   return a.orgRole === 'admin' || (a.projectRole === 'manager' && a.canManageProjects)
 }
 

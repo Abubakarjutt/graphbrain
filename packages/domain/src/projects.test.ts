@@ -128,6 +128,30 @@ describe('taskRights of a manager or an admin', () => {
   })
 })
 
+describe('a guest with the manager role and the permission', () => {
+  const guestManager = actor({ orgRole: 'guest', canManageProjects: true, projectRole: 'manager' })
+
+  it('manages nothing', () => {
+    expect(canManageProject(guestManager)).toBe(false)
+    expect(canCreateProject(guestManager)).toBe(false)
+    expect(canDeleteComment(guestManager, OTHER)).toBe(false)
+    expect(canRemoveAttachment(guestManager, OTHER)).toBe(false)
+    expect(canCreateTask(guestManager, { assigneeId: OTHER, parent: null })).toBe(false)
+    expect(taskRights(guestManager, task())).toEqual(none)
+  })
+
+  it('still acts as a member', () => {
+    expect(canSeeProject(guestManager)).toBe(true)
+    expect(canAttachFile(guestManager)).toBe(true)
+    expect(canDeleteComment(guestManager, ME)).toBe(true)
+    expect(canRemoveAttachment(guestManager, ME)).toBe(true)
+    expect(canCreateTask(guestManager, { assigneeId: ME, parent: null })).toBe(true)
+    for (const facts of [task({ assigneeId: ME }), task({ assigneeId: null })]) {
+      expect(taskRights(guestManager, facts)).toEqual(taskRights(guest, facts))
+    }
+  })
+})
+
 describe.each([
   ['member', member],
   ['guest member', guest],
