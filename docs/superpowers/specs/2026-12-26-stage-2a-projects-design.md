@@ -79,7 +79,7 @@ A **member** can also:
 - One assignee, who must be on the project. Subtasks go one level deep and have the same fields.
 - Priority is none, low, medium, high or urgent **(my call)**. Due date is a date without a time **(my call)**.
 - Finishing a task does not finish its subtasks, or the other way round **(my call)**.
-- Each task gets a short number such as `WEB-12`, from a key chosen per project. The server assigns it on first sync; until then the task shows none **(my call)**.
+- Each task gets a short number such as `WEB-12`, from a key chosen per project. The server assigns it on first sync; until then the task shows none **(my call)**. Keys are unique in a company: if one chosen offline is taken, the server adds a digit rather than refusing the project.
 - Deleting a task moves it and its subtasks to the project bin for 30 days.
 
 **Leaving a project**
