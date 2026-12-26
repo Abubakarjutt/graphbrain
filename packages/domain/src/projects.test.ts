@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canAttachFile,
   canCreateProject,
   canCreateTask,
+  canDeleteComment,
   canDeleteProject,
   canManageProject,
+  canRemoveAttachment,
   canSeeProject,
   taskRights,
   type Actor,
@@ -55,7 +58,11 @@ const rows: [string, (a: Actor) => boolean, Row][] = [
   ['change any task', (a) => taskRights(a, theirs).editAll, [true, true, false, false, false, false]],
   ['assign anyone', (a) => taskRights(a, theirs).assign, [true, true, false, false, false, false]],
   ['comment and mention', canSeeProject, [true, true, true, true, false, false]],
-  ['delete any comment', canManageProject, [true, true, false, false, false, false]],
+  ['delete any comment', (a) => canDeleteComment(a, OTHER), [true, true, false, false, false, false]],
+  ['delete an own comment', (a) => canDeleteComment(a, ME), [true, true, true, true, false, false]],
+  ['attach a file', canAttachFile, [true, true, true, true, false, false]],
+  ['remove any file', (a) => canRemoveAttachment(a, OTHER), [true, true, false, false, false, false]],
+  ['remove an own file', (a) => canRemoveAttachment(a, ME), [true, true, true, true, false, false]],
   ['delete any task', (a) => taskRights(a, theirs).delete, [true, true, false, false, false, false]],
   ['delete an own untouched task', (a) => taskRights(a, mineUntouched).delete, [true, true, true, true, false, false]],
   ['restore from the bin', canManageProject, [true, true, false, false, false, false]],
@@ -104,12 +111,20 @@ describe('taskRights of a manager or an admin', () => {
     expect(taskRights(a, task())).toEqual({ ...all, pickUp: false })
   })
 
+  // Subtasks go one level deep.
+  it.each([admin, manager])('never includes a subtask under a subtask', (a) => {
+    const subtask = task({ isSubtask: true, parentAssigneeId: ME, assigneeId: null })
+    expect(taskRights(a, subtask)).toEqual({ ...all, addSubtask: false })
+  })
+
   it('needs the permission as well as the role', () => {
     const unpermitted = actor({ projectRole: 'manager' })
     expect(canManageProject(unpermitted)).toBe(false)
     expect(canSeeProject(unpermitted)).toBe(true)
     expect(taskRights(unpermitted, task())).toEqual(none)
     expect(canCreateTask(unpermitted, { assigneeId: OTHER, parent: null })).toBe(false)
+    expect(canDeleteComment(unpermitted, OTHER)).toBe(false)
+    expect(canRemoveAttachment(unpermitted, OTHER)).toBe(false)
   })
 })
 

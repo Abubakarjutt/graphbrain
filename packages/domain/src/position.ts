@@ -1,16 +1,28 @@
-// Order on a board or in a list: strings compared with plain <, so that moving
-// one item changes only that item.
+import { z } from 'zod'
+
+// Order on a board or in a list: strings compared by code point, so that moving
+// one item changes only that item. Compare with plain <, never localeCompare,
+// which ignores case at first; in Postgres, order with collate "C".
 
 // In the order of their character codes. No key ends in the first digit, which
 // would leave no room before it.
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 const LAST = DIGITS.length - 1
 
+// Room for about 3,000 inserts into one gap.
+const MAX_LENGTH = 512
+
+/** For a position a client sends. */
+export const positionSchema = z
+  .string()
+  .max(MAX_LENGTH)
+  .regex(/^[0-9A-Za-z]*[1-9A-Za-z]$/)
+
 /**
  * A key after `before` and, when `before` < `after`, ahead of `after`. Null
  * means there is no neighbour on that side. Two devices can produce the same
- * key, so callers sort by (position, id); between two equal keys the answer
- * goes after both.
+ * key, so callers sort by (position, id). With equal neighbours the answer goes
+ * after both, and may also pass later keys.
  */
 export function positionBetween(before: string | null, after: string | null): string {
   if (before === null) return after === null ? middle('', null) : ahead(after)

@@ -24,10 +24,23 @@ export function canSeeProject(a: Actor): boolean {
 
 /**
  * Settings, members, statuses, labels, archiving, the bin and other people's
- * comments. A manager who has lost the permission acts as a member.
+ * comments and files. A manager who has lost the permission acts as a member.
  */
 export function canManageProject(a: Actor): boolean {
   return a.orgRole === 'admin' || (a.projectRole === 'manager' && a.canManageProjects)
+}
+
+export function canDeleteComment(a: Actor, authorId: string): boolean {
+  return canManageProject(a) || (a.projectRole !== null && a.membershipId === authorId)
+}
+
+/** To any task in the project. */
+export function canAttachFile(a: Actor): boolean {
+  return canSeeProject(a)
+}
+
+export function canRemoveAttachment(a: Actor, uploaderId: string): boolean {
+  return canManageProject(a) || (a.projectRole !== null && a.membershipId === uploaderId)
 }
 
 /** Permanently. */
@@ -64,7 +77,7 @@ export function taskRights(a: Actor, t: TaskFacts): TaskRights {
       editText: true,
       assign: true,
       pickUp: unassigned,
-      addSubtask: true,
+      addSubtask: !t.isSubtask,
       delete: true,
     }
   }

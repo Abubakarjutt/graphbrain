@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { positionBetween } from './index'
+import { positionBetween, positionSchema } from './index'
 
 const ascending = (keys: string[]) => keys.every((key, i) => i === 0 || keys[i - 1]! < key)
 
@@ -35,6 +35,7 @@ describe('positionBetween', () => {
       else lows.push((low = key))
     }
     expect(ascending([...lows, ...highs])).toBe(true)
+    for (const key of [...lows, ...highs]) expect(positionSchema.safeParse(key).success).toBe(true)
   })
 
   it('stays ordered through inserts at random places', () => {
@@ -54,5 +55,15 @@ describe('positionBetween', () => {
     const after = positionBetween(x, x)
     expect(after > x).toBe(true)
     expect(after < positionBetween(x, null)).toBe(true)
+  })
+})
+
+describe('positionSchema', () => {
+  it.each(['1', 'V', 'zz', '0z', '00A1', 'a'.repeat(512)])('accepts %j', (key) => {
+    expect(positionSchema.parse(key)).toBe(key)
+  })
+
+  it.each(['', '0', 'V0', 'a-b', 'a b', 'é', 'V\n', 'a'.repeat(513)])('refuses %j', (key) => {
+    expect(positionSchema.safeParse(key).success).toBe(false)
   })
 })

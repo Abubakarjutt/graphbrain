@@ -1,11 +1,14 @@
 export type { Role } from './roles'
 export { can, type Action } from './permissions'
-export { positionBetween } from './position'
+export { positionBetween, positionSchema } from './position'
 export {
+  canAttachFile,
   canCreateProject,
   canCreateTask,
+  canDeleteComment,
   canDeleteProject,
   canManageProject,
+  canRemoveAttachment,
   canSeeProject,
   taskRights,
   type Actor,
