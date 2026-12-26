@@ -1,0 +1,89 @@
+{
+ "cases": [
+  {
+   "name": "online: both type and format at the same time",
+   "pass": true,
+   "detail": "p(<italic:alpha> bravo charlie delta echo ABCDEFGHIJKLMNOPQRSTfoxtrot) p(<bold:golf> hotel indiatsrqponmlkjihgfedcba) tasks([ ](p(milk))[ ](p(eggs))[ ](p(bread))) p()"
+  },
+  {
+   "name": "offline: both edit, B restarts, then reconnect",
+   "pass": true,
+   "detail": "p(<bold+italic:alpha xray><bold: > ABCDEFGHIJKLMNOPQRSTfoxtrot) p(<bold:golf> hotel yankee indiatsrqponmlkjihgfedcba) tasks([ ](p(milk zulu))[ ](p(eggs))[ ](p(bread))) p()"
+  },
+  {
+   "name": "compaction while B is offline with unsent edits",
+   "pass": true,
+   "detail": {
+    "rowsMerged": 12,
+    "charsBefore": 1872,
+    "charsAfter": 1732,
+    "shape": "p(<bold+italic:alpha xray><bold: > ABCDEFGHIJKLMNOPQRSTfoxtrot) p(<bold:golf>  yankee indiatsrqponmlkjihgfedcba) tasks([ ](p(milk zulu))[ ](p(eggs whiskey victor))[ ](p(bread uniform))) p()"
+   }
+  },
+  {
+   "name": "refusal: B's rows go, its text can be recovered",
+   "pass": true,
+   "detail": {
+    "recovered": "alpha xray  ABCDEFGHIJKLMNOPQRSTfoxtrot\ngolf  yankee indiatsrqponmlkjihgfedcba\n\n\nmilk tango sierra zulu\n\neggs whiskey victor\n\nbread uniform\n"
+   }
+  },
+  {
+   "name": "both make the same paragraph a list, offline",
+   "pass": false,
+   "error": "golf: 2 times, hotel: 2 times, india: 2 times in \"alpha bravo charlie delta echo foxtrot\\n\\n\\ngolf hotel india\\n\\n\\ngolf hotel india\\n\""
+  },
+  {
+   "name": "B types in a list item that A indents, offline",
+   "pass": false,
+   "error": "zulu: 0 times in \"\\n\\none\\n\\n\\ntwo\\n\\nthree\\n\""
+  },
+  {
+   "name": "size of the rows after 1,000 keys",
+   "pass": true,
+   "detail": {
+    "10 keys a second": {
+     "rows": 171,
+     "base64": 15904,
+     "row_bytes": 33488,
+     "longest": 128,
+     "textChars": 920,
+     "yjsBytes": 11734,
+     "mergedBytes": 9823,
+     "snapshotBytes": 2195
+    },
+    "5 keys a second": {
+     "rows": 334,
+     "base64": 18464,
+     "row_bytes": 53024,
+     "longest": 92,
+     "textChars": 920,
+     "yjsBytes": 13343,
+     "mergedBytes": 9823,
+     "snapshotBytes": 2195
+    }
+   }
+  }
+ ],
+ "sizes": {
+  "10 keys a second": {
+   "rows": 171,
+   "base64": 15904,
+   "row_bytes": 33488,
+   "longest": 128,
+   "textChars": 920,
+   "yjsBytes": 11734,
+   "mergedBytes": 9823,
+   "snapshotBytes": 2195
+  },
+  "5 keys a second": {
+   "rows": 334,
+   "base64": 18464,
+   "row_bytes": 53024,
+   "longest": 92,
+   "textChars": 920,
+   "yjsBytes": 13343,
+   "mergedBytes": 9823,
+   "snapshotBytes": 2195
+  }
+ }
+}

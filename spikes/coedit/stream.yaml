@@ -1,0 +1,9 @@
+
+  # Spike only, appended to a copy of infra/powersync/sync-streams.yaml.
+  spike:
+    auto_subscribe: true
+    with:
+      spike_orgs: |
+        SELECT org_id FROM memberships WHERE user_id = auth.user_id() AND status = 'active'
+    queries:
+      - SELECT id, org_id, task_id, author, data FROM spike_updates WHERE org_id IN spike_orgs

@@ -1,0 +1,5 @@
+# Gives the test stack's PowerSync the copy of the streams that has the spike's.
+services:
+  powersync:
+    volumes:
+      - ${SPIKE_STREAMS:?}:/config/sync-streams.yaml:ro

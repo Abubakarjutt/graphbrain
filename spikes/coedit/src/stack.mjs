@@ -1,0 +1,300 @@
+// Two accounts, each with a PowerSync client of its own, co-editing on the test stack.
+// Run it with ./stack.sh, which adds the table and stream it needs and removes them again.
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { column, PowerSyncDatabase, Schema, Table } from '@powersync/node'
+import { asUser } from '../../../apps/server/src/db.ts'
+import { addMember } from '../../../apps/server/test/helpers/app.ts'
+import { createOrg, createUser, sql, uniqueEmail } from '../../../apps/server/test/helpers/db.ts'
+import { TEST_POWERSYNC } from '../../../apps/server/test/helpers/target.ts'
+import { BATCH_MS, Client, Y, decode, encode, sleep } from './client.mjs'
+import { LIST, PLAIN, TASKS } from './scenarios.mjs'
+
+const { text } = column
+const schema = new Schema({
+  spike_updates: new Table({ org_id: text, task_id: text, author: text, data: text }, { indexes: { task: ['task_id'] } }),
+})
+const results = { cases: [], sizes: {} }
+const count = (all, word) => all.split(word).length - 1
+async function check(name, fn) {
+  try {
+    const detail = await fn()
+    results.cases.push({ name, pass: true, detail })
+    console.log(`PASS ${name}`, detail ?? '')
+  } catch (e) {
+    results.cases.push({ name, pass: false, error: e.message })
+    console.log(`FAIL ${name}: ${e.message}`)
+  }
+}
+const must = (ok, message) => { if (!ok) throw new Error(message) }
+async function until(what, fn, ms = 30_000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) { if (await fn()) return; await sleep(50) }
+  throw new Error(`timed out: ${what}`)
+}
+
+const directory = await mkdtemp(join(tmpdir(), 'coedit-'))
+
+/** One person's device: a PowerSync database file, and open descriptions over it. */
+class Device {
+  refuse = false // the server says no, as when the task was reassigned meanwhile
+  refused = []
+  open = new Map()
+  constructor(name, user, orgId) {
+    Object.assign(this, { name, user, orgId, file: `${randomUUID()}.db` })
+    this.start()
+  }
+  start() {
+    this.db = new PowerSyncDatabase({ schema, database: { dbFilename: this.file, dbLocation: directory, readWorkerCount: 1 } })
+    this.stop = this.db.onChange({ onChange: () => this.pull() }, { tables: ['spike_updates'] })
+  }
+  connect() {
+    return this.db.connect({
+      powerSyncEndpoint: TEST_POWERSYNC.url,
+      authenticator: { resolveCredentials: async () => this.user.token },
+      upload: ({ database }) => this.upload(database),
+      checkpointMode: 'requests',
+      retryDelayMs: 500,
+    })
+  }
+  // The test stack has no REST service, so this stands in for the write API: it inserts as the
+  // signed-in user, with row-level security.
+  async upload(database) {
+    const tx = await database.getNextCrudTransaction()
+    if (!tx) return
+    for (const op of tx.crud) {
+      must(op.op === 'PUT', `unexpected ${op.op}`)
+      const { org_id, task_id, author, data } = op.opData
+      if (this.refuse) { this.refused.push(data); continue }
+      await asUser(sql, this.user.id, (t) => t`insert into spike_updates (id, org_id, task_id, author, data)
+        values (${op.id}, ${org_id}, ${task_id}, ${author}, ${data}) on conflict (id) do nothing`)
+    }
+    await tx.complete()
+  }
+  rows(taskId) { return this.db.getAll('select id, data from spike_updates where task_id = ?', [taskId]) }
+  async edit(taskId) {
+    const rows = await this.rows(taskId)
+    const client = new Client(this.name, {
+      rows: rows.map((r) => r.data),
+      onRow: (data) => {
+        const id = randomUUID()
+        seen.add(id)
+        const write = this.db.execute('insert into spike_updates (id, org_id, task_id, author, data) values (?, ?, ?, ?, ?)',
+          [id, this.orgId, taskId, this.user.id, data])
+        this.writes = Promise.all([this.writes, write])
+      },
+    })
+    const seen = new Set(rows.map((r) => r.id))
+    this.open.set(taskId, { client, seen })
+    await sleep(20)
+    return client
+  }
+  async pull() {
+    for (const [taskId, { client, seen }] of this.open)
+      for (const { id, data } of await this.rows(taskId))
+        if (!seen.has(id)) { seen.add(id); client.receive(data) }
+  }
+  async pending() { return (await this.db.get('select count(*) as n from ps_crud')).n }
+  /** Own edits written and uploaded, and everything on the server received. */
+  async settle() {
+    await sleep(BATCH_MS + 100)
+    await this.writes
+    await until(`${this.name} uploads`, async () => (await this.pending()) === 0)
+    await (await this.db.requestCheckpoint()).waitForSync({ signal: AbortSignal.timeout(30_000) })
+    await this.pull()
+  }
+  async closeDocs() { for (const { client } of this.open.values()) client.close(); this.open.clear() }
+  async restart() {
+    await sleep(BATCH_MS + 100)
+    await this.writes
+    await this.shut()
+    this.start()
+  }
+  async shut() { await this.closeDocs(); this.stop(); await this.db.close() }
+}
+
+const inPostgres = (taskId) => sql`select id, data from spike_updates where task_id = ${taskId} order by created_at, id`
+async function rebuilt(taskId) {
+  const c = new Client('postgres', { rows: (await inPostgres(taskId)).map((r) => r.data) })
+  await sleep(5)
+  const json = c.json()
+  c.close()
+  return json
+}
+/** Both editors, and a document rebuilt from the rows in Postgres, are the same. */
+async function same(taskId, a, b) {
+  must(a.json() === b.json(), `A and B differ: ${a.shape()} | ${b.shape()}`)
+  must((await rebuilt(taskId)) === a.json(), 'the rows in Postgres give another document')
+}
+function words(all, once, never = []) {
+  const wrong = [...once.filter((w) => count(all, w) !== 1).map((w) => `${w}: ${count(all, w)} times`),
+    ...never.filter((w) => count(all, w)).map((w) => `${w} not deleted`)]
+  must(!wrong.length, `${wrong.join(', ')} in ${JSON.stringify(all)}`)
+}
+
+let A, B, orgId
+try {
+  const admin = await createUser(uniqueEmail('coedit'))
+  ;({ orgId } = await createOrg(admin.id))
+  const member = await addMember(orgId, 'member')
+  A = new Device('A', admin, orgId)
+  B = new Device('B', member, orgId)
+  await A.connect(); await B.connect()
+
+  const task = randomUUID()
+  let a = await A.edit(task)
+  let b = await B.edit(task)
+
+  await check('online: both type and format at the same time', async () => {
+    a.editor.commands.setContent(PLAIN + TASKS)
+    await A.settle(); await B.settle()
+    must(b.json() === a.json(), 'B did not get the text')
+    for (let i = 0; i < 20; i++) {
+      a.type(a.at('foxtrot'), String.fromCharCode(65 + i)); b.typeAfter('india', String.fromCharCode(97 + i))
+      if (i === 10) { a.select('golf').toggleBold(); b.select('alpha').toggleItalic() }
+      await sleep(100)
+    }
+    await A.settle(); await B.settle(); await A.settle()
+    await same(task, a, b)
+    must(a.text().includes('ABCDEFGHIJKLMNOPQRSTfoxtrot'), 'letters of A are out of order')
+    must(count(a.text(), 'indiatsrqponmlkjihgfedcba') === 1, 'letters of B are out of order')
+    return a.shape()
+  })
+
+  await check('offline: both edit, B restarts, then reconnect', async () => {
+    await A.db.disconnect(); await B.db.disconnect()
+    const before = (await inPostgres(task)).length
+    a.remove('bravo', 'delta'); a.typeAfter('hotel', ' yankee')
+    b.remove('charlie', 'echo'); b.select('alpha', 'bravo').toggleBold(); b.typeAfter('milk', ' zulu')
+    b.typeAfter('alpha', ' xray')
+    await sleep(BATCH_MS + 100); await A.writes
+    await B.restart()
+    b = await B.edit(task)
+    must(count(b.text(), 'zulu') === 1, 'B lost its edits in the restart')
+    must((await inPostgres(task)).length === before, 'offline edits reached Postgres')
+    must((await A.pending()) > 0 && (await B.pending()) > 0, 'nothing waits to be uploaded')
+    await A.connect(); await B.connect()
+    await A.settle(); await B.settle(); await A.settle()
+    await same(task, a, b)
+    words(a.text(), ['alpha', 'yankee', 'zulu', 'xray', 'milk', 'eggs', 'bread'], ['bravo', 'charlie', 'delta', 'echo'])
+    return a.shape()
+  })
+
+  await check('compaction while B is offline with unsent edits', async () => {
+    await B.db.disconnect()
+    b.typeAfter('eggs', ' whiskey'); b.remove('hotel'); await sleep(BATCH_MS + 100)
+    b.typeAfter('whiskey', ' victor')
+    a.typeAfter('bread', ' uniform'); await A.settle()
+    const old = await inPostgres(task)
+    const merged = encode(Y.mergeUpdates(old.map((r) => decode(r.data))))
+    await sql.begin(async (t) => {
+      await t`insert into spike_updates (id, org_id, task_id, author, data) values (${randomUUID()}, ${orgId}, ${task}, ${admin.id}, ${merged})`
+      await t`delete from spike_updates where id in ${t(old.map((r) => r.id))}`
+    })
+    await A.settle()
+    must((await A.rows(task)).length === 1, 'A still has the old rows')
+    await sleep(BATCH_MS + 100); await B.writes
+    must((await B.pending()) > 0, 'B has nothing unsent')
+    await B.connect(); await B.settle(); await A.settle()
+    await same(task, a, b)
+    words(a.text(), ['whiskey', 'victor', 'uniform', 'yankee', 'zulu', 'xray'], ['hotel'])
+    // And opened afresh from what each device has now.
+    for (const d of [A, B]) {
+      const rows = await d.rows(task)
+      const fresh = new Client('fresh', { rows: rows.map((r) => r.data) }); await sleep(5)
+      must(fresh.json() === a.json(), `${d.name}'s rows give another document`)
+      fresh.close()
+    }
+    return { rowsMerged: old.length, charsBefore: old.reduce((n, r) => n + r.data.length, 0), charsAfter: merged.length, shape: a.shape() }
+  })
+
+  await check('refusal: B\'s rows go, its text can be recovered', async () => {
+    await B.db.disconnect()
+    b.typeAfter('milk', ' tango'); await sleep(BATCH_MS + 100)
+    b.typeAfter('tango', ' sierra'); await sleep(BATCH_MS + 100); await B.writes
+    const rowsBefore = (await B.rows(task)).length
+    B.refuse = true
+    await B.connect(); await B.settle()
+    B.refuse = false
+    const rows = (await B.rows(task)).map((r) => r.data)
+    must(rows.length === rowsBefore - 2 && B.refused.length === 2, `B has ${rows.length} of ${rowsBefore} rows, ${B.refused.length} refused`)
+    must(b.text().includes('tango'), 'the open document should still show it: nothing was rebuilt yet')
+    await B.closeDocs()
+    b = await B.edit(task)
+    words(b.text(), ['milk'], ['tango', 'sierra'])
+    await same(task, a, b)
+    const copy = new Client('copy', { rows: [...rows, ...B.refused] }); await sleep(5)
+    const recovered = copy.text()
+    copy.close()
+    words(recovered, ['tango', 'sierra'])
+    b.typeAfter('milk', ' romeo'); await B.settle(); await A.settle()
+    await same(task, a, b)
+    words(a.text(), ['romeo'], ['tango', 'sierra'])
+    return { recovered }
+  })
+
+  // The two worst cases of memory.mjs, to see that they are the same end to end.
+  for (const [name, html, editA, editB, once] of [
+    ['both make the same paragraph a list, offline', PLAIN,
+      (c) => c.caretAfter('hotel').toggleBulletList(), (c) => c.caretAfter('hotel').toggleBulletList(), ['golf', 'hotel', 'india']],
+    ['B types in a list item that A indents, offline', LIST,
+      (c) => { c.caretAfter('two'); c.press('Tab') }, (c) => c.typeAfter('two', ' zulu'), ['one', 'two', 'three', 'zulu']],
+  ])
+    await check(name, async () => {
+      const id = randomUUID()
+      const [x, y] = [await A.edit(id), await B.edit(id)]
+      x.editor.commands.setContent(html); await A.settle(); await B.settle()
+      await A.db.disconnect(); await B.db.disconnect()
+      editA(x); editB(y)
+      await sleep(BATCH_MS + 100); await A.writes; await B.writes
+      await A.connect(); await B.connect()
+      await A.settle(); await B.settle(); await A.settle()
+      await same(id, x, y)
+      words(x.text(), once)
+    })
+
+  // 1,000 keys of prose typed in real time at the end: every 20th a backspace, every 100th Enter.
+  await check('size of the rows after 1,000 keys', async () => {
+    const prose = 'Offline editing has to survive a train tunnel and still merge cleanly afterwards. '
+    await Promise.all([5, 10].map(async (rate) => {
+      const id = randomUUID()
+      const x = await A.edit(id)
+      const y = await B.edit(id)
+      const start = performance.now()
+      for (let i = 0, at = 0; i < 1000; i++) {
+        const { state, view } = x.editor
+        const end = state.doc.content.size - 1
+        if (i % 100 === 99) { x.editor.commands.setTextSelection(end); x.press('Enter') }
+        else if (i % 20 === 19) view.dispatch(state.tr.delete(end - 1, end))
+        else x.type(end, prose[at++ % prose.length])
+        await sleep(Math.max(0, start + ((i + 1) * 1000) / rate - performance.now()))
+      }
+      await A.settle(); await B.settle()
+      await same(id, x, y)
+      const [size] = await sql`select count(*)::int as rows, sum(length(data))::int as base64,
+        sum(pg_column_size(u.*))::int as row_bytes, max(length(data))::int as longest from spike_updates u where task_id = ${id}`
+      const updates = (await inPostgres(id)).map((r) => decode(r.data))
+      results.sizes[`${rate} keys a second`] = {
+        ...size, textChars: x.text().length,
+        yjsBytes: updates.reduce((n, u) => n + u.length, 0),
+        mergedBytes: Y.mergeUpdates(updates).length,
+        snapshotBytes: Y.encodeStateAsUpdate(x.doc).length,
+      }
+    }))
+    return results.sizes
+  })
+} catch (e) {
+  results.cases.push({ name: 'harness', pass: false, error: e.stack })
+  console.log(e)
+} finally {
+  await A?.shut(); await B?.shut()
+  await rm(directory, { recursive: true, force: true })
+  // The company and its two accounts stay in the test database, as those of the server tests do.
+  await sql.end()
+}
+mkdirSync(new URL('../results/', import.meta.url), { recursive: true })
+writeFileSync(new URL('../results/stack.json', import.meta.url), JSON.stringify(results, null, 1) + '\n')
+process.exit(results.cases.every((c) => c.pass) ? 0 : 1)

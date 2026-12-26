@@ -1,0 +1,495 @@
+[
+ {
+  "group": "deletions",
+  "name": "overlapping deletions",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha  foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "deletions",
+  "name": "the same deletion twice",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "deletions",
+  "name": "typing inside a range somebody else deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu  echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   40
+  ]
+ },
+ {
+  "group": "deletions",
+  "name": "deletions across two paragraphs, overlapping",
+  "pass": false,
+  "problems": [
+   "doubled: india (2 times)",
+   "not deleted: hotel"
+  ],
+  "result": "p(alpha bravo charlie delta  hotel india india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   48,
+   44
+  ]
+ },
+ {
+  "group": "formatting",
+  "name": "bold across a word somebody else inserts",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo charlie zulu delta> echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   72,
+   40
+  ]
+ },
+ {
+  "group": "formatting",
+  "name": "overlapping bold and italic",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo ><bold+italic:charlie delta><italic: echo> foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   72,
+   76
+  ]
+ },
+ {
+  "group": "formatting",
+  "name": "bold and a link across a deletion",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo > foxtrot) p(golf hotel india)",
+  "notes": [
+   "an open editor wrote a row only because it received some",
+   "in some orders, a person who only looks writes to the document"
+  ],
+  "orders": 27,
+  "rowChars": [
+   72,
+   216,
+   16
+  ]
+ },
+ {
+  "group": "lists",
+  "name": "both add an item after the same one",
+  "pass": true,
+  "problems": [],
+  "result": "ul(li(p(one))li(p(yankee))li(p(zulu))li(p(two))li(p(three))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   100,
+   100
+  ]
+ },
+ {
+  "group": "lists",
+  "name": "typing in an item somebody else indents",
+  "pass": false,
+  "problems": [
+   "lost: zulu"
+  ],
+  "result": "ul(li(p(one)ul(li(p(two))))li(p(three))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   128,
+   32
+  ]
+ },
+ {
+  "group": "lists",
+  "name": "both indent the same item",
+  "pass": false,
+  "problems": [
+   "doubled: two (2 times)"
+  ],
+  "result": "ul(li(p(one)ul(li(p(two)))ul(li(p(two))))li(p(three))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   128,
+   128
+  ]
+ },
+ {
+  "group": "lists",
+  "name": "typing in a paragraph somebody else makes a list",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) ul(li(p(golf hotel india))) p(zulu )",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   148,
+   36
+  ]
+ },
+ {
+  "group": "lists",
+  "name": "both make the same paragraph a list",
+  "pass": false,
+  "problems": [
+   "doubled: golf (2 times)",
+   "doubled: hotel (2 times)",
+   "doubled: india (2 times)"
+  ],
+  "result": "p(alpha bravo charlie delta echo foxtrot) ul(li(p(golf hotel india))) ul(li(p(golf hotel india))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   152,
+   152
+  ]
+ },
+ {
+  "group": "lists",
+  "name": "typing in a list somebody else makes a checklist",
+  "pass": false,
+  "problems": [
+   "lost: zulu"
+  ],
+  "result": "tasks([ ](p(one))[ ](p(two))[ ](p(three))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   352,
+   32
+  ]
+ },
+ {
+  "group": "checkboxes",
+  "name": "both tick, different boxes",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([x](p(milk))[ ](p(eggs))[x](p(bread))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   36
+  ]
+ },
+ {
+  "group": "checkboxes",
+  "name": "both tick the same box",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([ ](p(milk))[x](p(eggs))[ ](p(bread))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   36
+  ]
+ },
+ {
+  "group": "checkboxes",
+  "name": "typing in an item somebody else ticks",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([ ](p(milk))[x](p(eggs zulu))[ ](p(bread))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   32
+  ]
+ },
+ {
+  "group": "checkboxes",
+  "name": "ticking an item somebody else deletes",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([ ](p(milk))[ ](p(bread))) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   16
+  ]
+ },
+ {
+  "group": "blocks",
+  "name": "typing after the point where somebody else splits the paragraph",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charliezulu ) p( delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   104,
+   40
+  ]
+ },
+ {
+  "group": "blocks",
+  "name": "both split the same paragraph",
+  "pass": false,
+  "problems": [
+   "doubled: echo (2 times)",
+   "doubled: foxtrot (2 times)"
+  ],
+  "result": "p(alpha bravo) p( charlie delta echo foxtrot) p( echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   112,
+   96
+  ]
+ },
+ {
+  "group": "blocks",
+  "name": "typing in a paragraph somebody else joins to the one before",
+  "pass": false,
+  "problems": [
+   "lost: zulu"
+  ],
+  "result": "p(alpha bravo charlie delta echo foxtrotgolf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   56,
+   40
+  ]
+ },
+ {
+  "group": "blocks",
+  "name": "typing in a paragraph somebody else makes a heading",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel india) p(zulu )",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   120,
+   40
+  ]
+ },
+ {
+  "group": "blocks",
+  "name": "both make the same paragraph a heading",
+  "pass": false,
+  "problems": [
+   "doubled: golf (2 times)",
+   "doubled: hotel (2 times)",
+   "doubled: india (2 times)"
+  ],
+  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel india) h(golf hotel india) p()",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   120,
+   120
+  ]
+ },
+ {
+  "group": "three",
+  "name": "three: overlapping deletions, bold and typing",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu  echo foxtrot) p(<bold:golf yankee hotel xray india>)",
+  "notes": [],
+  "orders": 792,
+  "rowChars": [
+   12,
+   36,
+   12,
+   52,
+   36,
+   36
+  ]
+ },
+ {
+  "group": "three",
+  "name": "three: checklist, ticks, new items and typing",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([x](p(milk))[ ](p(eggs zulu))[ ](p(xray))[ ](p(yankee))[x](p(bread))) p()",
+  "notes": [],
+  "orders": 792,
+  "rowChars": [
+   36,
+   124,
+   36,
+   124,
+   32,
+   36
+  ]
+ },
+ {
+  "group": "compaction",
+  "name": "all rows merged, unsent edits arrive after",
+  "pass": true,
+  "problems": [],
+  "orders": 24,
+  "result": "p(alpha  zulu victor  foxtrot) p(<bold:golf hotel> yankee india) tasks([ ](p(milk xray))[ ](p(eggs whiskey))[ ](p(bread))) p()",
+  "rowChars": [
+   664,
+   40,
+   44,
+   40
+  ]
+ },
+ {
+  "group": "compaction",
+  "name": "only the oldest rows merged",
+  "pass": true,
+  "problems": [],
+  "orders": 720,
+  "result": "p(alpha  zulu victor  foxtrot) p(<bold:golf hotel> yankee india) tasks([ ](p(milk xray))[ ](p(eggs whiskey))[ ](p(bread))) p()",
+  "rowChars": [
+   588,
+   64,
+   32,
+   40,
+   44,
+   40
+  ]
+ },
+ {
+  "group": "compaction",
+  "name": "merged twice, the unsent edits in the second",
+  "pass": true,
+  "problems": [],
+  "orders": 1,
+  "result": "p(alpha  zulu victor  foxtrot) p(<bold:golf hotel> yankee india) tasks([ ](p(milk xray))[ ](p(eggs whiskey))[ ](p(bread))) p()",
+  "rowChars": [
+   752
+  ]
+ },
+ {
+  "group": "compaction",
+  "name": "merged with a row missing that arrives later",
+  "pass": true,
+  "problems": [],
+  "orders": 2,
+  "result": "p(alpha  zulu victor  foxtrot) p(<bold:golf hotel> yankee india) tasks([ ](p(milk xray))[ ](p(eggs whiskey))[ ](p(bread))) p()",
+  "rowChars": [
+   728,
+   44
+  ]
+ },
+ {
+  "group": "compaction",
+  "name": "merged row and the old rows both arrive",
+  "pass": true,
+  "problems": [],
+  "orders": 2,
+  "result": "p(alpha  zulu victor  foxtrot) p(<bold:golf hotel> yankee india) tasks([ ](p(milk xray))[ ](p(eggs whiskey))[ ](p(bread))) p()",
+  "rowChars": [
+   540,
+   16,
+   40,
+   64,
+   32,
+   664,
+   40,
+   44,
+   40,
+   664
+  ]
+ },
+ {
+  "group": "compaction",
+  "name": "the open editors, one of them back from offline",
+  "pass": true,
+  "problems": [],
+  "rowChars": {
+   "before": [
+    540,
+    16,
+    40,
+    64,
+    32
+   ],
+   "merged": 664
+  }
+ },
+ {
+  "group": "refusal",
+  "name": "the refused text is gone after a rebuild, and new edits still arrive",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha yankee bravo charlie delta echo foxtrot) p(golf hotel india xray)"
+ },
+ {
+  "group": "refusal",
+  "name": "the refused text can be read from the dropped rows on a copy",
+  "pass": true,
+  "problems": [],
+  "result": "alpha yankee bravo  delta echo foxtrot\ngolf hotel zulu whiskey india"
+ },
+ {
+  "group": "refusal",
+  "name": "the dropped rows need the server rows to be read",
+  "pass": true,
+  "problems": [],
+  "result": "\"\""
+ },
+ {
+  "group": "refusal",
+  "name": "one row refused, a later one of the same document accepted",
+  "pass": false,
+  "problems": [
+   "the accepted text never appears; waiting for the refused row: true"
+  ],
+  "result": "p(alpha yankee bravo charlie delta echo foxtrot) p(golf hotel india)"
+ },
+ {
+  "group": "reading",
+  "name": "opening a description ending in text, trailing paragraph on",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+ },
+ {
+  "group": "reading",
+  "name": "opening a description ending in a list last, trailing paragraph on",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([ ](p(milk))[ ](p(eggs))[ ](p(bread))) p()"
+ },
+ {
+  "group": "reading",
+  "name": "opening a description ending in text, trailing paragraph off",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+ },
+ {
+  "group": "reading",
+  "name": "opening a description ending in a list last, trailing paragraph off",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([ ](p(milk))[ ](p(eggs))[ ](p(bread)))"
+ }
+]
