@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { createServer, request as forward } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
@@ -37,7 +37,9 @@ export async function site() {
   const folder = await mkdtemp(join(tmpdir(), 'graphbrain-site-'))
   let published = ''
   let plugged = true
+  let tooOld = false
   const missing = new Set<string>()
+  const wrong = new Set<string>()
   const requests: string[] = []
   const web = createServer(async (request, response) => {
     if (!plugged) return request.socket.destroy()
@@ -45,6 +47,11 @@ export async function site() {
     requests.push(pathname)
     if (pathname.startsWith('/api/')) {
       return response.writeHead(200, { 'content-type': 'application/json' }).end('{"secret":"of one person"}')
+    }
+    // As a proxy does that keeps an error page, for a year.
+    if (wrong.has(pathname)) {
+      const headers = { 'content-type': TYPES[extname(pathname)], 'cache-control': 'public, max-age=31536000, immutable' }
+      return response.writeHead(200, headers).end('not this')
     }
     const file = missing.has(pathname) ? null : await readFile(join(published, pathname)).catch(() => null)
     if (file) return response.writeHead(200, { 'content-type': TYPES[extname(pathname)] }).end(file)
@@ -69,7 +76,23 @@ export async function site() {
     },
   })
   await once(api.stdout, 'data')
-  const services = await Promise.all([STACK.supabaseUrl, `http://127.0.0.1:${port}`, STACK.powerSyncUrl].map(cable))
+  /** In front of the API, to refuse uploads as it does once it no longer knows this version. */
+  const front = createServer((request, response) => {
+    if (tooOld && request.method === 'POST' && request.url === '/sync/transactions') {
+      request.resume()
+      return response.writeHead(426, { 'access-control-allow-origin': url }).end()
+    }
+    const { method, headers, url: path } = request
+    const onward = forward({ host: '127.0.0.1', port, method, headers, path }, (answer) => {
+      response.writeHead(answer.statusCode!, answer.headers)
+      answer.pipe(response)
+    })
+    onward.on('error', () => response.destroy())
+    request.pipe(onward)
+  }).listen(0, '127.0.0.1')
+  await once(front, 'listening')
+  const apiUrl = `http://127.0.0.1:${(front.address() as AddressInfo).port}`
+  const services = await Promise.all([STACK.supabaseUrl, apiUrl, STACK.powerSyncUrl].map(cable))
   Object.assign(process.env, {
     VITE_SUPABASE_URL: services[0]!.url,
     VITE_SUPABASE_PUBLISHABLE_KEY: STACK.publishableKey,
@@ -83,11 +106,21 @@ export async function site() {
     requests,
     /** Files that the web server lost. */
     missing,
+    /** Files in whose place it sends something else, which browsers may keep. */
+    wrong,
+    /** Whether the API answers uploads with 426. */
+    set tooOld(value: boolean) {
+      tooOld = value
+    },
+    /** Of the version that is published. */
+    assets: async () => (await readdir(join(published, 'assets'))).map((name) => `/assets/${name}`),
+    /** In place of the published service worker. */
+    publishEmergencyWorker: () => cp(here('../emergency/sw.js'), join(published, 'sw.js')),
     /**
      * Builds and serves a version, and no longer the one before. It is in `<html data-release>`.
-     * Its database worker has another address too, as after an update of the PowerSync SDK.
+     * With `throws` the app fails while it loads. Its database worker has another address too, as after an update of the PowerSync SDK.
      */
-    async publish(release: string) {
+    async publish(release: string, { throws = false } = {}) {
       const outDir = join(folder, release)
       await build({
         root: here('..'),
@@ -102,7 +135,11 @@ export async function site() {
           {
             name: 'release',
             transform: (code, id) =>
-              id.endsWith('/src/main.tsx') ? `document.documentElement.dataset.release = '${release}'\n${code}` : null,
+              id.endsWith('/src/main.ts')
+                ? `document.documentElement.dataset.release = '${release}'\n${code}`
+                : throws && id.endsWith('/src/start.tsx')
+                  ? `throw new Error('broken release')\n${code}`
+                  : null,
           },
         ],
       })
@@ -121,6 +158,8 @@ export async function site() {
     },
     async close() {
       services.forEach((one) => one.close())
+      front.close()
+      front.closeAllConnections()
       web.close()
       web.closeAllConnections()
       api.kill()

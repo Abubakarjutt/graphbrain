@@ -77,6 +77,7 @@ export function CompanySettings() {
           ref={form}
           noValidate
           aria-label="Company"
+          data-unsaved={changed} // it stays on the page: see inUse in lib/update.ts
           onSubmit={(e) => {
             e.preventDefault()
             void save()

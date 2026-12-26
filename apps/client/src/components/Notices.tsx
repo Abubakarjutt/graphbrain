@@ -1,6 +1,7 @@
 import { Button } from '@graphbrain/ui'
 import { useNavigate } from 'react-router'
 import { useDataClient, useDataState } from '../data/client'
+import { useChanges } from '../lib/changes'
 import { useOffline } from '../lib/online'
 import { Notice } from './Notice'
 import { ReloadNotice, UpdateNotice } from './UpdateNotice'
@@ -28,12 +29,8 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
           Sign in again to sync. Your changes are kept on this device until then.
         </Notice>
       )}
-      {updateRequired && (
-        <ReloadNotice icon="alert">
-          This version of Graphbrain is too old to sync. Your changes are kept on this device.
-        </ReloadNotice>
-      )}
-      {!updateRequired && <UpdateNotice />}
+      {updateRequired && <TooOld memoryOnly={storage === 'memory_only'} />}
+      <UpdateNotice quiet={updateRequired} />
       {storage === 'may_be_cleared' && (
         <Notice icon="alert">
           Your browser may delete Graphbrain&apos;s data from this device when space runs low, with changes that are not
@@ -53,5 +50,18 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
         </Notice>
       )}
     </div>
+  )
+}
+
+function TooOld({ memoryOnly }: { memoryOnly: boolean }) {
+  const { ready, waiting, refusals } = useChanges()
+  const loses = memoryOnly && (!ready || waiting.length > 0 || refusals.some(({ onlyHere }) => onlyHere))
+  return (
+    <ReloadNotice icon="alert" required loses={loses}>
+      This version of Graphbrain is too old to sync.{' '}
+      {loses
+        ? 'Changes that are not uploaded will be lost when you reload, because your browser keeps them only as long as this page.'
+        : 'Your changes are kept on this device.'}
+    </ReloadNotice>
   )
 }

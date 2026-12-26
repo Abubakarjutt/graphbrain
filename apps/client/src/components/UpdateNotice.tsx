@@ -1,21 +1,40 @@
-import { Button } from '@graphbrain/ui'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Button, Dialog } from '@graphbrain/ui'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useDataState } from '../data/client'
 import { useSyncState } from '../data/status'
-import { inUse, reloadToUpdate, updateStore } from '../lib/update'
+import { inUse, reloadToUpdate, updateStore, type NotReloaded } from '../lib/update'
 import { Notice } from './Notice'
+
+const PROBLEMS: Record<NotReloaded, string> = {
+  blocked: 'Another Graphbrain tab has something open that is not saved. Save or close it there, then try again.',
+  failed: 'The new version could not be loaded. Check your connection, then try again.',
+  none: 'There is no newer version yet. Try again later.',
+}
 
 /** A notice with the button that reloads into the newest version. A plain reload starts the stored one again. */
 export function ReloadNotice({
   icon,
   unavailable,
+  required = false,
+  loses = false,
   children,
 }: {
   icon: 'alert' | 'download'
   unavailable?: string
+  /** This version is of no use any more. */
+  required?: boolean
+  /** The reload deletes changes, so it asks first. */
+  loses?: boolean
   children: ReactNode
 }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'blocked'>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | NotReloaded>('idle')
+  const [asking, setAsking] = useState(false)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const reload = () => {
+    setAsking(false)
+    setState('busy')
+    void reloadToUpdate({ required }).then((outcome) => outcome !== 'reloading' && setState(outcome))
+  }
   return (
     <Notice
       icon={icon}
@@ -23,24 +42,42 @@ export function ReloadNotice({
         <Button
           busy={state === 'busy'}
           unavailable={unavailable}
-          onClick={() => {
-            setState('busy')
-            void reloadToUpdate().then((done) => done || setState('blocked'))
-          }}
+          onClick={loses ? () => setAsking(true) : reload}
         >
           Reload to update
         </Button>
       }
     >
-      {state === 'blocked'
-        ? 'Another Graphbrain tab has something open that is not saved. Save or close it there, then try again.'
-        : children}
+      {children}
+      {state !== 'idle' && state !== 'busy' && ` ${PROBLEMS[state]}`}
+      <Dialog
+        open={asking}
+        title="Reload and lose changes?"
+        initialFocus={cancel}
+        onClose={() => setAsking(false)}
+        onSubmit={reload}
+        footer={
+          <>
+            <Button ref={cancel} variant="quiet" onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger">
+              Reload and lose them
+            </Button>
+          </>
+        }
+      >
+        <p>
+          Your browser keeps Graphbrain&apos;s data only as long as this page. Changes that are not uploaded are lost
+          when it reloads, and this version can no longer upload them. Write down what you need first.
+        </p>
+      </Dialog>
     </Notice>
   )
 }
 
-/** A new version of the app waits, or another tab already uses it. */
-export function UpdateNotice() {
+/** A new version of the app waits, or another tab already uses it. `quiet`: another notice says so. */
+export function UpdateNotice({ quiet = false }: { quiet?: boolean }) {
   const update = useSyncExternalStore(updateStore.subscribe, updateStore.get)
   const data = useDataState()
   const synced = useSyncState().kind === 'synced'
@@ -57,7 +94,7 @@ export function UpdateNotice() {
     return () => clearInterval(timer)
   }, [update, wouldLose])
 
-  if (update === 'none') return null
+  if (update === 'none' || quiet) return null
   return (
     <ReloadNotice
       icon="download"

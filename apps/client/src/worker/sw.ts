@@ -22,21 +22,31 @@ self.addEventListener('install', (event) => {
   // One missing or wrong file fails all of it. The version before then stays in use.
   event.waitUntil(
     (async () => {
+      const existed = await caches.has(CACHE)
       const cache = await caches.open(CACHE)
-      await Promise.all(
+      const results = await Promise.allSettled(
         Object.entries(FILES).map(async ([path, integrity]) => {
           const had = isHashed(path) ? await caches.match(path, { ignoreVary: true }) : undefined
           await cache.put(path, had ?? (await download(path, integrity)))
         }),
       )
+      const failed = results.find((result) => result.status === 'rejected')
+      if (!failed) return
+      // An older version that comes back can still be in use by a tab.
+      if (!existed) await caches.delete(CACHE)
+      throw failed.reason
     })(),
   )
 })
 
 async function download(path: string, integrity: string) {
-  const response = await fetch(path, { integrity, cache: isHashed(path) ? 'default' : 'no-cache', redirect: 'error' })
-  if (!response.ok) throw new Error(`${path} answered ${response.status}`)
-  return response
+  const get = async (cache: RequestCache) => {
+    const response = await fetch(path, { integrity, cache, redirect: 'error' })
+    if (!response.ok) throw new Error(`${path} answered ${response.status}`)
+    return response
+  }
+  // The browser may have kept a wrong answer, and for a year.
+  return get(isHashed(path) ? 'default' : 'no-cache').catch(() => get('reload'))
 }
 
 self.addEventListener('activate', (event) => {
@@ -55,6 +65,7 @@ self.addEventListener('activate', (event) => {
 // A new version waits until the page asks for it: src/lib/update.ts.
 self.addEventListener('message', (event) => {
   if (event.data === 'activate') event.waitUntil(self.skipWaiting())
+  if (event.data === 'version?') event.ports[0]?.postMessage(VERSION)
 })
 
 self.addEventListener('fetch', (event) => {

@@ -28,13 +28,25 @@ export function serviceWorker(): Plugin {
         .map((entry) => relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/'))
         .filter((path) => !LEFT_OUT.test(path))
         .sort()
-      const files: Record<string, string> = {}
-      for (const path of paths) {
-        // Asked for as `/`, because some hosts redirect /index.html, and a redirect cannot answer a navigation.
-        files[path === 'index.html' ? '/' : `/${path}`] = `sha256-${hash(await readFile(join(directory, path)), 'base64')}`
-      }
-      const version = hash(JSON.stringify(files), 'hex').slice(0, 16)
       const { code } = await transformWithOxc(await readFile(SOURCE, 'utf8'), 'sw.ts', { sourcemap: false })
+      const contents = new Map<string, Uint8Array>()
+      for (const path of paths) contents.set(path, await readFile(join(directory, path)))
+
+      const all = [code, ...[...contents].flatMap(([path, content]) => [path, hash(content, 'hex')])]
+      const version = hash(JSON.stringify(all), 'hex').slice(0, 16)
+      // So that a page can tell which version it is: src/lib/update.ts.
+      const page = contents.get('index.html')
+      if (page) {
+        const html = Buffer.from(page).toString().replace('<head>', `<head>\n    <meta name="version" content="${version}" />`)
+        await writeFile(join(directory, 'index.html'), html)
+        contents.set('index.html', Buffer.from(html))
+      }
+
+      const files: Record<string, string> = {}
+      for (const [path, content] of contents) {
+        // Asked for as `/`, because some hosts redirect /index.html, and a redirect cannot answer a navigation.
+        files[path === 'index.html' ? '/' : `/${path}`] = `sha256-${hash(content, 'base64')}`
+      }
       const list = `const FILES = ${JSON.stringify(files)}\nconst VERSION = '${version}'\n`
       await writeFile(join(directory, 'sw.js'), list + code)
     },

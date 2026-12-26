@@ -2,6 +2,8 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { company, person, setupApp } from '../../test/app'
+import { addDepartment } from '../../test/db'
+import type { DataState } from '../data/client'
 import { syncStateStore } from '../data/status'
 import { followUpdates, inUse, reloadToUpdate, updateAtStart, updateStore } from './update'
 
@@ -15,6 +17,9 @@ function browser({ online = true } = {}) {
     installing: null as EventTarget | null,
     /** Whether the server has a newer version. */
     newer: false,
+    async unregister() {
+      log.push('unregister')
+    },
     async update() {
       log.push('look')
       if (!online) throw new TypeError('offline')
@@ -37,7 +42,7 @@ function browser({ online = true } = {}) {
     },
   }
   const container = Object.assign(events, {
-    controller: {},
+    controller: { postMessage() {} },
     getRegistration: async () => registration,
     register: async () => registration,
   })
@@ -77,12 +82,30 @@ describe('an app that is too old to sync', () => {
     expect(log).toEqual(['look', 'activate', 'reload'])
   })
 
-  it('reloads anyway when there is none, or no connection', async () => {
-    for (const online of [true, false]) {
-      const { log } = browser({ online })
-      await reloadToUpdate()
-      expect(log).toEqual(['look', 'reload'])
-    }
+  describe('and cannot store a new one', () => {
+    const page = (version: string) => `<html><head><meta name="version" content="${version}" /></head></html>`
+    const serve = (answer: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(answer))
+    beforeEach(() => void (document.head.innerHTML = '<meta name="version" content="aa11">'))
+    afterEach(() => void (document.head.innerHTML = ''))
+
+    it('takes it from the web server, without the service worker', async () => {
+      const { log } = browser()
+      serve(async () => new Response(page('bb22')))
+      expect(await reloadToUpdate({ required: true })).toBe('reloading')
+      expect(log).toEqual(['look', 'unregister', 'reload'])
+    })
+
+    it.each([
+      ['none', async () => new Response(page('aa11'))],
+      ['failed', async () => new Response('', { status: 503 })],
+      ['failed', async () => new Response('<h1>Log in to the Wi-Fi</h1>')],
+      ['failed', async () => Promise.reject(new TypeError('offline'))],
+    ] as const)('says why it stays: %s', async (why, answer) => {
+      const { log } = browser()
+      serve(answer)
+      expect(await reloadToUpdate({ required: true })).toBe(why)
+      expect(log).toEqual(['look'])
+    })
   })
 })
 
@@ -101,7 +124,7 @@ describe('the notice', () => {
     await app.receive([...company(), person('p1', 'Sunniva Aldergate')])
     const page = app.open('/')
     await screen.findByRole('heading', { name: 'Home' })
-    return { ...page, ...browser() }
+    return { ...app, ...page, ...browser() }
   }
 
   it('does not reload where that would delete what is not uploaded', async () => {
@@ -114,6 +137,38 @@ describe('the notice', () => {
     expect(log).toEqual([])
     act(() => syncStateStore.set({ kind: 'synced' }))
     await waitFor(() => expect(log).toContain('reload'))
+  })
+
+  it('asks before a client that is too old loses what is not uploaded', async () => {
+    const { user, log, client, db } = await open('memory_only')
+    await act(async () => void (await addDepartment(db(), 'd1')))
+    act(() => client.state.set({ ...client.state.get(), updateRequired: true } as DataState))
+    expect(await screen.findByText(/will be lost when you reload/)).toBeTruthy()
+    expect(screen.queryByText(/Your changes are kept/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Reload to update' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(log).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Reload to update' }))
+    await user.click(await screen.findByRole('button', { name: 'Reload and lose them' }))
+    await waitFor(() => expect(log).toEqual(['look']))
+  })
+
+  it('does not ask where they are kept', async () => {
+    const { client, db } = await open('persistent')
+    await act(async () => void (await addDepartment(db(), 'd1')))
+    act(() => client.state.set({ ...client.state.get(), updateRequired: true } as DataState))
+    expect(await screen.findByText(/Your changes are kept on this device/)).toBeTruthy()
+  })
+
+  it.each(['Save', 'Cancel'])('no longer counts the settings after %s', async (button) => {
+    const { user, saved } = await open('persistent')
+    await act(() => followUpdates())
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+    await user.type(await screen.findByLabelText('Company name'), '!')
+    expect(inUse()).toBe(true)
+    await user.click(screen.getByRole('button', { name: button }))
+    await saved()
+    await waitFor(() => expect(inUse()).toBe(false))
   })
 
   it('waits for another tab with something unsaved, and says so', async () => {

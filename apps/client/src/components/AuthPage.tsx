@@ -70,10 +70,10 @@ export function FormProblem({ children }: { children: ReactNode }) {
   )
 }
 
-/** Only seen when loading takes a moment. */
-export function Splash({ children = 'Opening Graphbrain…' }: { children?: ReactNode }) {
+/** Only seen when loading takes a moment. `busy`: a reload now would break something. */
+export function Splash({ children = 'Opening Graphbrain…', busy }: { children?: ReactNode; busy?: boolean }) {
   return (
-    <main className="splash">
+    <main className="splash" aria-busy={busy}>
       <Brand />
       <p role="status">{children}</p>
     </main>

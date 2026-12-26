@@ -256,3 +256,107 @@ test('a version that is not complete on the server is not used', async ({ site, 
   await expect(heading(page, 'Home')).toBeVisible()
   expect(await release(page)).toBe('one')
 })
+
+test('a version that throws while it loads is replaced by the next one', async ({ site, device }) => {
+  const { ann } = await companyWith('Design')
+  const page = await signIn(await device(), ann)
+  await site.publish('two', { throws: true })
+  await lookForUpdate(page)
+  await updateButton(page).click()
+  await expect(page.getByText('Graphbrain could not start.')).toBeVisible()
+  expect(await release(page)).toBe('two')
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready))
+  await site.publish('three')
+  await lookForUpdate(page).catch(() => {}) // it reloads the page
+  await expect.poll(() => release(page).catch(() => null)).toBe('three')
+  await expect(badge(page)).toHaveText('Synced')
+})
+
+test('the emergency service worker gets everybody to the web server', async ({ site, device }) => {
+  const { ann } = await companyWith('Design')
+  const page = await signIn(await device(), ann)
+  await site.publish('two')
+  await site.publishEmergencyWorker()
+  await lookForUpdate(page).catch(() => {}) // it reloads the page
+  await expect.poll(() => release(page).catch(() => null)).toBe('two')
+  await expect(badge(page)).toHaveText('Synced')
+  await expect.poll(() => page.evaluate(() => caches.keys()).catch(() => null)).toEqual([])
+})
+
+test('a client that is too old gets a version that cannot be stored from the web server', async ({ site, device }) => {
+  const { ann, id, path } = await companyWith('Design')
+  const page = await signIn(await device(), ann)
+  await page.goto(path)
+  await expect(badge(page)).toHaveText('Synced')
+  site.tooOld = true
+  await rename(page, 'Research')
+  await expect(page.getByText(/too old to sync/)).toBeVisible()
+  await updateButton(page).click()
+  await expect(page.getByText(/no newer version yet/)).toBeVisible()
+
+  await site.publish('two')
+  site.missing.add('/icon-512.png')
+  site.unplug()
+  await updateButton(page).click()
+  await expect(page.getByText(/could not be loaded/)).toBeVisible()
+  expect(await release(page)).toBe('one')
+
+  site.plug()
+  site.tooOld = false
+  await updateButton(page).click()
+  await expect.poll(() => release(page).catch(() => null)).toBe('two')
+  await expect(badge(page)).toHaveText('Synced')
+  expect((await sql`select name from departments where id = ${id}`)[0]!.name).toBe('Research')
+})
+
+test('gets past a wrong file that the browser kept', async ({ site, device }) => {
+  const { ann } = await companyWith('Design')
+  const page = await signIn(await device(), ann)
+  const before = await site.assets()
+  await site.publish('two')
+  for (const asset of await site.assets()) {
+    // Those with encryption are not stored.
+    if (!before.includes(asset) && !asset.includes('/mc-wa-sqlite')) site.wrong.add(asset)
+  }
+  expect(site.wrong.size).toBeGreaterThan(0)
+  await lookForUpdate(page)
+  await expect.poll(() => [...site.wrong].every((one) => site.requests.includes(one))).toBe(true)
+  // The version that failed leaves nothing behind.
+  await expect.poll(() => page.evaluate(async () => (await caches.keys()).length)).toBe(1)
+  await expect(updateButton(page)).toHaveCount(0)
+  site.wrong.clear()
+  await lookForUpdate(page)
+  await updateButton(page).click()
+  await expect.poll(() => release(page).catch(() => null)).toBe('two')
+  await expect(badge(page)).toHaveText('Synced')
+})
+
+test('a tab that loaded the old page under the new version follows', async ({ site, device }) => {
+  const { ann } = await companyWith('Design')
+  const context = await device()
+  const page = await signIn(context, ann)
+  const old = await page.evaluate(async () => (await fetch('/')).text())
+  await site.publish('two')
+  await lookForUpdate(page)
+  await updateButton(page).click()
+  await expect.poll(() => release(page).catch(() => null)).toBe('two')
+  await expect(badge(page)).toHaveText('Synced')
+
+  // As if the page had been read just before the change: the next one that loads gets the old page.
+  const put = (html: string) =>
+    page.evaluate(async (html) => {
+      const cache = await caches.open((await caches.keys()).at(-1)!)
+      const good = await (await cache.match('/'))!.text()
+      await cache.put('/', new Response(html, { headers: { 'content-type': 'text/html' } }))
+      return good
+    }, html)
+  const good = await put(old)
+  const late = await context.newPage()
+  const releases: (string | null)[] = []
+  late.on('domcontentloaded', () => void release(late).then((one) => releases.push(one), () => {}))
+  await late.goto('/', { waitUntil: 'commit' })
+  await put(good)
+  await expect.poll(() => release(late).catch(() => null)).toBe('two')
+  await expect(badge(late)).toHaveText('Synced')
+  expect(releases[0]).toBe('one')
+})

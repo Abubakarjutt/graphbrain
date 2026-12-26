@@ -45,7 +45,7 @@ export function LinkCallback() {
     }
   }, [code, session, navigate])
 
-  if (!problem) return <Splash>Signing you in…</Splash>
+  if (!problem) return <Splash busy>Signing you in…</Splash>
   return (
     <AuthPage title="This link did not work" intro={problem}>
       <Link className="ui-btn ui-btn-primary" to="/sign-in" replace>

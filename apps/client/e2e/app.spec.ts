@@ -137,7 +137,7 @@ test('keeps the theme that was chosen, in all tabs', async ({ page, context }) =
   const theme = (of: Page) => of.locator('html').getAttribute('data-theme')
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
-  expect(await theme(page)).toBe('dark')
+  await expect.poll(() => theme(page)).toBe('dark')
   const other = await context.newPage()
   await other.goto('/')
   await page.getByRole('button', { name: 'Switch to light theme' }).click()

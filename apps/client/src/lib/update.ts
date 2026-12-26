@@ -22,6 +22,8 @@ const FIND_MS = 1000
 const ANSWER_MS = 300
 const ACTIVATE_MS = 3000
 const DOWNLOAD_MS = 30_000
+/** In this tab: the worker's version that it already reloaded for. */
+const RELOADED_FOR = 'graphbrain.reloaded-for'
 
 // Not in the Mac app, which has its files on disk, and not in private windows of some browsers.
 const workers = () => (/^https?:$/.test(location.protocol) ? navigator.serviceWorker : undefined)
@@ -43,7 +45,9 @@ const touch = (e: Event) => {
 /** Something typed, a question, or something still running. */
 export function inUse(): boolean {
   for (const form of touched) if (!form.isConnected) touched.delete(form)
-  return touched.size > 0 || document.querySelector('dialog[open], [aria-busy="true"]') !== null
+  // `data-unsaved` is for a form that stays on the page after it is saved.
+  const unsaved = [...touched].some((form) => form.dataset.unsaved !== 'false')
+  return unsaved || document.querySelector('dialog[open], [aria-busy="true"]') !== null
 }
 
 let channel: BroadcastChannel | undefined
@@ -64,6 +68,38 @@ async function othersInUse(): Promise<boolean> {
 }
 
 // Changing the version ---------------------------------------------------------------
+
+const VERSION = /<meta name="version" content="(\w+)"/
+
+/** Of the page in this tab. build/serviceWorker.ts puts it in. */
+const pageVersion = () => document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content
+
+/** Of the page on the web server. The service worker does not answer for this address. */
+async function servedVersion(): Promise<string | undefined> {
+  const response = await fetch('/index.html', { cache: 'reload' })
+  return response.ok ? VERSION.exec(await response.text())?.[1] : undefined
+}
+
+/** Of the service worker that answers this tab. */
+function workerVersion(worker: ServiceWorker): Promise<string | undefined> {
+  const { port1, port2 } = new MessageChannel()
+  const answer = new Promise<string>((resolve) => {
+    port1.onmessage = ({ data }) => resolve(data as string)
+  })
+  worker.postMessage('version?', [port2])
+  return within(FIND_MS, answer).finally(() => port1.close())
+}
+
+/** The page can come from the version before, when another tab changed it at that moment. */
+async function checkVersion(worker: ServiceWorker) {
+  const version = await workerVersion(worker)
+  const page = pageVersion()
+  if (!version || !page || version === page) return
+  // Once only: a page that differs for another reason would reload for ever.
+  if (sessionStorage.getItem(RELOADED_FOR) === version) return
+  sessionStorage.setItem(RELOADED_FOR, version)
+  updateStore.set('replaced')
+}
 
 /** True when the waiting version took over, so that a reload gets it. */
 async function activate({ waiting }: ServiceWorkerRegistration): Promise<boolean> {
@@ -95,6 +131,7 @@ export async function followUpdates() {
   for (const event of ['input', 'click']) document.addEventListener(event, touch, true)
   tabs().addEventListener('message', ({ data }) => {
     if (data === 'in use?' && inUse()) tabs().postMessage('in use')
+    if (data === 'replaced') updateStore.set('replaced')
   })
   let controlled = sw.controller !== null
   sw.addEventListener('controllerchange', () => {
@@ -102,6 +139,7 @@ export async function followUpdates() {
     if (controlled && !reloading) updateStore.set('replaced')
     controlled = true
   })
+  if (sw.controller) void checkVersion(sw.controller)
   try {
     // Never the browser's cached copy, or new versions would stay unnoticed.
     const registration = await sw.register('/sw.js', { updateViaCache: 'none' })
@@ -124,27 +162,49 @@ export async function followUpdates() {
 }
 
 /**
- * Reloads into the newest version, which it looks for first unless one is known. False when it
- * did not, because something is unsaved in another tab.
+ * Why it did not reload: something is unsaved in another tab, the new version could not be
+ * fetched, or there is none.
  */
-export async function reloadToUpdate(): Promise<boolean> {
+export type NotReloaded = 'blocked' | 'failed' | 'none'
+
+/**
+ * Reloads into the newest version, which it looks for first unless one is known. `required` is
+ * for when this version is of no use any more: a new one that cannot be stored for offline use
+ * is then loaded from the network, and a reload that would change nothing does not happen.
+ */
+export async function reloadToUpdate({ required = false } = {}): Promise<'reloading' | NotReloaded> {
   const sw = workers()
   const registration = sw && (await within(FIND_MS, sw.getRegistration()))
-  if (registration) {
-    if (!registration.waiting && updateStore.get() !== 'replaced') {
-      await within(DOWNLOAD_MS, registration.update().then(() => downloaded(registration)))
-    }
-    if (registration.waiting) {
-      if (await othersInUse()) return false
-      reloading = true
-      await activate(registration)
-    }
+  const replaced = updateStore.get() === 'replaced'
+  if (registration && !registration.waiting && !replaced) {
+    await within(DOWNLOAD_MS, registration.update().then(() => downloaded(registration)))
   }
-  reloading = true
-  location.reload()
-  return true
+  if (registration?.waiting) {
+    if (await othersInUse()) return 'blocked'
+    reloading = true
+    if (await activate(registration)) return reload()
+    reloading = false
+    return 'failed'
+  }
+  if (!required || replaced) return reload()
+
+  if (registration?.installing) return 'failed' // a slow connection
+  const served = await within(DOWNLOAD_MS, servedVersion())
+  if (!served) return 'failed'
+  if (served === pageVersion()) return 'none'
+  if (await othersInUse()) return 'blocked'
+  await registration?.unregister()
+  tabs().postMessage('replaced') // the others get no `controllerchange`
+  return reload()
 }
 
+function reload() {
+  reloading = true
+  location.reload()
+  return 'reloading' as const
+}
+
+/** Until the download has ended, well or not: a worker that failed is `redundant`, and not `waiting`. */
 const downloaded = ({ installing }: ServiceWorkerRegistration) =>
   new Promise<void>((resolve) => {
     if (!installing) return resolve()
