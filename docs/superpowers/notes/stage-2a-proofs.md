@@ -451,3 +451,66 @@ Mac app (`cd spikes/alerts && npm run hand`, which builds and opens "GraphbrainA
 Also worth seeing: a first run where the question is answered at once (needs a new `appId` in `build.mjs`), and what the question looks like.
 
 Chrome, Safari and Firefox (`npm run serve`, then http://127.0.0.1:55388/): "Ask for permission", then steps 2 and 3. Safari was not run at all, and Playwright's WebKit says nothing about it.
+
+## Proof 1d: undo without doubled text (2026-12-27)
+
+In proof 1c, text that two people deleted unseen and both undid came back twice. The user wants that fixed.
+
+**Result: fixed.** Once all copies have synced, such text is there once. Nothing else that was tested got worse. Yjs's undo cannot do this, so the binding now has an undo of its own around it.
+
+### How it works
+
+Yjs cannot revive a deleted character. Its undo inserts a copy, and nothing says of what. Offline undos cannot see each other, so the merged document has to settle it:
+
+- **Every undo also writes down what its copies stand for,** in a map `copies` in the same document: ids and a length, no text.
+- **Of all copies of a character, the one that stands first in the text is kept.** Everybody works that out from the document alone, whatever order the rows arrive in, and drops the others from their own copy. Nobody writes anything for it, so it also holds for people who may only read.
+- **A new copy goes right before the one kept until then.** So the characters stay in the right order when people deleted overlapping pieces, and a dropped copy never has to come back.
+- Text that somebody else has already brought back is not copied again.
+
+Rejected: marking text as deleted instead of deleting it, so that undo only removes the mark. In Yjs such a mark also covers what others type inside the range at that moment, so their text would be hidden. It would also keep all deleted text on every device.
+
+### What was tested
+
+| | Result |
+|---|---|
+| `npm run undos`, written cases | 192 of 192: the same word, overlapping, nested, across lines; two and three people; undo offline, after syncing and mixed; redo; bold, italic, links; line kinds, ticks, joins; after compaction; after opening again; others typing, ticking or deleting in between |
+| `npm run undos`, random edits | 9,000 runs (3,000 each with two, three and four people), mostly deletions, undo and redo, with reloads and compaction: nothing doubled, lost, missing or in the wrong order, and new readers see the same |
+| `npm run browser` | 206 of 206 in Chromium and WebKit, with both cases that failed in 1c. Random edits, 100 runs of each kind per browser: nothing lost, doubled or back. Speed as in 1c |
+| Proof 1's cases | 24 of 24, and 15 of the 17 newer ones. The same two as before fail, both about moving a line |
+| History | 41 cases and 3 × 500 random runs pass; through PowerSync 6 of 6 |
+
+When a part of the fix is taken out, the tests fail. This was checked for seven parts.
+
+Longer random runs than in 1c also found faults that had nothing to do with two undos. All are fixed:
+
+- **People could see different words bold.** Yjs removes formatting that looks unneeded after a row arrives, and even while it reports what changed. It does that on one device only and tells nobody. Both are now off or avoided. Every place that loads rows must call `keepFormatting` first, the server too.
+- **The editor could show other bold than the document has,** far from the change. It is now corrected whenever formatting changed.
+- **One editor wrote because of somebody else's edit.** If a person had everything selected while somebody else emptied the description, Tiptap made the heading that was left plain text.
+
+### What it costs
+
+Characters in rows, for one word and for 1,000 lines deleted in one go and brought back:
+
+| | One word | 1,000 lines |
+|---|---|---|
+| Row of the deletion | 16 | 5,124 |
+| Row of the undo | 84 | 290,988 |
+| of that, the new map | 56 | 103,568 |
+| Undo / applying it elsewhere | 1 / 0 ms | 105 / 291 ms |
+
+- **Yjs's undo already sends the text again.** The map adds about half to that when very much is brought back. It is never emptied: an undo can arrive late from a device that was offline.
+- **The 90 days are not affected.** The map holds no text, so deleted text can still be dropped from history after 90 days. The map stays, and so do the ids.
+- **The history check has to know the rule.** A dropped copy is in no list of deletions, so without it the check would report lost text. `lost()` knows it. The same goes for anything else that reads the rows, such as search or export: it has to apply the rule or read the compacted row, where the surplus copies are gone.
+- **Code:** `src/copies.mjs` 233 lines, `src/binding.mjs` 497 (388 in 1c). It uses some of Yjs's internals, so a new Yjs version has to pass these tests first.
+
+Line kinds, indents and ticks moved from the line's end into a map `kinds`, under the line's id. A line that comes back is then the same line, with what others did to it meanwhile. For 1,000 keys the rows are 27,088 characters (23,180 in 1c), the history row 3,688 and the row for devices 3,636.
+
+### How undo behaves in special cases
+
+- **A person's last deletion stands.** If A undoes and then redoes the deletion, the text can be gone although B undid too.
+- **If somebody else has already brought the text back,** undoing the same deletion changes nothing, and the undo goes on to that person's step before it. There is then nothing to redo either. One test first expected a redo here; the expectation was changed, not the behaviour.
+- Until the rows have arrived, each person sees only their own copy.
+
+### Not tested
+
+Everything in 1c's list for a person to try. Mentions: the binding still takes every object in the text for a line's end. An app version without this rule would show both copies.

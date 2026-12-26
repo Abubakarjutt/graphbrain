@@ -261,6 +261,7 @@ export class FlatClient extends Client {
 // --- the same lines as one text, with the binding of binding.mjs and the keys of lines.mjs --------
 const { CoEditing, LineBinding } = await import('./binding.mjs')
 const { lineExtensions } = await import('./lines.mjs')
+const { keepFormatting } = await import('./copies.mjs')
 
 export class TextClient extends FlatClient {
   static layout = 'text'
@@ -268,7 +269,11 @@ export class TextClient extends FlatClient {
     this.binding = new LineBinding(this.doc.getText('lines'))
     return [...lineExtensions, CoEditing.configure({ binding: this.binding })]
   }
-  receive(row) { this.binding ? this.binding.receive(decode(row), 'row') : super.receive(row) }
+  receive(row) {
+    if (this.binding) return this.binding.receive(decode(row), 'row')
+    keepFormatting(this.doc.getText('lines'))
+    super.receive(row)
+  }
   enter(word) { this.caretAfter(word).splitLine() }
   enterBefore(word) { this.caretBefore(word).splitLine() }
 }

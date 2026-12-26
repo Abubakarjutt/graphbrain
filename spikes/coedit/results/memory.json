@@ -107,7 +107,7 @@
   "orders": 8,
   "rowChars": [
    100,
-   92
+   100
   ]
  },
  {
@@ -121,8 +121,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   124,
-   28
+   128,
+   32
   ]
  },
  {
@@ -136,7 +136,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   120,
+   128,
    128
   ]
  },
@@ -209,8 +209,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   36
+   32,
+   32
   ]
  },
  {
@@ -347,7 +347,7 @@
    124,
    36,
    124,
-   32,
+   28,
    36
   ]
  },
@@ -387,7 +387,7 @@
   "orders": 8,
   "rowChars": [
    44,
-   40
+   36
   ]
  },
  {
@@ -478,7 +478,7 @@
   "orders": 8,
   "rowChars": [
    36,
-   116
+   124
   ]
  },
  {
@@ -528,7 +528,7 @@
    "doubled: india (2 times)",
    "not deleted: hotel"
   ],
-  "result": "p(alpha bravo charlie delta  india hotel india)",
+  "result": "p(alpha bravo charlie delta  hotel india india)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -584,11 +584,11 @@
   "name": "both add an item after the same one",
   "pass": true,
   "problems": [],
-  "result": "li(one) li(zulu) li(yankee) li(two) li(three)",
+  "result": "li(one) li(yankee) li(zulu) li(two) li(three)",
   "notes": [],
   "orders": 8,
   "rowChars": [
-   148,
+   144,
    144
   ]
  },
@@ -679,8 +679,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
-   32
+   36,
+   36
   ]
  },
  {
@@ -751,8 +751,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   56,
-   40
+   52,
+   36
   ]
  },
  {
@@ -777,7 +777,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   48,
+   44,
    48
   ]
  },
@@ -803,16 +803,16 @@
   "name": "three: checklist, ticks, new items and typing",
   "pass": true,
   "problems": [],
-  "result": "[x](milk) [ ](eggs zulu) [ ](yankee) [ ](xray) [x](bread)",
+  "result": "[x](milk) [ ](eggs zulu) [ ](xray) [ ](yankee) [x](bread)",
   "notes": [],
   "orders": 792,
   "rowChars": [
-   36,
-   144,
-   36,
-   148,
    32,
-   36
+   140,
+   32,
+   144,
+   28,
+   32
   ]
  },
  {
@@ -825,7 +825,7 @@
   "orders": 8,
   "rowChars": [
    172,
-   36
+   40
   ]
  },
  {
@@ -837,7 +837,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   112,
+   108,
    32
   ]
  },
@@ -850,8 +850,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   108,
-   40
+   112,
+   36
   ]
  },
  {
@@ -864,7 +864,7 @@
   "orders": 8,
   "rowChars": [
    56,
-   36
+   40
   ]
  },
  {
@@ -879,7 +879,7 @@
   "orders": 8,
   "rowChars": [
    120,
-   40
+   36
   ]
  },
  {
@@ -913,7 +913,7 @@
   "notes": [],
   "orders": 4,
   "rowChars": [
-   140,
+   132,
    140
   ]
  },
@@ -922,14 +922,14 @@
   "name": "new: both type in the same empty line",
   "pass": true,
   "problems": [],
-  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(yankeezulu)",
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(zuluyankee)",
   "notes": [
    "an open editor wrote a row only because it received some"
   ],
   "orders": 8,
   "rowChars": [
    44,
-   44
+   40
   ]
  },
  {
@@ -941,8 +941,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
-   140
+   36,
+   144
   ]
  },
  {
@@ -982,9 +982,9 @@
   "notes": [],
   "orders": 27,
   "rowChars": [
-   44,
    40,
-   64
+   36,
+   60
   ]
  },
  {
@@ -1009,7 +1009,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
+   36,
    36
   ]
  },
@@ -1031,7 +1031,7 @@
   "name": "attributes: heading against list, same attribute",
   "pass": true,
   "problems": [],
-  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel india)",
+  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel india)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -1087,8 +1087,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   16,
-   40
+   12,
+   36
   ]
  },
  {
@@ -1114,7 +1114,7 @@
   "orders": 8,
   "rowChars": [
    72,
-   36
+   40
   ]
  },
  {
@@ -1136,10 +1136,7 @@
   "pass": true,
   "problems": [],
   "result": "p(alpha <bold:bravo > foxtrot) p(golf hotel india)",
-  "notes": [
-   "an open editor wrote a row only because it received some",
-   "in some orders, a person who only looks writes to the document"
-  ],
+  "notes": [],
   "orders": 27,
   "rowChars": [
    72,
@@ -1156,8 +1153,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   88,
-   84
+   120,
+   120
   ]
  },
  {
@@ -1169,8 +1166,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   36
+   48,
+   40
   ]
  },
  {
@@ -1182,8 +1179,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   36
+   48,
+   48
   ]
  },
  {
@@ -1195,7 +1192,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   44,
+   56,
    40
   ]
  },
@@ -1208,8 +1205,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   44,
-   44
+   56,
+   56
   ]
  },
  {
@@ -1234,8 +1231,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   36
+   52,
+   52
   ]
  },
  {
@@ -1247,8 +1244,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   36
+   52,
+   52
   ]
  },
  {
@@ -1260,7 +1257,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
+   48,
    40
   ]
  },
@@ -1273,7 +1270,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
+   52,
    16
   ]
  },
@@ -1286,8 +1283,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
-   40
+   48,
+   36
   ]
  },
  {
@@ -1299,8 +1296,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
-   32
+   52,
+   56
   ]
  },
  {
@@ -1325,7 +1322,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   44,
+   56,
    40
   ]
  },
@@ -1338,8 +1335,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   44,
-   44
+   56,
+   56
   ]
  },
  {
@@ -1352,7 +1349,7 @@
   "orders": 792,
   "rowChars": [
    16,
-   40,
+   36,
    16,
    72,
    40,
@@ -1364,16 +1361,16 @@
   "name": "three: checklist, ticks, new items and typing",
   "pass": true,
   "problems": [],
-  "result": "[x](milk) [ ](eggs zulu) [ ](xray) [ ](yankee) [x](bread)",
+  "result": "[x](milk) [ ](eggs zulu) [ ](yankee) [ ](xray) [x](bread)",
   "notes": [],
   "orders": 792,
   "rowChars": [
-   36,
-   84,
-   36,
-   88,
+   52,
+   120,
+   48,
+   116,
    40,
-   36
+   52
   ]
  },
  {
@@ -1385,8 +1382,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
-   36
+   52,
+   40
   ]
  },
  {
@@ -1398,7 +1395,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
+   56,
    40
   ]
  },
@@ -1411,7 +1408,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   32,
+   52,
    40
   ]
  },
@@ -1439,7 +1436,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   76,
+   96,
    40
   ]
  },
@@ -1456,8 +1453,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   76,
-   76
+   96,
+   96
   ]
  },
  {
@@ -1478,7 +1475,7 @@
   "name": "new: both type in the same empty line",
   "pass": true,
   "problems": [],
-  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(zuluyankee)",
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(yankeezulu)",
   "notes": [],
   "orders": 8,
   "rowChars": [
@@ -1495,8 +1492,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   84
+   52,
+   120
   ]
  },
  {
@@ -1508,8 +1505,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   44,
-   48
+   56,
+   72
   ]
  },
  {
@@ -1521,7 +1518,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   60,
+   96,
    40
   ]
  },
@@ -1534,7 +1531,7 @@
   "notes": [],
   "orders": 27,
   "rowChars": [
-   40,
+   52,
    40,
    72
   ]
@@ -1548,7 +1545,7 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
+   48,
    44
   ]
  },
@@ -1561,8 +1558,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   36
+   48,
+   48
   ]
  },
  {
@@ -1574,8 +1571,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   16
+   48,
+   44
   ]
  },
  {
@@ -1587,8 +1584,8 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   44,
-   44
+   56,
+   56
   ]
  },
  {
@@ -1596,12 +1593,12 @@
   "name": "attributes: indent once against twice, same attribute",
   "pass": true,
   "problems": [],
-  "result": "li(one) >>li(two) li(three)",
+  "result": "li(one) >li(two) li(three)",
   "notes": [],
   "orders": 8,
   "rowChars": [
-   36,
-   60
+   52,
+   76
   ]
  },
  {
@@ -1673,7 +1670,7 @@
   "orders": 8,
   "rowChars": [
    164,
-   40
+   36
   ]
  },
  {
@@ -1684,7 +1681,7 @@
    "doubled: alpha (2 times)",
    "doubled: bravo (2 times)"
   ],
-  "result": "p(alpha bravo) p(alpha bravo charlie delta) p( echo foxtrot) p(golf hotel india)",
+  "result": "p(alpha bravo charlie delta) p(alpha bravo) p( echo foxtrot) p(golf hotel india)",
   "notes": [],
   "orders": 8,
   "rowChars": [

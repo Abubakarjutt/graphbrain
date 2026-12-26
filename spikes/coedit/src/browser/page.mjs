@@ -2,6 +2,7 @@
 import { Editor } from '@tiptap/core'
 import * as Y from 'yjs'
 import { CoEditing, LineBinding } from '../binding.mjs'
+import { keepFormatting } from '../copies.mjs'
 import { lineExtensions } from '../lines.mjs'
 
 const toText = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s) }
@@ -12,6 +13,7 @@ addEventListener('error', (e) => errors.push(e.error?.stack ?? e.message))
 window.start = ({ rows = [], id, hold = true, timed = false } = {}) => {
   const doc = new Y.Doc()
   if (id) doc.clientID = id
+  keepFormatting(doc.getText('lines'))
   for (const row of rows) Y.applyUpdate(doc, toBytes(row), 'row')
   let out = []
   doc.on('update', (update, origin) => { if (origin !== 'row') out.push(update) })

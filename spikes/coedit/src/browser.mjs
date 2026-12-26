@@ -578,11 +578,11 @@ async function formatting() {
     if (JSON.stringify(lines) !== JSON.stringify(['milk', 'eggs', 'bread', 'xray', 'yankee'].map((w) => `check|${w}`).sort())) throw new Error(JSON.stringify(lines))
   })
   await keys('a row from a newer app: unknown kind, mark and attribute', PLAIN, async (a, room) => {
-    await room.b.do(() => { const { ytext, ends } = app.binding; app.doc.transact(() => { ends[1].set('kind', 'callout'); ends[1].set('indent', 99); ends[1].set('colour', 'red'); ytext.format(0, 5, { highlight: true }) }, 'newer') })
+    await room.b.do(() => { const { ytext, ends, kinds } = app.binding; app.doc.transact(() => { kinds.set(`${ends[1]}:kind`, 'callout'); kinds.set(`${ends[1]}:indent`, 99); kinds.set(`${ends[1]}:colour`, 'red'); ytext.format(0, 5, { highlight: true }) }, 'newer') })
     await room.sync(room.b); await room.sync(a)
     await a.call('caret', 'echo'); await a.type('!')
     await room.settle()
-    if (!await room.b.do(() => app.binding.ends[1].get('kind') === 'callout' && JSON.stringify(app.binding.ytext.toDelta()[0].attributes) === '{"highlight":true}')) throw new Error('what this app does not know was overwritten')
+    if (!await room.b.do(() => app.binding.kinds.get(`${app.binding.ends[1]}:kind`) === 'callout' && app.binding.kinds.get(`${app.binding.ends[1]}:colour`) === 'red' && JSON.stringify(app.binding.ytext.toDelta()[0].attributes) === '{"highlight":true}')) throw new Error('what this app does not know was overwritten')
   }, [one, 'text8|echo! foxtrot golf hotel', three])
 }
 

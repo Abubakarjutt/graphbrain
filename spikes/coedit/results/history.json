@@ -1269,7 +1269,7 @@
    "how": "merge",
    "runs": 500,
    "exceptions": 0,
-   "views": 17370,
+   "views": 16698,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1282,7 +1282,7 @@
    "how": "keep",
    "runs": 500,
    "exceptions": 0,
-   "views": 17370,
+   "views": 16698,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1295,7 +1295,7 @@
    "how": "two",
    "runs": 500,
    "exceptions": 0,
-   "views": 17370,
+   "views": 16698,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1501,22 +1501,22 @@
   "text": {
    "once": {
     "rows": 335,
-    "rowChars": 23180,
-    "merge": 18860,
-    "keep": 3188,
-    "drop": 3132,
-    "kept": 3188,
-    "snapshotForEveryRow": 30952,
-    "lastSnapshot": 172
+    "rowChars": 27088,
+    "merge": 21656,
+    "keep": 3688,
+    "drop": 3636,
+    "kept": 3688,
+    "snapshotForEveryRow": 32224,
+    "lastSnapshot": 176
    },
    "rewritten": {
     "rows": 1675,
-    "rowChars": 117780,
-    "merge": 94788,
-    "keep": 9456,
-    "drop": 4336,
-    "kept": 9456,
-    "snapshotForEveryRow": 170632,
+    "rowChars": 137860,
+    "merge": 108728,
+    "keep": 11076,
+    "drop": 5012,
+    "kept": 11076,
+    "snapshotForEveryRow": 171904,
     "lastSnapshot": 184
    }
   }

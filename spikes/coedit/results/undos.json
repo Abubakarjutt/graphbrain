@@ -1,0 +1,1215 @@
+{
+ "cases": [
+  {
+   "name": "the same word: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same word: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "overlapping: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one inside the other: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same start: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "across lines: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: both undo before anything syncs (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: deletions synced, undos unseen (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: undos one after the other (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: one undoes offline, the other online (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: compacted between (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: both undo before anything syncs (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: deletions synced, undos unseen (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: undos one after the other (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: one undoes offline, the other online (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: compacted between (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: both undo before anything syncs (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: deletions synced, undos unseen (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: undos one after the other (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: one undoes offline, the other online (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, overlapping: compacted between (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: both undo before anything syncs (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: deletions synced, undos unseen (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: undos one after the other (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: one undoes offline, the other online (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: compacted between (A, B, C)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: both undo before anything syncs (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: deletions synced, undos unseen (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: undos one after the other (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: one undoes offline, the other online (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: compacted between (C, B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: both undo before anything syncs (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: deletions synced, undos unseen (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: undos one after the other (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: one undoes offline, the other online (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "three people, nested: compacted between (B, C, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "in two steps against one: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "lines of four kinds: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "lines of four kinds: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a join of two kinds: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "a line deleted whole: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo) >[x](charlie delta) code(echo) li(foxtrot)"
+  },
+  {
+   "name": "bold, italic and a link: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "bold, italic and a link: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha <bold:bravo ><bold+italic:charlie><italic: delta> <link:echo> foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then one redoes: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then the other redoes: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then both redo and undo again, unseen, three times: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then reloaded, deleted again by both, undone again: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: both undo before anything syncs",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: deletions synced, undos unseen",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: undos one after the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: one undoes offline, the other online",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: compacted between",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: both undo before anything syncs (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: deletions synced, undos unseen (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: undos one after the other (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: one undoes offline, the other online (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "then compacted, all reloaded, deleted again by both, undone again: compacted between (B, A)",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "only one of two undoes: the word is back once",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "what a third person typed in the restored word survives when the other undo arrives",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charZULUlie delta YANKEE echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "the same, with the copies of the other person kept",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie deltaZULU echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "a third person ticks and indents a restored line, then the other undo (charlie to charlie) arrives",
+   "pass": true,
+   "problems": [],
+   "result": "[ ](alpha) [ ](bravo) >[x](charlie) [ ](delta)"
+  },
+  {
+   "name": "a third person ticks and indents a restored line, then the other undo (bravo to delta) arrives",
+   "pass": true,
+   "problems": [],
+   "result": "[ ](alpha) [ ](bravo) >[x](charlie) [ ](delta)"
+  },
+  {
+   "name": "a third person deletes the restored word; the late undo does not bring it back twice",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "A typed, B deleted it and undid that: A undoes the typing",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "undo leaves what somebody else typed in the deleted range",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie zulu delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "one undoes a heading that both made, then the other",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  },
+  {
+   "name": "undo does not take back a change of kind that somebody made later",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel india)"
+  },
+  {
+   "name": "somebody empties the description while another has all of it selected: that one writes nothing, and undo brings the heading back",
+   "pass": true,
+   "problems": [],
+   "result": "h(alpha bravo)"
+  },
+  {
+   "name": "history: nothing counts as lost, and all text is found",
+   "pass": true,
+   "problems": [],
+   "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india)"
+  }
+ ],
+ "random": [
+  {
+   "people": 2,
+   "runs": 3000,
+   "doubled": 0,
+   "lost": 0,
+   "undoneButMissing": 0,
+   "wrongOrder": 0,
+   "otherProblems": 0,
+   "seeds": [],
+   "examples": []
+  },
+  {
+   "people": 3,
+   "runs": 3000,
+   "doubled": 0,
+   "lost": 0,
+   "undoneButMissing": 0,
+   "wrongOrder": 0,
+   "otherProblems": 0,
+   "seeds": [],
+   "examples": []
+  },
+  {
+   "people": 4,
+   "runs": 3000,
+   "doubled": 0,
+   "lost": 0,
+   "undoneButMissing": 0,
+   "wrongOrder": 0,
+   "otherProblems": 0,
+   "seeds": [],
+   "examples": []
+  }
+ ],
+ "costs": {
+  "word": {
+   "deletionRow": 16,
+   "undoMs": 1,
+   "undoRow": 84,
+   "entries": 1,
+   "ofThatTheMap": 56,
+   "syncMs": 0,
+   "device": 372,
+   "history": 392,
+   "rows": 372
+  },
+  "1,000 lines": {
+   "deletionRow": 5124,
+   "undoMs": 105,
+   "undoRow": 290988,
+   "entries": 1999,
+   "ofThatTheMap": 103568,
+   "syncMs": 291,
+   "device": 518752,
+   "history": 799640,
+   "rows": 804756
+  }
+ }
+}

@@ -1,13 +1,23 @@
 // Finding text again in the rows of a description, however they were compacted.
 import { Y, decode, encode } from './client.mjs'
+import { Copies, deletion, keepFormatting } from './copies.mjs'
 
 /**
  * All rows in one go. Loaded one by one, Yjs tidies up formatting in between, by deleting marks that
  * look unneeded at that moment, and a word could lose its bold in the compacted row.
  */
-const load = (rows, options) => {
+const rawDoc = (rows, options) => {
   const doc = new Y.Doc(options)
+  keepFormatting(doc.getText('lines'))
   Y.applyUpdate(doc, Y.mergeUpdates(rows.map(decode)))
+  return doc
+}
+const load = (rows, options) => {
+  const doc = rawDoc(rows, options)
+  // Surplus copies that several undos left (copies.mjs). Every editor drops them by itself; written into
+  // the compacted row, others that read it need not know about them.
+  const surplus = Copies.surplus(doc)
+  if (surplus.size) Y.applyUpdate(doc, deletion(surplus))
   return doc
 }
 /** A document that keeps the text of what was deleted. Never use the app's normal one for history. */
@@ -59,12 +69,13 @@ export function lost(rows) {
   const visible = new Map()
   for (const [client, structs] of doc.store.clients)
     for (const s of structs) if (!s.deleted && s.content instanceof Y.ContentString) mark(visible, client, s.id.clock, s.length)
-  const gone = [...typed.keys()].filter((id) => !visible.has(id) && !deleted.has(id))
+  const surplus = new Map([...Copies.surplus(rawDoc(rows, { gc: false }))].map(([client, clocks]) => [client, new Set(clocks)]))
+  const gone = [...typed.keys()].filter((id) => !visible.has(id) && !deleted.has(id) && !surplus.get(Number(id.split(':')[0]))?.has(Number(id.split(':')[1])))
   return runs(gone, typed).map((run) => {
     // The line it was typed in, as far as history still has it.
     const item = doc.store.clients.get(run.client)?.find((s) => s.id.clock <= run.clock && run.clock < s.id.clock + s.length)
     let line = ''
-    for (let i = item?.parent?._start; i; i = i.right) if (i.content instanceof Y.ContentString) line += i.content.str; else if (i.content instanceof Y.ContentType) line += '\n'
+    for (let i = item?.parent?._start; i; i = i.right) if (i.content instanceof Y.ContentString) line += i.content.str; else if (i.content instanceof Y.ContentEmbed) line += '\n'
     return { ...run, line: line || null }
   })
 }

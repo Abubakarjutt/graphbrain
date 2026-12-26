@@ -1,7 +1,9 @@
-// The binding: an editor whose document is a list of lines, kept as one Y.Text. A line ends in a
-// Y.Map with the line's attributes: a character of its own, called newline below. Attributes as
-// formatting of a "\n" do not work: in Yjs formatting also takes what somebody inserts right behind it
-// at the same time, so ticking an item ticked the one added after it.
+// The binding: an editor whose document is a list of lines, kept as one Y.Text. A line ends in an
+// embed, a character of its own, called newline below. It holds only an id. The line's attributes are in
+// a Y.Map beside the text, under that id. Attributes as formatting of a "\n" do not work: in Yjs
+// formatting also takes what somebody inserts right behind it at the same time, so ticking an item
+// ticked the one added after it. And a newline that is deleted and brought back is a copy: with the id
+// it is still the same line, with what others did to it meanwhile.
 // Runs in browsers and, for the older cases, in jsdom.
 //
 // Local edits are written step by step, remote ones applied from Yjs's own delta. Neither side ever
@@ -11,6 +13,7 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 import { ReplaceStep } from '@tiptap/pm/transform'
 import * as Y from 'yjs'
+import { Copies } from './copies.mjs'
 
 export const LINE = { kind: 'text', indent: 0, checked: false }
 export const KINDS = ['text', 'heading', 'bullet', 'number', 'check', 'code']
@@ -24,8 +27,6 @@ const valid = {
   indent: (v) => (Number.isInteger(v) ? Math.min(Math.max(v, 0), MAX_INDENT) : LINE.indent),
   checked: (v) => v === true,
 }
-/** A line's attributes from its Y.Map. */
-const lineAttrs = (map) => Object.fromEntries(Object.keys(LINE).map((key) => [key, map?.has(key) ? valid[key](map.get(key)) : LINE[key]]))
 const marksOf = (schema, attrs = {}) =>
   Object.entries(attrs).filter(([name, value]) => schema.marks[name] && value !== null).map(([name, value]) => schema.marks[name].create(value))
 const sorted = (attrs) => Object.fromEntries(Object.entries(attrs).sort(([a], [b]) => (a < b ? -1 : 1)))
@@ -65,26 +66,71 @@ function charsOf(doc, first, last) {
 }
 const isLow = (ch) => ch >= '\udc00' && ch <= '\udfff'
 
+const setLine = (tr, pos, attrs) => {
+  const line = tr.doc.nodeAt(pos)
+  for (const [key, value] of Object.entries(attrs)) if (line.attrs[key] !== value) tr.setNodeAttribute(pos, key, value)
+}
+
+/**
+ * What changed in the text, as Yjs's own `event.delta` gives it, but only read. That one also deletes
+ * marks that look unneeded, in this document alone, and then people see different words bold. Formatting
+ * that changed on text that stays is not in here: #marks does that.
+ */
+function deltaOf(event) {
+  const delta = [], marks = {}
+  let last = {}
+  const add = (kind, value, attributes) => {
+    if (last[kind] !== undefined && (kind !== 'insert' || (typeof value === 'string' && typeof last.insert === 'string' && JSON.stringify(attributes) === JSON.stringify(last.attributes)))) last[kind] += value
+    else delta.push(last = { [kind]: value, ...(attributes && { attributes }) })
+  }
+  for (let item = event.target._start; item; item = item.right) {
+    const { content } = item
+    if (content instanceof Y.ContentFormat) {
+      if (!item.deleted) { if (content.value === null) delete marks[content.key]; else marks[content.key] = content.value }
+    } else if (!item.countable) continue
+    else if (event.adds(item)) {
+      if (!item.deleted) add('insert', content instanceof Y.ContentString ? content.str : content.getContent()[0], Object.keys(marks).length ? { ...marks } : undefined)
+    } else if (event.deletes(item)) add('delete', item.length)
+    else if (!item.deleted) add('retain', item.length)
+  }
+  if (last.retain) delta.pop()
+  return delta
+}
+function touchesFormatting(tr) {
+  const { store } = tr.doc
+  let found = false
+  const look = (item) => { if (item.content instanceof Y.ContentFormat) found = true }
+  Y.iterateDeletedStructs(tr, tr.deleteSet, look)
+  for (const [client, structs] of store.clients) {
+    const since = tr.beforeState.get(client) ?? 0
+    for (let i = structs.length - 1; !found && i >= 0 && structs[i].id.clock >= since; i--) look(structs[i])
+  }
+  return found
+}
+
 export class LineBinding {
-  ends = [] // the Y.Map of every line
+  ends = [] // the id of every line
   held = [] // rows that arrived while the person was composing
   #before // the selection before the transaction that is being written
 
   constructor(ytext) {
     this.ytext = ytext
-    this.undo = new Y.UndoManager(ytext, { trackedOrigins: new Set([this]) })
-    const remember = ({ stackItem }) => { if (!stackItem.meta.has(this)) stackItem.meta.set(this, this.#before) }
-    this.undo.on('stack-item-added', remember)
-    this.undo.on('stack-item-popped', ({ stackItem }) => this.#restore(stackItem.meta.get(this)))
-    this.observer = (events, tr) => { if (tr.origin !== this && this.editor) this.#apply(events) }
-    ytext.observeDeep(this.observer)
+    this.kinds = ytext.doc.getMap('kinds')
+    this.copies = new Copies(ytext)
+    this.undo = new Y.UndoManager([ytext, this.kinds], { trackedOrigins: new Set([this]), deleteFilter: (item) => item.parent !== this.kinds })
+    this.undo.on('stack-item-added', ({ stackItem }) => stackItem.meta.set('selection', this.#before))
+    this.observer = (event, tr) => { if (tr.origin !== this && this.editor) this.#apply(deltaOf(event), touchesFormatting(tr)) }
+    this.kindsObserver = (event, tr) => { if (tr.origin !== this && this.editor) this.#applyKinds(event.keysChanged) }
+    ytext.observe(this.observer)
+    this.kinds.observe(this.kindsObserver)
+    ytext.doc.transact(() => this.copies.settle('row'), 'row')
   }
   attach(editor) {
     this.editor = editor
     editor.on('beforeTransaction', ({ transaction }) => { if (transaction.docChanged && !transaction.getMeta('row')) this.remember(editor.state) })
     this.redraw()
   }
-  destroy() { clearTimeout(this.timer); this.ytext.unobserveDeep(this.observer); this.undo.destroy(); this.editor = null }
+  destroy() { clearTimeout(this.timer); this.ytext.unobserve(this.observer); this.kinds.unobserve(this.kindsObserver); this.undo.destroy(); this.editor = null }
 
   // --- somebody else's edits ----------------------------------------------------
   /**
@@ -100,7 +146,10 @@ export class LineBinding {
     const { doc } = this.ytext
     if (!this.held.length) return
     const held = this.held.splice(0)
-    doc.transact(() => { for (const [update, origin] of held) Y.applyUpdate(doc, update, origin) }, held[0][1])
+    doc.transact(() => {
+      for (const [update, origin] of held) Y.applyUpdate(doc, update, origin)
+      this.copies.settle(held[0][1])
+    }, held[0][1])
   }
   /** ProseMirror reads the composed text from the page shortly after the composition ends. */
   composed() {
@@ -127,18 +176,25 @@ export class LineBinding {
     }
     // Bold that was switched on for the next letter stays on.
     tr.setStoredMarks(state.storedMarks)
-    this.editor.view.dispatch(tr.setMeta('row', true).setMeta('addToHistory', false).setMeta('preventAutolink', true))
+    // Nobody writes because of a row. Tiptap would: it makes links, and if somebody deletes everything while
+    // it is all selected here, it makes the empty line that is left a plain one.
+    this.editor.view.dispatch(tr.setMeta('row', true).setMeta('addToHistory', false).setMeta('preventAutolink', true).setMeta('preventClearDocument', true))
   }
 
-  #apply(events) {
+  /** A line's attributes. */
+  #attrs(id) { return Object.fromEntries(Object.keys(LINE).map((key) => { const value = this.kinds.get(`${id}:${key}`); return [key, value === undefined ? LINE[key] : valid[key](value)] })) }
+  #applyKinds(keys) {
+    const { state } = this.editor
+    const changed = new Set([...keys].map((key) => key.split(':')[0]))
+    const { tr } = state
+    state.doc.forEach((line, pos, n) => { if (changed.has(this.ends[n])) setLine(tr, pos, this.#attrs(this.ends[n])) })
+    this.#dispatch(tr, state)
+  }
+
+  #apply(delta, formatting) {
     const { state } = this.editor
     const { tr, schema } = state
     const { line: type } = schema.nodes
-    const setLine = (pos, attrs) => {
-      const line = tr.doc.nodeAt(pos)
-      for (const [key, value] of Object.entries(attrs)) if (line.attrs[key] !== value) tr.setNodeAttribute(pos, key, value)
-    }
-    const delta = events.find((event) => event.target === this.ytext)?.delta ?? []
     // A change that reaches the end gets an empty line behind it to work against. It stays if Yjs has no
     // last newline: a new description, or people deleted different ones.
     const size = state.doc.content.size - state.doc.childCount - (this.open ? 1 : 0)
@@ -148,48 +204,36 @@ export class LineBinding {
 
     let i = 0
     for (let n = 0; n < delta.length; n++) {
-      const { retain, delete: remove, attributes } = delta[n]
+      const { retain, delete: remove } = delta[n]
       if (remove) {
         const [from, to] = [lineAt(tr.doc, i), lineAt(tr.doc, i + remove)]
         this.ends.splice(from.i, to.i - from.i)
         if (from.i !== to.i && from.start === i && to.start === i + remove) tr.delete(from.linePos, to.linePos)
         else {
           tr.step(new ReplaceStep(from.pos, to.pos, Slice.empty))
-          if (from.i !== to.i) setLine(from.linePos, to.line.attrs) // the newline that is left is the last one
+          if (from.i !== to.i) setLine(tr, from.linePos, to.line.attrs) // the newline that is left is the last one
         }
       } else if (retain) {
-        const end = i + retain
-        while (attributes && i < end) {
-          const { line, pos, start } = lineAt(tr.doc, i)
-          const stop = Math.min(end, start + line.content.size)
-          if (stop > i)
-            for (const [name, value] of Object.entries(attributes)) {
-              if (!schema.marks[name]) continue
-              if (value === null) tr.removeMark(pos, pos + stop - i, schema.marks[name])
-              else tr.addMark(pos, pos + stop - i, schema.marks[name].create(value))
-            }
-          i = stop + 1
-        }
-        i = end
+        i += retain
       } else {
         // All that is inserted here, in one step.
         const at = lineAt(tr.doc, i)
-        const [lines, maps] = [[], []]
+        const [lines, ids] = [[], []]
         let [run, length] = [[], 0]
         for (; delta[n]?.insert !== undefined; n++) {
           const { insert, attributes: marks } = delta[n]
           length += insert.length ?? 1
           if (typeof insert === 'string') run.push(schema.text(insert, marksOf(schema, marks)))
-          else { lines.push(type.create(lineAttrs(insert), Fragment.from(run))); maps.push(insert); run = [] }
+          else { lines.push(type.create(this.#attrs(insert.l), Fragment.from(run))); ids.push(insert.l); run = [] }
         }
         n--
-        this.ends = [...this.ends.slice(0, at.i), ...maps, ...this.ends.slice(at.i)] // splice(...) fails for very many
+        this.ends = [...this.ends.slice(0, at.i), ...ids, ...this.ends.slice(at.i)] // splice(...) fails for very many
         const rest = Fragment.from(run)
         if (!lines.length) tr.step(new ReplaceStep(at.pos, at.pos, new Slice(rest, 0, 0)))
         else if (at.start === i && !run.length) tr.insert(at.linePos, lines) // whole lines
         else {
           tr.step(new ReplaceStep(at.pos, at.pos, new Slice(Fragment.from([...lines, type.create(at.line.attrs, rest)]), 1, 1)))
-          setLine(at.linePos, lines[0].attrs)
+          setLine(tr, at.linePos, lines[0].attrs)
         }
         i += length
       }
@@ -199,10 +243,24 @@ export class LineBinding {
       this.open = last.content.size > 0 || tr.doc.childCount === 1
       if (!this.open) tr.delete(tr.doc.content.size - last.nodeSize, tr.doc.content.size)
     }
-    const changed = new Set(events.map((event) => event.target))
-    changed.delete(this.ytext)
-    if (changed.size) tr.doc.forEach((_, pos, n) => { if (changed.has(this.ends[n])) setLine(pos, lineAttrs(this.ends[n])) })
+    if (formatting) this.#marks(tr)
     this.#dispatch(tr, state)
+  }
+  /**
+   * Yjs keeps bold as a mark where it begins and one where it ends. If one of them goes, words far from
+   * the change can become bold or lose it, and Yjs's delta does not always say so.
+   */
+  #marks(tr) {
+    const { doc } = this.drawn()
+    let pos = 0
+    for (let i = 0; i < doc.childCount; i++) {
+      const [want, have] = [doc.child(i), tr.doc.child(i)]
+      if (!want.content.eq(have.content)) {
+        tr.removeMark(pos + 1, pos + 1 + have.content.size)
+        want.forEach((node, offset) => { for (const mark of node.marks) tr.addMark(pos + 1 + offset, pos + 1 + offset + node.nodeSize, mark) })
+      }
+      pos += have.nodeSize
+    }
   }
 
   /** The document as Yjs has it. */
@@ -210,10 +268,10 @@ export class LineBinding {
     const { schema } = this.editor
     const [lines, ends] = [[], []]
     let run = []
-    const end = (map) => { lines.push(schema.nodes.line.create(lineAttrs(map), Fragment.from(run))); run = [] }
+    const end = (id) => { lines.push(schema.nodes.line.create(this.#attrs(id), Fragment.from(run))); run = [] }
     for (const { insert, attributes } of this.ytext.toDelta())
       if (typeof insert === 'string') run.push(schema.text(insert, marksOf(schema, attributes)))
-      else { end(insert); ends.push(insert) }
+      else { end(insert.l); ends.push(insert.l) }
     const open = run.length > 0 || !lines.length
     if (open) end()
     return { doc: schema.nodes.doc.create(null, lines), ends, open }
@@ -247,6 +305,41 @@ export class LineBinding {
     if (anchor != null && head != null) view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, anchor, head)).scrollIntoView())
   }
 
+  /**
+   * Undo or redo of this person's last step. Yjs does the text; see copies.mjs for what is added. Line
+   * attributes are done here: one goes back only if this person's change is still the one that counts.
+   */
+  step(what) {
+    const { undo, ytext: { doc } } = this
+    const [stack, flag] = what === 'undo' ? ['undoStack', 'undoing'] : ['redoStack', 'redoing']
+    while (undo[stack].length) {
+      const step = undo[stack].at(-1)
+      const rest = undo[stack].slice(0, -1)
+      this.copies.prepare(step)
+      this.remember(this.editor.state)
+      const kinds = []
+      let done
+      try {
+        doc.transact((tr) => {
+          const since = Y.getState(doc.store, doc.clientID)
+          undo[stack] = [step] // only this one: Yjs goes on to the next if one changes nothing in the text
+          done = undo[what]() !== null
+          undo[stack] = rest
+          this.copies.record(tr, step, since)
+          for (const { key, from, to } of step.meta.get('kinds') ?? []) {
+            const item = this.kinds._map.get(key)
+            if (this.kinds.get(key) !== to || item.id.client !== doc.clientID) continue
+            this.kinds.set(key, from)
+            kinds.push({ key, from: to, to: from })
+          }
+          undo[flag] = true // Yjs files the transaction when it ends, as something to redo or to undo
+        }, undo)
+      } finally { undo[flag] = false }
+      if (kinds.length) undo[what === 'undo' ? 'redoStack' : 'undoStack'].at(-1).meta.set('kinds', kinds)
+      if (done || kinds.length) return this.#restore(step.meta.get('selection'))
+    }
+  }
+
   write(transactions) {
     const own = transactions.filter((tr) => tr.docChanged && !tr.getMeta('row'))
     if (!own.length) return
@@ -256,17 +349,29 @@ export class LineBinding {
     this.composedBefore = composing
     if (own.some((tr) => tr.getMeta('paste'))) this.undo.stopCapturing()
     this.broken = false
-    this.ytext.doc.transact(() => {
+    this.changed = []
+    let formatting
+    this.ytext.doc.transact((tr) => {
       if (this.open) { this.#newline(this.ytext.length, this.ends.length); this.open = false }
       for (const tr of own) tr.steps.forEach((step, i) => this.#writeStep(step, tr.docs[i], tr.docs[i + 1] ?? tr.doc))
+      formatting = touchesFormatting(tr)
     }, this)
+    if (this.changed.length) {
+      const { meta } = this.undo.undoStack.at(-1)
+      const kinds = new Map((meta.get('kinds') ?? []).map((change) => [change.key, change]))
+      for (const { key, from, to } of this.changed) kinds.set(key, { key, from: kinds.has(key) ? kinds.get(key).from : from, to })
+      meta.set('kinds', [...kinds.values()])
+    }
     if (this.broken) this.redraw()
+    else if (formatting) { const { state } = this.editor; const { tr } = state; this.#marks(tr); this.#dispatch(tr, state) }
   }
 
   #newline(index, line, attrs = {}) {
-    const map = new Y.Map(Object.entries(attrs))
-    this.ytext.insertEmbed(index, map)
-    this.ends.splice(line, 0, map)
+    const { doc } = this.ytext
+    const id = `${doc.clientID.toString(36)}.${Y.getState(doc.store, doc.clientID).toString(36)}`
+    this.ytext.insertEmbed(index, { l: id })
+    for (const [key, value] of Object.entries(attrs)) this.kinds.set(`${id}:${key}`, value)
+    this.ends.splice(line, 0, id)
   }
 
   #writeStep(step, before, after) {
@@ -331,13 +436,17 @@ export class LineBinding {
     const format = () => { if (run) ytext.format(base + run.from, run.to - run.from, run.change); run = null }
     let line = first
     now.forEach(({ ch, attrs }, i) => {
-      const map = ch === '\n' && this.ends[line++]
+      const id = ch === '\n' && this.ends[line++]
       if (same(attrs, old[i].attrs)) return format()
       const change = Object.fromEntries([
         ...Object.keys(old[i].attrs).filter((key) => !(key in attrs)).map((key) => [key, null]),
         ...Object.entries(attrs).filter(([key, value]) => !same(value, old[i].attrs[key]))])
-      if (map) {
-        for (const [key, value] of Object.entries(change)) if (value === null) map.delete(key); else map.set(key, value)
+      if (id) {
+        for (const [name, value] of Object.entries(change)) {
+          const [key, to] = [`${id}:${name}`, value ?? LINE[name]]
+          this.changed.push({ key, from: this.kinds.get(key) ?? LINE[name], to })
+          this.kinds.set(key, to)
+        }
         return format()
       }
       if (run?.to === i && same(run.change, change)) return void run.to++
@@ -362,7 +471,7 @@ export const CoEditing = Extension.create({
       const { undo } = this.options.binding
       if (editor.view.composing || !undo[what === 'undo' ? 'canUndo' : 'canRedo']()) return false
       // Outside the command's own transaction, which would be dispatched on a document that is gone.
-      if (dispatch) queueMicrotask(() => { this.options.binding.remember(editor.state); undo[what]() })
+      if (dispatch) queueMicrotask(() => this.options.binding.step(what))
       return true
     }
     return { undo: step('undo'), redo: step('redo') }

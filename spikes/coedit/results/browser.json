@@ -325,19 +325,15 @@
    "browser": "chromium",
    "group": "2 undo",
    "name": "both delete the same word unseen, then both undo unseen",
-   "pass": false,
-   "problems": [
-    "charlie: 2, not 1"
-   ]
+   "pass": true,
+   "problems": []
   },
   {
    "browser": "chromium",
    "group": "2 undo",
    "name": "both delete the same word unseen, then undo one after the other, seeing each other",
-   "pass": false,
-   "problems": [
-    "charlie: 2, not 1"
-   ]
+   "pass": true,
+   "problems": []
   },
   {
    "browser": "chromium",
@@ -998,26 +994,16 @@
    "browser": "chromium",
    "group": "7 random",
    "name": "three people, real keys, random syncing, with undo and redo",
-   "pass": false,
+   "pass": true,
    "detail": {
     "runs": 100,
     "edits": 6000,
-    "typed": 10661,
+    "typed": 10657,
     "lost": 0,
     "doubled": 0,
     "cameBack": 0,
-    "doubledByTwoUndos": 27,
-    "runsDoubled": [
-     3,
-     17,
-     30,
-     43,
-     51,
-     55,
-     70,
-     93,
-     99
-    ]
+    "doubledByTwoUndos": 0,
+    "runsDoubled": []
    },
    "problems": []
   },
@@ -1029,9 +1015,9 @@
    "problems": [],
    "detail": {
     "keyToFrame": {
-     "median": 7.7,
-     "p95": 9.2,
-     "max": 9.7,
+     "median": 7.9,
+     "p95": 8.2,
+     "max": 9,
      "n": 100
     },
     "bindingPerKey": {
@@ -1041,9 +1027,9 @@
      "n": 100
     },
     "remoteLetter": {
-     "median": 0.1,
+     "median": 0.2,
      "p95": 0.3,
-     "max": 1.9,
+     "max": 0.8,
      "n": 100
     },
     "bindingPerEnter": {
@@ -1052,10 +1038,10 @@
      "max": 0.1,
      "n": 21
     },
-    "paste1000Lines": 34,
-    "allLinesToList": 107,
-    "receiveBoth": 25,
-    "open": 10
+    "paste1000Lines": 46,
+    "allLinesToList": 115,
+    "receiveBoth": 31,
+    "open": 9
    }
   },
   {
@@ -1066,9 +1052,9 @@
    "problems": [],
    "detail": {
     "keyToFrame": {
-     "median": 8,
-     "p95": 9.8,
-     "max": 11.3,
+     "median": 7.9,
+     "p95": 8.7,
+     "max": 9,
      "n": 100
     },
     "bindingPerKey": {
@@ -1080,19 +1066,19 @@
     "remoteLetter": {
      "median": 0.4,
      "p95": 0.5,
-     "max": 1.7,
+     "max": 1.4,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0.1,
-     "p95": 0.1,
+     "p95": 0.2,
      "max": 0.2,
      "n": 21
     },
-    "paste1000Lines": 47,
-    "allLinesToList": 358,
-    "receiveBoth": 69,
-    "open": 14
+    "paste1000Lines": 42,
+    "allLinesToList": 345,
+    "receiveBoth": 71,
+    "open": 16
    }
   },
   {
@@ -1103,9 +1089,9 @@
    "problems": [],
    "detail": {
     "keyToFrame": {
-     "median": 8.1,
-     "p95": 9.4,
-     "max": 13.5,
+     "median": 7.9,
+     "p95": 9,
+     "max": 10.4,
      "n": 100
     },
     "bindingPerKey": {
@@ -1115,9 +1101,9 @@
      "n": 100
     },
     "remoteLetter": {
-     "median": 1.4,
+     "median": 1.6,
      "p95": 1.8,
-     "max": 2.7,
+     "max": 2.8,
      "n": 100
     },
     "bindingPerEnter": {
@@ -1126,10 +1112,10 @@
      "max": 0.2,
      "n": 21
     },
-    "paste1000Lines": 53,
-    "allLinesToList": 2783,
-    "receiveBoth": 541,
-    "open": 39
+    "paste1000Lines": 55,
+    "allLinesToList": 2726,
+    "receiveBoth": 495,
+    "open": 46
    }
   },
   {
@@ -1457,19 +1443,15 @@
    "browser": "webkit",
    "group": "2 undo",
    "name": "both delete the same word unseen, then both undo unseen",
-   "pass": false,
-   "problems": [
-    "charlie: 2, not 1"
-   ]
+   "pass": true,
+   "problems": []
   },
   {
    "browser": "webkit",
    "group": "2 undo",
    "name": "both delete the same word unseen, then undo one after the other, seeing each other",
-   "pass": false,
-   "problems": [
-    "charlie: 2, not 1"
-   ]
+   "pass": true,
+   "problems": []
   },
   {
    "browser": "webkit",
@@ -1485,7 +1467,7 @@
    "pass": true,
    "problems": [],
    "detail": {
-    "line": "alpha😁 bravo🙂😃👨‍👩‍👧 charlie delta"
+    "line": "alpha😁 bravo😃👨‍👩‍👧🙂 charlie delta"
    }
   },
   {
@@ -1584,12 +1566,12 @@
    "detail": {
     "lines": [
      "text|alpha bravo charlie delta",
-     "bullet|yone",
-     "bullet|ytwo",
-     "bullet|ythree",
      "bullet|xone",
      "bullet|xtwo",
      "bullet|xthree",
+     "bullet|yone",
+     "bullet|ytwo",
+     "bullet|ythree",
      "text|echo foxtrot golf hotel",
      "text|india juliet"
     ]
@@ -1787,29 +1769,16 @@
    "browser": "webkit",
    "group": "7 random",
    "name": "three people, real keys, random syncing, with undo and redo",
-   "pass": false,
+   "pass": true,
    "detail": {
     "runs": 100,
     "edits": 6000,
-    "typed": 10240,
+    "typed": 10242,
     "lost": 0,
     "doubled": 0,
     "cameBack": 0,
-    "doubledByTwoUndos": 23,
-    "runsDoubled": [
-     4,
-     5,
-     10,
-     13,
-     49,
-     57,
-     59,
-     61,
-     67,
-     88,
-     93,
-     99
-    ]
+    "doubledByTwoUndos": 0,
+    "runsDoubled": []
    },
    "problems": []
   },
@@ -1821,9 +1790,9 @@
    "problems": [],
    "detail": {
     "keyToFrame": {
-     "median": 17,
-     "p95": 19,
-     "max": 24,
+     "median": 18,
+     "p95": 18,
+     "max": 19,
      "n": 100
     },
     "bindingPerKey": {
@@ -1840,14 +1809,14 @@
     },
     "bindingPerEnter": {
      "median": 0,
-     "p95": 0,
+     "p95": 1,
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 41,
-    "allLinesToList": 135,
-    "receiveBoth": 31,
-    "open": 6
+    "paste1000Lines": 44,
+    "allLinesToList": 138,
+    "receiveBoth": 37,
+    "open": 8
    }
   },
   {
@@ -1859,8 +1828,8 @@
    "detail": {
     "keyToFrame": {
      "median": 18,
-     "p95": 20,
-     "max": 20,
+     "p95": 19,
+     "max": 21,
      "n": 100
     },
     "bindingPerKey": {
@@ -1871,7 +1840,7 @@
     },
     "remoteLetter": {
      "median": 1,
-     "p95": 1,
+     "p95": 2,
      "max": 3,
      "n": 100
     },
@@ -1882,9 +1851,9 @@
      "n": 21
     },
     "paste1000Lines": 47,
-    "allLinesToList": 484,
-    "receiveBoth": 97,
-    "open": 8
+    "allLinesToList": 517,
+    "receiveBoth": 104,
+    "open": 10
    }
   },
   {
@@ -1897,7 +1866,7 @@
     "keyToFrame": {
      "median": 16,
      "p95": 18,
-     "max": 20,
+     "max": 18,
      "n": 100
     },
     "bindingPerKey": {
@@ -1909,7 +1878,7 @@
     "remoteLetter": {
      "median": 3,
      "p95": 4,
-     "max": 4,
+     "max": 5,
      "n": 100
     },
     "bindingPerEnter": {
@@ -1918,10 +1887,10 @@
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 87,
-    "allLinesToList": 3818,
-    "receiveBoth": 751,
-    "open": 21
+    "paste1000Lines": 90,
+    "allLinesToList": 3637,
+    "receiveBoth": 694,
+    "open": 25
    }
   }
  ],
@@ -1929,9 +1898,9 @@
   "chromium": {
    "10": {
     "keyToFrame": {
-     "median": 7.7,
-     "p95": 9.2,
-     "max": 9.7,
+     "median": 7.9,
+     "p95": 8.2,
+     "max": 9,
      "n": 100
     },
     "bindingPerKey": {
@@ -1941,9 +1910,9 @@
      "n": 100
     },
     "remoteLetter": {
-     "median": 0.1,
+     "median": 0.2,
      "p95": 0.3,
-     "max": 1.9,
+     "max": 0.8,
      "n": 100
     },
     "bindingPerEnter": {
@@ -1952,16 +1921,16 @@
      "max": 0.1,
      "n": 21
     },
-    "paste1000Lines": 34,
-    "allLinesToList": 107,
-    "receiveBoth": 25,
-    "open": 10
+    "paste1000Lines": 46,
+    "allLinesToList": 115,
+    "receiveBoth": 31,
+    "open": 9
    },
    "1000": {
     "keyToFrame": {
-     "median": 8,
-     "p95": 9.8,
-     "max": 11.3,
+     "median": 7.9,
+     "p95": 8.7,
+     "max": 9,
      "n": 100
     },
     "bindingPerKey": {
@@ -1973,25 +1942,25 @@
     "remoteLetter": {
      "median": 0.4,
      "p95": 0.5,
-     "max": 1.7,
+     "max": 1.4,
      "n": 100
     },
     "bindingPerEnter": {
      "median": 0.1,
-     "p95": 0.1,
+     "p95": 0.2,
      "max": 0.2,
      "n": 21
     },
-    "paste1000Lines": 47,
-    "allLinesToList": 358,
-    "receiveBoth": 69,
-    "open": 14
+    "paste1000Lines": 42,
+    "allLinesToList": 345,
+    "receiveBoth": 71,
+    "open": 16
    },
    "5000": {
     "keyToFrame": {
-     "median": 8.1,
-     "p95": 9.4,
-     "max": 13.5,
+     "median": 7.9,
+     "p95": 9,
+     "max": 10.4,
      "n": 100
     },
     "bindingPerKey": {
@@ -2001,9 +1970,9 @@
      "n": 100
     },
     "remoteLetter": {
-     "median": 1.4,
+     "median": 1.6,
      "p95": 1.8,
-     "max": 2.7,
+     "max": 2.8,
      "n": 100
     },
     "bindingPerEnter": {
@@ -2012,19 +1981,19 @@
      "max": 0.2,
      "n": 21
     },
-    "paste1000Lines": 53,
-    "allLinesToList": 2783,
-    "receiveBoth": 541,
-    "open": 39
+    "paste1000Lines": 55,
+    "allLinesToList": 2726,
+    "receiveBoth": 495,
+    "open": 46
    }
   },
   "chromium version": "151.0.7922.34",
   "webkit": {
    "10": {
     "keyToFrame": {
-     "median": 17,
-     "p95": 19,
-     "max": 24,
+     "median": 18,
+     "p95": 18,
+     "max": 19,
      "n": 100
     },
     "bindingPerKey": {
@@ -2041,20 +2010,20 @@
     },
     "bindingPerEnter": {
      "median": 0,
-     "p95": 0,
+     "p95": 1,
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 41,
-    "allLinesToList": 135,
-    "receiveBoth": 31,
-    "open": 6
+    "paste1000Lines": 44,
+    "allLinesToList": 138,
+    "receiveBoth": 37,
+    "open": 8
    },
    "1000": {
     "keyToFrame": {
      "median": 18,
-     "p95": 20,
-     "max": 20,
+     "p95": 19,
+     "max": 21,
      "n": 100
     },
     "bindingPerKey": {
@@ -2065,7 +2034,7 @@
     },
     "remoteLetter": {
      "median": 1,
-     "p95": 1,
+     "p95": 2,
      "max": 3,
      "n": 100
     },
@@ -2076,15 +2045,15 @@
      "n": 21
     },
     "paste1000Lines": 47,
-    "allLinesToList": 484,
-    "receiveBoth": 97,
-    "open": 8
+    "allLinesToList": 517,
+    "receiveBoth": 104,
+    "open": 10
    },
    "5000": {
     "keyToFrame": {
      "median": 16,
      "p95": 18,
-     "max": 20,
+     "max": 18,
      "n": 100
     },
     "bindingPerKey": {
@@ -2096,7 +2065,7 @@
     "remoteLetter": {
      "median": 3,
      "p95": 4,
-     "max": 4,
+     "max": 5,
      "n": 100
     },
     "bindingPerEnter": {
@@ -2105,10 +2074,10 @@
      "max": 1,
      "n": 21
     },
-    "paste1000Lines": 87,
-    "allLinesToList": 3818,
-    "receiveBoth": 751,
-    "open": 21
+    "paste1000Lines": 90,
+    "allLinesToList": 3637,
+    "receiveBoth": 694,
+    "open": 25
    }
   },
   "webkit version": "26.5"
