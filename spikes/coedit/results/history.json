@@ -1,0 +1,1431 @@
+{
+ "cases": [
+  {
+   "layout": "nested",
+   "name": "overlapping deletions",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta, echo",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "the same deletion twice",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: charlie"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "typing inside a range somebody else deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "overlapping deletions across two paragraphs",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: echo, foxtrot, golf",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "bold across a word somebody else inserts",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "overlapping bold and italic",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "bold and a link across a deletion",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: charlie, delta, echo",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "both add an item after the same one",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "typing in an item somebody else indents",
+   "reallyLost": [
+    "zulu"
+   ],
+   "merge": [],
+   "lost": [
+    {
+     "text": " zulu",
+     "line": "two zulu"
+    }
+   ],
+   "keep": [
+    "later: lost zulu, but found \"\""
+   ],
+   "drop": [
+    "not in history: zulu",
+    "later: lost zulu, but found \"\"",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "both indent the same item",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "typing in a paragraph somebody else makes a list",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "both make the same paragraph a list",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "typing in a list somebody else makes a checklist",
+   "reallyLost": [
+    "zulu"
+   ],
+   "merge": [],
+   "lost": [
+    {
+     "text": " zulu",
+     "line": "two zulu"
+    }
+   ],
+   "keep": [
+    "later: lost zulu, but found \"\""
+   ],
+   "drop": [
+    "not in history: zulu",
+    "later: lost zulu, but found \"\"",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "both tick, different boxes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "both tick the same box",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "typing in an item somebody else ticks",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "ticking an item somebody else deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: eggs",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "typing after the point where somebody else splits",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "both split the same paragraph",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "typing in a paragraph somebody else joins to the one before",
+   "reallyLost": [
+    "zulu"
+   ],
+   "merge": [],
+   "lost": [
+    {
+     "text": "zulu ",
+     "line": "golf hotel zulu india"
+    }
+   ],
+   "keep": [
+    "later: lost zulu, but found \"\""
+   ],
+   "drop": [
+    "not in history: zulu",
+    "later: lost zulu, but found \"\"",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "typing in a paragraph somebody else makes a heading",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "both make the same paragraph a heading",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "three: overlapping deletions, bold and typing",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "three: checklist, ticks, new items and typing",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "new: typing before the point where somebody else splits",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "new: Enter at the end of a line somebody else types in",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "new: Enter at the start of a line somebody else types in",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "new: typing in the first line of a join",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "new: typing in a line somebody else moves up",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "nested",
+   "name": "new: both move the same line up",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "new: both type in the same new document",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "nested",
+   "name": "new: both type in the same empty line",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "overlapping deletions",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta, echo",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "the same deletion twice",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: charlie"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "typing inside a range somebody else deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "overlapping deletions across two paragraphs",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: echo, foxtrot, golf",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "bold across a word somebody else inserts",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "overlapping bold and italic",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "bold and a link across a deletion",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: charlie, delta, echo",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "both add an item after the same one",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "typing in an item somebody else indents",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "both indent the same item",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "typing in a paragraph somebody else makes a list",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "both make the same paragraph a list",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "typing in a list somebody else makes a checklist",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "both tick, different boxes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "both tick the same box",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "typing in an item somebody else ticks",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "ticking an item somebody else deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: eggs",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "typing after the point where somebody else splits",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "both split the same paragraph",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "typing in a paragraph somebody else joins to the one before",
+   "reallyLost": [
+    "zulu"
+   ],
+   "merge": [],
+   "lost": [
+    {
+     "text": "zulu ",
+     "line": "golf hotel zulu india"
+    }
+   ],
+   "keep": [
+    "later: lost zulu, but found \"\""
+   ],
+   "drop": [
+    "not in history: zulu",
+    "later: lost zulu, but found \"\"",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "typing in a paragraph somebody else makes a heading",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "both make the same paragraph a heading",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "three: overlapping deletions, bold and typing",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "three: checklist, ticks, new items and typing",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "new: typing before the point where somebody else splits",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "new: Enter at the end of a line somebody else types in",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "new: Enter at the start of a line somebody else types in",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "new: typing in the first line of a join",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "new: typing in a line somebody else moves up",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "new: both move the same line up",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "new: both type in the same new document",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "new: both type in the same empty line",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "attributes: indent, and make it a checklist item",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "attributes: tick, and indent",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "attributes: tick, and make it plain text",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "attributes: heading against list, same attribute",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "attributes: indent once against twice, same attribute",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "overlapping deletions",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta, echo",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "the same deletion twice",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: charlie"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "typing inside a range somebody else deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "overlapping deletions across two paragraphs",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: echo, foxtrot, golf, hotel",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "bold across a word somebody else inserts",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "overlapping bold and italic",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "bold and a link across a deletion",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: charlie, delta, echo",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "both add an item after the same one",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "typing in an item somebody else indents",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "both indent the same item",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "typing in a paragraph somebody else makes a list",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "both make the same paragraph a list",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "typing in a list somebody else makes a checklist",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "both tick, different boxes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "both tick the same box",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "typing in an item somebody else ticks",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "ticking an item somebody else deletes",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: eggs",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "typing after the point where somebody else splits",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "both split the same paragraph",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "typing in a paragraph somebody else joins to the one before",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "typing in a paragraph somebody else makes a heading",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "both make the same paragraph a heading",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "three: overlapping deletions, bold and typing",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "not in history: bravo, charlie, delta",
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "three: checklist, ticks, new items and typing",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: typing before the point where somebody else splits",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: Enter at the end of a line somebody else types in",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: Enter at the start of a line somebody else types in",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: typing in the first line of a join",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "new: typing in a line somebody else moves up",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "new: both move the same line up",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: both type in the same new document",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: both type in the same empty line",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "attributes: indent, and make it a checklist item",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "attributes: tick, and indent",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "attributes: tick, and make it plain text",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "text",
+   "name": "attributes: heading against list, same attribute",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "attributes: indent once against twice, same attribute",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  }
+ ],
+ "random": [
+  {
+   "layout": "flat",
+   "how": "merge",
+   "runs": 493,
+   "exceptions": 7,
+   "views": 16852,
+   "lost": 912,
+   "doubled": 1809,
+   "undeleted": 1118,
+   "undetected": 0,
+   "falseAlarms": 160,
+   "withProblems": []
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "runs": 493,
+   "exceptions": 7,
+   "views": 16852,
+   "lost": 912,
+   "doubled": 1809,
+   "undeleted": 1118,
+   "undetected": 0,
+   "falseAlarms": 160,
+   "withProblems": []
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "runs": 493,
+   "exceptions": 7,
+   "views": 16854,
+   "lost": 912,
+   "doubled": 1809,
+   "undeleted": 1118,
+   "undetected": 0,
+   "falseAlarms": 160,
+   "withProblems": []
+  },
+  {
+   "layout": "text",
+   "how": "merge",
+   "runs": 500,
+   "exceptions": 0,
+   "views": 16971,
+   "lost": 0,
+   "doubled": 0,
+   "undeleted": 0,
+   "undetected": 0,
+   "falseAlarms": 0,
+   "withProblems": []
+  },
+  {
+   "layout": "text",
+   "how": "keep",
+   "runs": 500,
+   "exceptions": 0,
+   "views": 16971,
+   "lost": 0,
+   "doubled": 0,
+   "undeleted": 0,
+   "undetected": 0,
+   "falseAlarms": 0,
+   "withProblems": []
+  },
+  {
+   "layout": "text",
+   "how": "two",
+   "runs": 500,
+   "exceptions": 0,
+   "views": 16971,
+   "lost": 0,
+   "doubled": 0,
+   "undeleted": 0,
+   "undetected": 0,
+   "falseAlarms": 0,
+   "withProblems": []
+  }
+ ],
+ "crashes": [
+  {
+   "layout": "flat",
+   "how": "merge",
+   "seed": 109,
+   "error": "Position 119 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "merge",
+   "seed": 160,
+   "error": "Position 114 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "merge",
+   "seed": 220,
+   "error": "Position 106 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "merge",
+   "seed": 234,
+   "error": "Position 86 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "merge",
+   "seed": 244,
+   "error": "Position 108 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "merge",
+   "seed": 291,
+   "error": "Position 108 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "merge",
+   "seed": 393,
+   "error": "Position 160 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "seed": 109,
+   "error": "Position 119 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "seed": 160,
+   "error": "Position 114 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "seed": 220,
+   "error": "Position 106 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "seed": 234,
+   "error": "Position 86 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "seed": 244,
+   "error": "Position 108 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "seed": 291,
+   "error": "Position 108 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "keep",
+   "seed": 393,
+   "error": "Position 160 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "seed": 109,
+   "error": "Position 119 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "seed": 160,
+   "error": "Position 114 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "seed": 220,
+   "error": "Position 106 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "seed": 234,
+   "error": "Position 86 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "seed": 244,
+   "error": "Position 108 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "seed": 291,
+   "error": "Position 108 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  },
+  {
+   "layout": "flat",
+   "how": "two",
+   "seed": 393,
+   "error": "Position 160 out of range",
+   "at": "@tiptap/y-tiptap/src/lib.js:557:23)"
+  }
+ ],
+ "sizes": {
+  "nested": {
+   "once": {
+    "rows": 334,
+    "rowChars": 18464,
+    "merge": 13100,
+    "keep": 2928,
+    "drop": 2876,
+    "kept": 2928,
+    "snapshotForEveryRow": 32212,
+    "lastSnapshot": 176
+   },
+   "rewritten": {
+    "rows": 1674,
+    "rowChars": 94512,
+    "merge": 65672,
+    "keep": 10396,
+    "drop": 3880,
+    "kept": 10396,
+    "snapshotForEveryRow": 171892,
+    "lastSnapshot": 184
+   }
+  },
+  "flat": {
+   "once": {
+    "rows": 334,
+    "rowChars": 19264,
+    "merge": 13892,
+    "keep": 3724,
+    "drop": 3672,
+    "kept": 3724,
+    "snapshotForEveryRow": 32220,
+    "lastSnapshot": 176
+   },
+   "rewritten": {
+    "rows": 1674,
+    "rowChars": 98196,
+    "merge": 69344,
+    "keep": 14072,
+    "drop": 4692,
+    "kept": 14072,
+    "snapshotForEveryRow": 177260,
+    "lastSnapshot": 188
+   }
+  },
+  "text": {
+   "once": {
+    "rows": 335,
+    "rowChars": 29008,
+    "merge": 23572,
+    "keep": 5780,
+    "drop": 5728,
+    "kept": 5780,
+    "snapshotForEveryRow": 32240,
+    "lastSnapshot": 176
+   },
+   "rewritten": {
+    "rows": 1675,
+    "rowChars": 147432,
+    "merge": 118256,
+    "keep": 21052,
+    "drop": 8992,
+    "kept": 21052,
+    "snapshotForEveryRow": 182640,
+    "lastSnapshot": 192
+   }
+  }
+ },
+ "order": {
+  "history first": true,
+  "history second": false
+ }
+}

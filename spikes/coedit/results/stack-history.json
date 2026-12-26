@@ -1,0 +1,67 @@
+{
+ "cases": [
+  {
+   "name": "flat: B types in a line that A joins to the one before, compacted meanwhile",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha bravo charlie delta echo foxtrotgolf hotel india)",
+    "found": [
+     {
+      "text": "zulu ",
+      "line": "golf hotel zulu india"
+     }
+    ],
+    "doubled": []
+   }
+  },
+  {
+   "name": "flat: A indents and makes a list, B types in the same line, compacted meanwhile",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha bravo charlie delta echo foxtrot) >li(golf hotel zulu india)",
+    "found": [],
+    "doubled": []
+   }
+  },
+  {
+   "name": "flat: both split the same paragraph, compacted meanwhile",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha bravo) p( echo foxtrot) p( charlie delta echo foxtrot) p(golf hotel india)",
+    "found": [],
+    "doubled": [
+     "echo",
+     "foxtrot"
+    ]
+   }
+  },
+  {
+   "name": "text: B types in a line that A joins to the one before, compacted meanwhile",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha bravo charlie delta echo foxtrotgolf hotel zulu )",
+    "found": [],
+    "doubled": []
+   }
+  },
+  {
+   "name": "text: A indents and makes a list, B types in the same line, compacted meanwhile",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha bravo charlie delta echo foxtrot) >li(golf hotel zulu india)",
+    "found": [],
+    "doubled": []
+   }
+  },
+  {
+   "name": "text: both split the same paragraph, compacted meanwhile",
+   "pass": true,
+   "detail": {
+    "document": "p(alpha bravo) p( charlie delta) p( echo foxtrot) p(golf hotel india)",
+    "found": [],
+    "doubled": []
+   }
+  }
+ ],
+ "sizes": {}
+}

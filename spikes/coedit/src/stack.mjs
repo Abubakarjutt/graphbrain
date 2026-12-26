@@ -10,7 +10,8 @@ import { asUser } from '../../../apps/server/src/db.ts'
 import { addMember } from '../../../apps/server/test/helpers/app.ts'
 import { createOrg, createUser, sql, uniqueEmail } from '../../../apps/server/test/helpers/db.ts'
 import { TEST_POWERSYNC } from '../../../apps/server/test/helpers/target.ts'
-import { BATCH_MS, Client, Y, decode, encode, sleep } from './client.mjs'
+import { BATCH_MS, Client, FlatClient, TextClient, Y, decode, encode, sleep } from './client.mjs'
+import { compact, everTyped, lost } from './find.mjs'
 import { LIST, PLAIN, TASKS } from './scenarios.mjs'
 
 const { text } = column
@@ -75,9 +76,9 @@ class Device {
     await tx.complete()
   }
   rows(taskId) { return this.db.getAll('select id, data from spike_updates where task_id = ?', [taskId]) }
-  async edit(taskId) {
+  async edit(taskId, Layout = Client) {
     const rows = await this.rows(taskId)
-    const client = new Client(this.name, {
+    const client = new Layout(this.name, {
       rows: rows.map((r) => r.data),
       onRow: (data) => {
         const id = randomUUID()
@@ -117,17 +118,17 @@ class Device {
 }
 
 const inPostgres = (taskId) => sql`select id, data from spike_updates where task_id = ${taskId} order by created_at, id`
-async function rebuilt(taskId) {
-  const c = new Client('postgres', { rows: (await inPostgres(taskId)).map((r) => r.data) })
+async function rebuilt(taskId, Layout) {
+  const c = new Layout('postgres', { rows: (await inPostgres(taskId)).map((r) => r.data) })
   await sleep(5)
   const json = c.json()
   c.close()
   return json
 }
 /** Both editors, and a document rebuilt from the rows in Postgres, are the same. */
-async function same(taskId, a, b) {
+async function same(taskId, a, b, Layout = a.constructor) {
   must(a.json() === b.json(), `A and B differ: ${a.shape()} | ${b.shape()}`)
-  must((await rebuilt(taskId)) === a.json(), 'the rows in Postgres give another document')
+  must((await rebuilt(taskId, Layout)) === a.json(), 'the rows in Postgres give another document')
 }
 function words(all, once, never = []) {
   const wrong = [...once.filter((w) => count(all, w) !== 1).map((w) => `${w}: ${count(all, w)} times`),
@@ -135,6 +136,26 @@ function words(all, once, never = []) {
   must(!wrong.length, `${wrong.join(', ')} in ${JSON.stringify(all)}`)
 }
 
+/**
+ * The server job: devices get one small row without deleted text, the server keeps one with it. Lost
+ * text is looked for first. The row made for devices never goes back into history: it could replace
+ * text there by its own gaps.
+ */
+async function compactTask(taskId, authorId) {
+  return sql.begin(async (t) => {
+    const rows = await t`select id, data from spike_updates where task_id = ${taskId} order by created_at, id`
+    const [old] = await t`select data, device_row from spike_history where task_id = ${taskId}`
+    const history = [...(old ? [old.data] : []), ...rows.filter((r) => r.id !== old?.device_row).map((r) => r.data)]
+    const found = lost(history).map(({ text, line }) => ({ text, line }))
+    const [kept, id] = [compact.keep(history), randomUUID()]
+    await t`insert into spike_updates (id, org_id, task_id, author, data) values (${id}, ${orgId}, ${taskId}, ${authorId}, ${compact.drop(rows.map((r) => r.data))})`
+    await t`delete from spike_updates where id in ${t(rows.map((r) => r.id))}`
+    await t`insert into spike_history values (${taskId}, ${kept}, ${id}) on conflict (task_id) do update set data = excluded.data, device_row = excluded.device_row`
+    return { found, typed: everTyped([kept]).join('\n') }
+  })
+}
+
+const onlyHistory = process.argv[2] === 'history'
 let A, B, orgId
 try {
   const admin = await createUser(uniqueEmail('coedit'))
@@ -144,12 +165,44 @@ try {
   B = new Device('B', member, orgId)
   await A.connect(); await B.connect()
 
+  if (onlyHistory) {
+  // Task 1b: B works offline while A changes the structure and the server compacts, twice.
+  for (const Layout of [FlatClient, TextClient])
+    for (const [name, editA, editB, typed] of [
+      ['B types in a line that A joins to the one before', (c) => c.join('golf'), (c) => { c.typeAfter('hotel', ' zulu'); c.remove('india') }, ['zulu']],
+      ['A indents and makes a list, B types in the same line', (c) => { c.toList('hotel'); c.indent('hotel') }, (c) => c.typeAfter('hotel', ' zulu'), ['zulu']],
+      ['both split the same paragraph', (c) => c.enter('bravo'), (c) => c.enter('delta'), []],
+    ])
+      await check(`${Layout.layout}: ${name}, compacted meanwhile`, async () => {
+        const id = randomUUID()
+        const [x, y] = [await A.edit(id, Layout), await B.edit(id, Layout)]
+        x.seed(PLAIN); await A.settle(); await B.settle()
+        must(y.json() === x.json(), 'B did not get the text')
+        await compactTask(id, A.user.id); await B.settle()
+        await B.db.disconnect()
+        editA(x); editB(y)
+        await sleep(BATCH_MS + 100); await B.writes
+        await A.settle()
+        await compactTask(id, A.user.id); await A.settle()
+        must((await B.pending()) > 0, 'B has nothing unsent')
+        await B.connect(); await B.settle(); await A.settle()
+        const { found, typed: history } = await compactTask(id, A.user.id)
+        await A.settle(); await B.settle()
+        await same(id, x, y)
+        const all = 'alpha bravo charlie delta echo foxtrot golf hotel india'.split(' ').concat(typed)
+        const missing = all.filter((w) => !history.includes(w))
+        must(!missing.length, `not in history: ${missing}`)
+        const gone = typed.filter((w) => !x.text().includes(w))
+        must(gone.every((w) => found.some((f) => f.text.includes(w))), `lost and not noticed: ${gone}`)
+        return { document: x.shape(), found, doubled: all.filter((w) => count(x.text(), w) > 1) }
+      })
+  } else {
   const task = randomUUID()
   let a = await A.edit(task)
   let b = await B.edit(task)
 
   await check('online: both type and format at the same time', async () => {
-    a.editor.commands.setContent(PLAIN + TASKS)
+    a.seed([...PLAIN, ...TASKS])
     await A.settle(); await B.settle()
     must(b.json() === a.json(), 'B did not get the text')
     for (let i = 0; i < 20; i++) {
@@ -239,14 +292,14 @@ try {
   // The two worst cases of memory.mjs, to see that they are the same end to end.
   for (const [name, html, editA, editB, once] of [
     ['both make the same paragraph a list, offline', PLAIN,
-      (c) => c.caretAfter('hotel').toggleBulletList(), (c) => c.caretAfter('hotel').toggleBulletList(), ['golf', 'hotel', 'india']],
+      (c) => c.toList('hotel'), (c) => c.toList('hotel'), ['golf', 'hotel', 'india']],
     ['B types in a list item that A indents, offline', LIST,
-      (c) => { c.caretAfter('two'); c.press('Tab') }, (c) => c.typeAfter('two', ' zulu'), ['one', 'two', 'three', 'zulu']],
+      (c) => c.indent('two'), (c) => c.typeAfter('two', ' zulu'), ['one', 'two', 'three', 'zulu']],
   ])
     await check(name, async () => {
       const id = randomUUID()
       const [x, y] = [await A.edit(id), await B.edit(id)]
-      x.editor.commands.setContent(html); await A.settle(); await B.settle()
+      x.seed(html); await A.settle(); await B.settle()
       await A.db.disconnect(); await B.db.disconnect()
       editA(x); editB(y)
       await sleep(BATCH_MS + 100); await A.writes; await B.writes
@@ -286,6 +339,7 @@ try {
     }))
     return results.sizes
   })
+  }
 } catch (e) {
   results.cases.push({ name: 'harness', pass: false, error: e.stack })
   console.log(e)
@@ -296,5 +350,5 @@ try {
   await sql.end()
 }
 mkdirSync(new URL('../results/', import.meta.url), { recursive: true })
-writeFileSync(new URL('../results/stack.json', import.meta.url), JSON.stringify(results, null, 1) + '\n')
+writeFileSync(new URL(onlyHistory ? '../results/stack-history.json' : '../results/stack.json', import.meta.url), JSON.stringify(results, null, 1) + '\n')
 process.exit(results.cases.every((c) => c.pass) ? 0 : 1)

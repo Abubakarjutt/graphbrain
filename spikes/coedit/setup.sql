@@ -18,3 +18,12 @@ create policy "members append" on public.spike_updates for insert to authenticat
     where m.org_id = spike_updates.org_id and m.user_id = (select auth.uid()) and m.status = 'active'));
 grant select on public.spike_updates to powersync_role;
 alter publication powersync add table public.spike_updates;
+
+-- Task 1b: what the server keeps and never syncs.
+create table public.spike_history (
+  task_id uuid primary key,
+  data text not null,
+  device_row uuid not null -- the compacted row that devices got
+);
+alter table public.spike_history enable row level security;
+revoke all on public.spike_history from anon, authenticated;

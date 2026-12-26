@@ -1,6 +1,6 @@
 [
  {
-  "group": "deletions",
+  "group": "nested",
   "name": "overlapping deletions",
   "pass": true,
   "problems": [],
@@ -8,12 +8,12 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   16,
-   16
+   12,
+   12
   ]
  },
  {
-  "group": "deletions",
+  "group": "nested",
   "name": "the same deletion twice",
   "pass": true,
   "problems": [],
@@ -26,7 +26,7 @@
   ]
  },
  {
-  "group": "deletions",
+  "group": "nested",
   "name": "typing inside a range somebody else deletes",
   "pass": true,
   "problems": [],
@@ -39,23 +39,23 @@
   ]
  },
  {
-  "group": "deletions",
-  "name": "deletions across two paragraphs, overlapping",
+  "group": "nested",
+  "name": "overlapping deletions across two paragraphs",
   "pass": false,
   "problems": [
    "doubled: india (2 times)",
    "not deleted: hotel"
   ],
-  "result": "p(alpha bravo charlie delta  hotel india india)",
+  "result": "p(alpha bravo charlie delta  india hotel india)",
   "notes": [],
   "orders": 8,
   "rowChars": [
-   48,
+   52,
    44
   ]
  },
  {
-  "group": "formatting",
+  "group": "nested",
   "name": "bold across a word somebody else inserts",
   "pass": true,
   "problems": [],
@@ -68,7 +68,7 @@
   ]
  },
  {
-  "group": "formatting",
+  "group": "nested",
   "name": "overlapping bold and italic",
   "pass": true,
   "problems": [],
@@ -81,7 +81,7 @@
   ]
  },
  {
-  "group": "formatting",
+  "group": "nested",
   "name": "bold and a link across a deletion",
   "pass": true,
   "problems": [],
@@ -98,7 +98,7 @@
   ]
  },
  {
-  "group": "lists",
+  "group": "nested",
   "name": "both add an item after the same one",
   "pass": true,
   "problems": [],
@@ -111,7 +111,7 @@
   ]
  },
  {
-  "group": "lists",
+  "group": "nested",
   "name": "typing in an item somebody else indents",
   "pass": false,
   "problems": [
@@ -126,7 +126,7 @@
   ]
  },
  {
-  "group": "lists",
+  "group": "nested",
   "name": "both indent the same item",
   "pass": false,
   "problems": [
@@ -141,20 +141,22 @@
   ]
  },
  {
-  "group": "lists",
+  "group": "nested",
   "name": "typing in a paragraph somebody else makes a list",
-  "pass": true,
-  "problems": [],
+  "pass": false,
+  "problems": [
+   "in the wrong place: hotel,zulu are not in one line"
+  ],
   "result": "p(alpha bravo charlie delta echo foxtrot) ul(li(p(golf hotel india))) p(zulu )",
   "notes": [],
   "orders": 8,
   "rowChars": [
-   148,
-   36
+   152,
+   40
   ]
  },
  {
-  "group": "lists",
+  "group": "nested",
   "name": "both make the same paragraph a list",
   "pass": false,
   "problems": [
@@ -171,7 +173,7 @@
   ]
  },
  {
-  "group": "lists",
+  "group": "nested",
   "name": "typing in a list somebody else makes a checklist",
   "pass": false,
   "problems": [
@@ -181,12 +183,12 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   352,
+   328,
    32
   ]
  },
  {
-  "group": "checkboxes",
+  "group": "nested",
   "name": "both tick, different boxes",
   "pass": true,
   "problems": [],
@@ -199,7 +201,7 @@
   ]
  },
  {
-  "group": "checkboxes",
+  "group": "nested",
   "name": "both tick the same box",
   "pass": true,
   "problems": [],
@@ -212,7 +214,7 @@
   ]
  },
  {
-  "group": "checkboxes",
+  "group": "nested",
   "name": "typing in an item somebody else ticks",
   "pass": true,
   "problems": [],
@@ -225,7 +227,7 @@
   ]
  },
  {
-  "group": "checkboxes",
+  "group": "nested",
   "name": "ticking an item somebody else deletes",
   "pass": true,
   "problems": [],
@@ -238,10 +240,12 @@
   ]
  },
  {
-  "group": "blocks",
-  "name": "typing after the point where somebody else splits the paragraph",
-  "pass": true,
-  "problems": [],
+  "group": "nested",
+  "name": "typing after the point where somebody else splits",
+  "pass": false,
+  "problems": [
+   "in the wrong place: echo,zulu are not in one line"
+  ],
   "result": "p(alpha bravo charliezulu ) p( delta echo foxtrot) p(golf hotel india)",
   "notes": [],
   "orders": 8,
@@ -251,7 +255,7 @@
   ]
  },
  {
-  "group": "blocks",
+  "group": "nested",
   "name": "both split the same paragraph",
   "pass": false,
   "problems": [
@@ -262,12 +266,12 @@
   "notes": [],
   "orders": 8,
   "rowChars": [
-   112,
+   116,
    96
   ]
  },
  {
-  "group": "blocks",
+  "group": "nested",
   "name": "typing in a paragraph somebody else joins to the one before",
   "pass": false,
   "problems": [
@@ -282,10 +286,12 @@
   ]
  },
  {
-  "group": "blocks",
+  "group": "nested",
   "name": "typing in a paragraph somebody else makes a heading",
-  "pass": true,
-  "problems": [],
+  "pass": false,
+  "problems": [
+   "in the wrong place: hotel,zulu are not in one line"
+  ],
   "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel india) p(zulu )",
   "notes": [],
   "orders": 8,
@@ -295,7 +301,7 @@
   ]
  },
  {
-  "group": "blocks",
+  "group": "nested",
   "name": "both make the same paragraph a heading",
   "pass": false,
   "problems": [
@@ -312,7 +318,458 @@
   ]
  },
  {
-  "group": "three",
+  "group": "nested",
+  "name": "three: overlapping deletions, bold and typing",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu  echo foxtrot) p(<bold:golf yankee hotel xray india>)",
+  "notes": [],
+  "orders": 792,
+  "rowChars": [
+   16,
+   40,
+   16,
+   56,
+   40,
+   40
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "three: checklist, ticks, new items and typing",
+  "pass": true,
+  "problems": [],
+  "result": "tasks([x](p(milk))[ ](p(eggs zulu))[ ](p(yankee))[ ](p(xray))[x](p(bread))) p()",
+  "notes": [],
+  "orders": 792,
+  "rowChars": [
+   36,
+   124,
+   36,
+   124,
+   32,
+   36
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: typing before the point where somebody else splits",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu bravo charlie) p( delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   104,
+   40
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: Enter at the end of a line somebody else types in",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot zulu) p() p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   44,
+   32
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: Enter at the start of a line somebody else types in",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p() p(golf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   44,
+   40
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: typing in the first line of a join",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo zulu charlie delta echo foxtrotgolf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   56,
+   40
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: typing in a line somebody else moves up",
+  "pass": false,
+  "problems": [
+   "in the wrong place: hotel,zulu are not in one line"
+  ],
+  "result": "p(golf hotel india) p(zulu alpha bravo charlie delta echo foxtrot)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   120,
+   40
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: both move the same line up",
+  "pass": false,
+  "problems": [
+   "doubled: alpha (2 times)",
+   "doubled: bravo (2 times)",
+   "doubled: charlie (2 times)",
+   "doubled: delta (2 times)",
+   "doubled: echo (2 times)",
+   "doubled: foxtrot (2 times)",
+   "doubled: golf (2 times)",
+   "doubled: hotel (2 times)"
+  ],
+  "result": "p(golf hotel indiagolf hotel india) p(alpha bravo charlie delta echo foxtrotalpha bravo charlie delta echo foxtrot)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   120,
+   120
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: both type in the same new document",
+  "pass": true,
+  "problems": [],
+  "result": "p(yankee) p(zulu)",
+  "notes": [],
+  "orders": 4,
+  "rowChars": [
+   72,
+   72
+  ]
+ },
+ {
+  "group": "nested",
+  "name": "new: both type in the same empty line",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(zuluyankee)",
+  "notes": [
+   "an open editor wrote a row only because it received some"
+  ],
+  "orders": 8,
+  "rowChars": [
+   44,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "overlapping deletions",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha  foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "the same deletion twice",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing inside a range somebody else deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu  echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "overlapping deletions across two paragraphs",
+  "pass": false,
+  "problems": [
+   "doubled: india (2 times)",
+   "not deleted: hotel"
+  ],
+  "result": "p(alpha bravo charlie delta  hotel india india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   52,
+   44
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "bold across a word somebody else inserts",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo charlie zulu delta> echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   72,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "overlapping bold and italic",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo ><bold+italic:charlie delta><italic: echo> foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   68,
+   72
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "bold and a link across a deletion",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo > foxtrot) p(golf hotel india)",
+  "notes": [
+   "an open editor wrote a row only because it received some",
+   "in some orders, a person who only looks writes to the document"
+  ],
+  "orders": 27,
+  "rowChars": [
+   72,
+   216,
+   16
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "both add an item after the same one",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) li(zulu) li(yankee) li(two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   148,
+   136
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing in an item somebody else indents",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >li(two zulu) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   32
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "both indent the same item",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >li(two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   36
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing in a paragraph somebody else makes a list",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   44,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "both make the same paragraph a list",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   44,
+   44
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing in a list somebody else makes a checklist",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](one) [ ](two zulu) [ ](three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   88,
+   32
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "both tick, different boxes",
+  "pass": true,
+  "problems": [],
+  "result": "[x](milk) [ ](eggs) [x](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   36
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "both tick the same box",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) [x](eggs) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   36
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing in an item somebody else ticks",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) [x](eggs zulu) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   32
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "ticking an item somebody else deletes",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   16
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing after the point where somebody else splits",
+  "pass": false,
+  "problems": [
+   "in the wrong place: echo,zulu are not in one line"
+  ],
+  "result": "p(alpha bravo charliezulu ) p( delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   172,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "both split the same paragraph",
+  "pass": false,
+  "problems": [
+   "doubled: echo (2 times)",
+   "doubled: foxtrot (2 times)"
+  ],
+  "result": "p(alpha bravo) p( charlie delta echo foxtrot) p( echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   184,
+   164
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing in a paragraph somebody else joins to the one before",
+  "pass": false,
+  "problems": [
+   "lost: zulu"
+  ],
+  "result": "p(alpha bravo charlie delta echo foxtrotgolf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   56,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "typing in a paragraph somebody else makes a heading",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   48,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "both make the same paragraph a heading",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   48,
+   48
+  ]
+ },
+ {
+  "group": "flat",
   "name": "three: overlapping deletions, bold and typing",
   "pass": true,
   "problems": [],
@@ -325,24 +782,796 @@
    12,
    52,
    36,
-   36
+   40
   ]
  },
  {
-  "group": "three",
+  "group": "flat",
   "name": "three: checklist, ticks, new items and typing",
   "pass": true,
   "problems": [],
-  "result": "tasks([x](p(milk))[ ](p(eggs zulu))[ ](p(xray))[ ](p(yankee))[x](p(bread))) p()",
+  "result": "[x](milk) [ ](eggs zulu) [ ](yankee) [ ](xray) [x](bread)",
   "notes": [],
   "orders": 792,
   "rowChars": [
    36,
-   124,
+   136,
    36,
-   124,
+   140,
    32,
    36
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: typing before the point where somebody else splits",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu bravo charlie) p( delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   172,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: Enter at the end of a line somebody else types in",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot zulu) p() p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   112,
+   32
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: Enter at the start of a line somebody else types in",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p() p(golf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   112,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: typing in the first line of a join",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo zulu charlie delta echo foxtrotgolf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   56,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: typing in a line somebody else moves up",
+  "pass": false,
+  "problems": [
+   "in the wrong place: hotel,zulu are not in one line"
+  ],
+  "result": "p(golf hotel india) p(zulu alpha bravo charlie delta echo foxtrot)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   120,
+   40
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: both move the same line up",
+  "pass": false,
+  "problems": [
+   "doubled: alpha (2 times)",
+   "doubled: bravo (2 times)",
+   "doubled: charlie (2 times)",
+   "doubled: delta (2 times)",
+   "doubled: echo (2 times)",
+   "doubled: foxtrot (2 times)",
+   "doubled: golf (2 times)",
+   "doubled: hotel (2 times)"
+  ],
+  "result": "p(golf hotel indiagolf hotel india) p(alpha bravo charlie delta echo foxtrotalpha bravo charlie delta echo foxtrot)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   120,
+   120
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: both type in the same new document",
+  "pass": true,
+  "problems": [],
+  "result": "p(zulu) p(yankee)",
+  "notes": [],
+  "orders": 4,
+  "rowChars": [
+   140,
+   140
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "new: both type in the same empty line",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(yankeezulu)",
+  "notes": [
+   "an open editor wrote a row only because it received some"
+  ],
+  "orders": 8,
+  "rowChars": [
+   44,
+   44
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "attributes: indent, and make it a checklist item",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >[ ](two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   44
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "attributes: tick, and indent",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) >[x](eggs) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   36
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "attributes: tick, and make it plain text",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) p(eggs) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   44
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "attributes: heading against list, same attribute",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   48,
+   44
+  ]
+ },
+ {
+  "group": "flat",
+  "name": "attributes: indent once against twice, same attribute",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >>li(two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   36,
+   60
+  ]
+ },
+ {
+  "group": "text",
+  "name": "overlapping deletions",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha  foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "the same deletion twice",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo  delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing inside a range somebody else deletes",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu  echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "overlapping deletions across two paragraphs",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta  india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "bold across a word somebody else inserts",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo charlie zulu delta> echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   420,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "overlapping bold and italic",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo ><bold+italic:charlie delta><italic: echo> foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   420,
+   404
+  ]
+ },
+ {
+  "group": "text",
+  "name": "bold and a link across a deletion",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha <bold:bravo > foxtrot) p(golf hotel india)",
+  "notes": [
+   "an open editor wrote a row only because it received some",
+   "in some orders, a person who only looks writes to the document"
+  ],
+  "orders": 27,
+  "rowChars": [
+   420,
+   284,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "both add an item after the same one",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) li(zulu) li(yankee) li(two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   260,
+   240
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing in an item somebody else indents",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >li(two zulu) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   84,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "both indent the same item",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >li(two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   84,
+   84
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing in a paragraph somebody else makes a list",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   92,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "both make the same paragraph a list",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   92,
+   92
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing in a list somebody else makes a checklist",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](one) [ ](two zulu) [ ](three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   240,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "both tick, different boxes",
+  "pass": true,
+  "problems": [],
+  "result": "[x](milk) [ ](eggs) [x](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   96
+  ]
+ },
+ {
+  "group": "text",
+  "name": "both tick the same box",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) [x](eggs) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   96
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing in an item somebody else ticks",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) [x](eggs zulu) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "ticking an item somebody else deletes",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   16
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing after the point where somebody else splits",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie) p( delta echo zulu foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   232,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "both split the same paragraph",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo) p( charlie delta) p( echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   232,
+   232
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing in a paragraph somebody else joins to the one before",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrotgolf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "typing in a paragraph somebody else makes a heading",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "both make the same paragraph a heading",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) h(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   96
+  ]
+ },
+ {
+  "group": "text",
+  "name": "three: overlapping deletions, bold and typing",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu  echo foxtrot) p(<bold:golf yankee hotel xray india>)",
+  "notes": [],
+  "orders": 792,
+  "rowChars": [
+   16,
+   40,
+   16,
+   364,
+   40,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "three: checklist, ticks, new items and typing",
+  "pass": true,
+  "problems": [],
+  "result": "[x](milk) [ ](eggs zulu) [ ](xray) [ ](yankee) [x](bread)",
+  "notes": [],
+  "orders": 792,
+  "rowChars": [
+   96,
+   256,
+   96,
+   260,
+   40,
+   96
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: typing before the point where somebody else splits",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu bravo charlie) p( delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   232,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: Enter at the end of a line somebody else types in",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot zulu) p() p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   32,
+   36
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: Enter at the start of a line somebody else types in",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p() p(golf hotel zulu india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   32,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: typing in the first line of a join",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo zulu charlie delta echo foxtrotgolf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   16,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: typing in a line somebody else moves up",
+  "pass": true,
+  "problems": [],
+  "result": "p(zulu golf hotel india) p(alpha bravo charlie delta echo foxtrot)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   352,
+   40
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: both move the same line up",
+  "pass": false,
+  "problems": [
+   "doubled: alpha (2 times)",
+   "doubled: bravo (2 times)",
+   "doubled: charlie (2 times)",
+   "doubled: delta (2 times)",
+   "doubled: echo (2 times)",
+   "doubled: foxtrot (2 times)",
+   "doubled: golf (2 times)",
+   "doubled: hotel (2 times)"
+  ],
+  "result": "p(golf hotel indiagolf hotel india) p(alpha bravo charlie delta echo foxtrot) p(alpha bravo charlie delta echo foxtrot)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   352,
+   352
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: both type in the same new document",
+  "pass": true,
+  "problems": [],
+  "result": "p(yankeezulu)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   32,
+   28
+  ]
+ },
+ {
+  "group": "text",
+  "name": "new: both type in the same empty line",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) p(golf hotel india) p(zuluyankee)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   236,
+   236
+  ]
+ },
+ {
+  "group": "text",
+  "name": "attributes: indent, and make it a checklist item",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >[ ](two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   84,
+   96
+  ]
+ },
+ {
+  "group": "text",
+  "name": "attributes: tick, and indent",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) >[x](eggs) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   84
+  ]
+ },
+ {
+  "group": "text",
+  "name": "attributes: tick, and make it plain text",
+  "pass": true,
+  "problems": [],
+  "result": "[ ](milk) p(eggs) [ ](bread)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   92
+  ]
+ },
+ {
+  "group": "text",
+  "name": "attributes: heading against list, same attribute",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie delta echo foxtrot) li(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   96,
+   92
+  ]
+ },
+ {
+  "group": "text",
+  "name": "attributes: indent once against twice, same attribute",
+  "pass": true,
+  "problems": [],
+  "result": "li(one) >li(two) li(three)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   84,
+   152
+  ]
+ },
+ {
+  "group": "enterInSteps",
+  "name": "typing after the point",
+  "pass": false,
+  "problems": [
+   "in the wrong place: echo,zulu are not in one line"
+  ],
+  "result": "p(alpha bravo charliezulu ) p( delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   172,
+   40
+  ]
+ },
+ {
+  "group": "enterInSteps",
+  "name": "typing before the point",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha zulu bravo charlie) p( delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   164,
+   40
+  ]
+ },
+ {
+  "group": "enterInSteps",
+  "name": "both split",
+  "pass": false,
+  "problems": [
+   "doubled: echo (2 times)",
+   "doubled: foxtrot (2 times)"
+  ],
+  "result": "p(alpha bravo) p( echo foxtrot) p( charlie delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   184,
+   164
+  ]
+ },
+ {
+  "group": "enterKeepingTail",
+  "name": "typing after the point",
+  "pass": true,
+  "problems": [],
+  "result": "p(alpha bravo charlie) p( delta echo zulu foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   164,
+   40
+  ]
+ },
+ {
+  "group": "enterKeepingTail",
+  "name": "typing before the point",
+  "pass": false,
+  "problems": [
+   "in the wrong place: alpha,zulu are not in one line"
+  ],
+  "result": "p(alpha bravo charlie) p(zulu  delta echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   164,
+   36
+  ]
+ },
+ {
+  "group": "enterKeepingTail",
+  "name": "both split",
+  "pass": false,
+  "problems": [
+   "doubled: alpha (2 times)",
+   "doubled: bravo (2 times)"
+  ],
+  "result": "p(alpha bravo charlie delta) p(alpha bravo) p( echo foxtrot) p(golf hotel india)",
+  "notes": [],
+  "orders": 8,
+  "rowChars": [
+   156,
+   172
   ]
  },
  {

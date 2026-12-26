@@ -5,6 +5,7 @@
   "description": "Throwaway proof: Tiptap co-edited through rows of Yjs updates. Not a workspace. Deleted in Task 19 of stage 2a.",
   "scripts": {
     "memory": "tsx src/memory.mjs",
+    "history": "tsx src/history.mjs",
     "stack": "./stack.sh"
   },
   "dependencies": {

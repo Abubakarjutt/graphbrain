@@ -4,7 +4,7 @@ What was tested before building, and what came out. Plan: [stage 2a](../plans/20
 
 ## Proof 1: co-edited rich text (2026-12-26)
 
-**Result: failed.** Everybody always ends with the same document. But when one person changes the structure of a block (indents a list item, makes a paragraph a list or a heading, splits or joins paragraphs) while another edits the same block, text can be lost or doubled. The task's rule is to stop here, and the design needs a decision.
+**Result: failed.** (Followed up in proof 1b below.) Everybody always ends with the same document. But when one person changes the structure of a block (indents a list item, makes a paragraph a list or a heading, splits or joins paragraphs) while another edits the same block, text can be lost or doubled. The task's rule is to stop here, and the design needs a decision.
 
 Compaction and refusal work as designed. So do typing, deletions inside a paragraph, formatting and ticking checkboxes.
 
@@ -84,7 +84,7 @@ Characters of base64 per row, for these short texts: a deletion inside a paragra
 
 Merged into one update: 9,823 bytes. A snapshot of the document (`encodeStateAsUpdate`): 2,195 bytes. "Row bytes" is `sum(pg_column_size(row))`; indexes, page overhead, PowerSync's own storage and the local copies are not in it. The row count changes a little from run to run.
 
-`Y.mergeUpdates` therefore saves the overhead of rows, but little of the data. Loading the rows into a `Y.Doc` and storing its snapshot would be about a quarter of that size. Whether a snapshot is as safe with late edits was not tested.
+`Y.mergeUpdates` therefore saves the overhead of rows, but little of the data. Loading the rows into a `Y.Doc` and storing its snapshot would be about a quarter of that size. Whether that is as safe with late edits was tested in proof 1b.
 
 ### Also seen
 
@@ -96,4 +96,129 @@ Merged into one update: 9,823 bytes. A snapshot of the document (`encodeStateAsU
 - Through PowerSync: more than two accounts, and the web and Electron clients (this was the Node client). "Offline" was a disconnected client, not a stopped server.
 - The real write API and permissions. Rows were inserted as the signed-in user under a row-level security policy made for the test, and the refusal was made up in the upload.
 - Compaction running at the same moment as an upload, and long descriptions.
-- Any way around the failures.
+- Any way around the failures (see proof 1b).
+
+## Proof 1b: flat lines and recoverable history (2026-12-26)
+
+After proof 1 the decision was to keep live co-editing, add version history, and test a flatter document.
+
+- **Flat lines, as asked: improved, but still fails.** Indenting, lists, checklists and headings no longer lose or double anything. Splitting a line, joining two and deleting across two lines still do.
+- **The same lines kept as one text: passes** every case of proof 1, those three included. This goes beyond what was asked, and needs a binding of our own instead of Tiptap's.
+- **History: passes** on every layout. Every word typed was found again in all cases, and in the random runs on flat and on one text, also when its author was offline and the description was compacted meanwhile. Lost words can be detected automatically.
+
+Code: `spikes/coedit/`, `npm run memory`, `npm run history` and `./stack.sh history`. Results: `results/memory.json`, `history.json` and `stack-history.json`. Same versions as proof 1. `results/stack.json` is from proof 1.
+
+### The layouts
+
+- **Nested:** proof 1's, as Tiptap comes.
+- **Flat:** a list of one node type, `line`, with `kind` (text, heading, bullet, number, check), `indent` and `checked`. It uses Tiptap's binding (`@tiptap/y-tiptap` 3.0.7). That binding does change attributes in place: `updateYFragment` calls `setAttribute` on the existing element when the node type is the same, and makes a new element only when it differs. The attributes must never be null, or it writes them again on every change.
+- **One text:** the editor is the same as in flat, but in Yjs the description is one `Y.Text`, and a line ends in a newline character that carries its attributes. Enter inserts one character, joining deletes one, and no text is copied. The binding is a prototype of about 110 lines in `src/client.mjs`.
+
+### The cases of proof 1
+
+"Moved" means nothing is lost, but the typed word is not in the line it was typed in. Every order of rows gave the same document, on every layout.
+
+| Case | Nested | Flat | One text |
+|---|---|---|---|
+| Overlapping deletions in a paragraph | passes | passes | passes |
+| The same deletion twice | passes | passes | passes |
+| Typing inside a range somebody deletes | passes | passes | passes |
+| Overlapping deletions across two paragraphs | **doubled** | **doubled** | passes |
+| Bold across a word somebody inserts | passes | passes | passes |
+| Overlapping bold and italic | passes | passes | passes |
+| Bold and a link across a deletion | passes | passes | passes |
+| Both add an item at the same place | passes | passes | passes |
+| Indent, against typing | **lost** | passes | passes |
+| Both indent the same item | **doubled** | passes | passes |
+| Paragraph to list, against typing | moved | passes | passes |
+| Both make the same paragraph a list | **doubled** | passes | passes |
+| List to checklist, against typing | **lost** | passes | passes |
+| Ticks: different boxes, the same box, against typing, against deleting the item (four cases) | pass | pass | pass |
+| Split, against typing behind it | moved | moved | passes |
+| Both split the same paragraph | **doubled** | **doubled** | passes |
+| Join, against typing in the second line | **lost** | **lost** | passes |
+| Paragraph to heading, against typing | moved | passes | passes |
+| Both make the same paragraph a heading | **doubled** | passes | passes |
+| Three people, two cases | pass | pass | pass |
+| **Lost or doubled, of 24** | **8** | **3** | **0** |
+| Moved | 3 | 1 | 0 |
+
+New cases:
+
+| Case | Nested | Flat | One text |
+|---|---|---|---|
+| Typing before the point where somebody splits | passes | passes | passes |
+| Enter at the end, or at the start, of a line somebody types in | pass | pass | pass |
+| Typing in the first line of a join | passes | passes | passes |
+| Typing in a line somebody moves up | moved | moved | passes, by luck: the word stays in the line but at its start |
+| Both move the same line up | **doubled** | **doubled** | **doubled** |
+| Both type in the same empty line, or in a new description | pass | pass | pass |
+
+Moving a line is a deletion and a new copy on all three, so dragging lines is not safe on any of them.
+
+**Attributes of one line** (flat and one text, the same outcome): two people changing different ones, such as indent and checklist, both get their change. For the same one, such as heading against list, one of the two wins and everybody sees the same.
+
+**Another way to split, on flat lines:** no editor command helps, because the binding never sees the command. It compares the document before and after. Tried: an empty line first and then the text (same failures), and writing to Yjs directly so that the text behind the cursor stays in its element (then typing before the point is moved instead, and two splits still double). One of the two halves always has to be copied. Enter at the end or start of a line copies nothing and is safe.
+
+### Random edits
+
+Three people make 60 random edits (typing, deleting a word, Enter, join, indent, kind, bold), with random syncing and compaction. 500 runs on flat and on one text, for each of three ways of compacting. The mix has far more splits and joins than real use, so the numbers compare layouts and are not an expected rate.
+
+| | Runs | Words lost | Doubled | Came back | Lost and not noticed |
+|---|---|---|---|---|---|
+| Flat | 493, and 7 ended in an exception | 912 | 1,809 | 1,118 | 0 |
+| One text | 500 | 0 | 0 | 0 | 0 |
+
+The runs are the same for each of the three ways of compacting, and so are these counts.
+
+"Came back" is a word somebody deleted that is still there. "Not noticed" is explained under History. In the flat runs with an exception, `@tiptap/y-tiptap` threw "Position … out of range" while restoring the cursor after receiving a row. Task 1b did not look for a way around it. Those runs were not counted further.
+
+### History
+
+**What to keep:** the deleted text. `Y.mergeUpdates` keeps it. So does loading the rows into a `Y.Doc` with `gc: false` and storing `encodeStateAsUpdate` of it, which is much smaller. A normal `Y.Doc` drops it, and history made from that misses words.
+
+The way that was tested through PowerSync, for each compaction:
+
+1. Take the server's history row and the rows that arrived since. Look for lost text in them, and set aside what is found.
+2. Store them as the new history row, with deleted text. It stays on the server.
+3. Give the devices one row without deleted text, and delete the rows it replaces.
+
+**Finding lost text automatically works.** When somebody's edit replaces a line by a copy, their row names every character they deleted. Text they had not seen yet disappears without being named. So: a character that is not in the document, and that no row says was deleted, is lost. It found every lost word in the cases and in all random runs. It also comes with the line it was typed in: for the join, `zulu` in "golf hotel zulu india". In some flat runs it also reported a word of which another copy is still in the text. It has to run before compaction, because the compacted row no longer shows the difference.
+
+It does not find doubled or moved text.
+
+**What the author saw** can be rebuilt exactly from the history row and a Yjs snapshot taken when they wrote (`Y.encodeSnapshot`, then `Y.createDocFromSnapshot`). This was checked for every row in every case and random run. A snapshot is all that a version in a version history needs.
+
+**Storage**, in base64 characters:
+
+| | One session of 1,000 keys, 334 rows | All deleted and typed again, four times, about 1,674 rows |
+|---|---|---|
+| | nested / flat / one text | nested / flat / one text |
+| All rows as they came | 18,464 / 19,264 / 29,008 | 94,512 / 98,196 / 147,432 |
+| Merged with `Y.mergeUpdates` | 13,100 / 13,892 / 23,572 | 65,672 / 69,344 / 118,256 |
+| History row, with deleted text | 2,928 / 3,724 / 5,780 | 10,396 / 14,072 / 21,052 |
+| Row for devices, without | 2,876 / 3,672 / 5,728 | 3,880 / 4,692 / 8,992 |
+| One version (last snapshot) | 176 / 176 / 176 | 184 / 188 / 192 |
+
+**What compaction may delete, and when:**
+
+- Rows can go as soon as they are in the history row. Nothing has to wait for people who are offline: their late rows gave the same document in every case, also on top of the row without deleted text.
+- The row made for devices must never be merged back into history. If it comes first, its gaps replace the text there (tested).
+- The rows must be loaded in one step (`Y.mergeUpdates`, then one `applyUpdate`). Loaded one by one, Yjs tidied up formatting in between, and in 3 of 1,200 random runs a word lost or changed its bold. In one step: none in 1,000.
+- Rows carry their author, the merged row does not. Keep a list of which Yjs client id belongs to whom, with the time.
+- After a retention period, the history row can be replaced by one without deleted text. What it had is then gone for good.
+
+**Showing it to a person** (a proposal, nothing was built): the lost words with their line, author and time, in the task's history and to the author, with a copy button, as for refused changes. Older versions open read-only from their snapshot.
+
+### Through PowerSync
+
+Two accounts on the test stack, flat and one text, three cases each: join against typing, list and indent against typing, both split. B was offline with unsent edits while A edited and the server compacted. Six of six behaved as in memory. On flat, the join lost B's word, and history found it with its line. This checks the history, so a doubled text on flat does not count as a failure there.
+
+### Not tested
+
+- The one-text binding is a prototype. Not tested: cursor and selection when somebody else's edit arrives, undo, composing input (accents, Chinese, emoji), paste, speed in long descriptions, code blocks, mentions. It compares whole texts, so two edits in distant places in one step count as one replaced range.
+- Its rows are larger than the others', because each newline carries attributes.
+- Code blocks as a kind of line, on either layout. The spec wants code.
+- Moving or dragging lines in a way that is safe.
+- History with refused rows in it, and with rows that wait for a missing one.
+- Real browsers, and everything else listed under proof 1.
