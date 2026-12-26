@@ -6,6 +6,7 @@
   "scripts": {
     "memory": "tsx src/memory.mjs",
     "history": "tsx src/history.mjs",
+    "browser": "tsx src/browser.mjs",
     "stack": "./stack.sh"
   },
   "dependencies": {

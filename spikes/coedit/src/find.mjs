@@ -64,7 +64,7 @@ export function lost(rows) {
     // The line it was typed in, as far as history still has it.
     const item = doc.store.clients.get(run.client)?.find((s) => s.id.clock <= run.clock && run.clock < s.id.clock + s.length)
     let line = ''
-    for (let i = item?.parent?._start; i; i = i.right) if (i.content instanceof Y.ContentString) line += i.content.str
+    for (let i = item?.parent?._start; i; i = i.right) if (i.content instanceof Y.ContentString) line += i.content.str; else if (i.content instanceof Y.ContentType) line += '\n'
     return { ...run, line: line || null }
   })
 }

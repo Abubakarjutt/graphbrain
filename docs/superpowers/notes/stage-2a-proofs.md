@@ -222,3 +222,89 @@ Two accounts on the test stack, flat and one text, three cases each: join agains
 - Moving or dragging lines in a way that is safe.
 - History with refused rows in it, and with rows that wait for a missing one.
 - Real browsers, and everything else listed under proof 1.
+
+## Proof 1c: the one-text binding in real browsers (2026-12-26)
+
+The user chose one text with our own binding, if it passes here. The fallback is flat lines with Tiptap's binding.
+
+**Result: passes, except for one case of undo.** If two people delete the same text without seeing each other and both undo it, it comes back twice. That is how Yjs's undo works: it happens in plain Yjs without an editor, and on the fallback too. Nothing was lost in any test. Real input methods, real Safari and Electron were not tested and need a person (list below).
+
+### How it was run
+
+`spikes/coedit/`, `npm run browser`: Playwright 1.62, headless Chromium 151 and WebKit 26.5, on a Mac. Each person has a page of their own, with real key presses and clicks. The test carries the rows between pages, also in the middle of what somebody is doing. After every test all copies must be the same, and in each page the editor, Yjs and the text shown must agree. Results: `results/browser.json`. 200 checks pass and 6 fail: three, in both browsers, all of them the undo case.
+
+### The questions
+
+| | Chromium | WebKit | What was tried |
+|---|---|---|---|
+| 1. Cursor and selection | pass | pass | 31 cases: remote typing, Enter, joins, deletions and lists before, in, at and behind the cursor or a selection (also backwards); a mouse selection under way; both typing at once; scrolling |
+| 2. Undo and redo | **1 case fails** | **1 case fails** | 17 tests: only one's own edits are undone, after remote edits in the same word, line or list; the selection comes back. Two tests, both of the case above, fail |
+| 3. Composing input | pass | **not shown** | Chromium's own composition interface: Chinese, Japanese and a dead key against six kinds of remote change, cancelling, over a selection, the accent menu, emoji. WebKit has no such interface; there only made-up events and emoji were tried, and pass |
+| 4. Paste | pass | pass | plain and several lines, a web page, Google Docs, GitHub and Tiptap markup, a table, an unsafe link, copying within the editor, both pasting at once |
+| 5. Code as a kind of line | pass | pass | Enter keeps the indent, Tab, paste as plain text, concurrent edits, no bold or links in code |
+| 6. Formatting and line edges | pass | pass | bold, italic, links, lists, clicking a checkbox, Enter, Backspace, Delete, Tab, a row from a newer app |
+| 7. Random edits, no undo | pass | pass | 100 runs, 6,000 edits each: nothing lost, doubled or back |
+| 7. Random edits with undo and redo | **fails** | **fails** | 100 runs each: nothing lost. In 9 and 12 runs, 27 and 23 characters were there twice, all brought back by two people |
+| 8. Speed | pass | pass | below |
+
+Paste used made-up paste events with the markup written by hand after those sources, not the system clipboard, so that the user's clipboard was left alone.
+
+### Proof 1 and history again
+
+- **Proof 1's cases: 24 of 24 pass** with the final binding, and so do 15 of the 17 newer ones. The two that fail are about moving a line: typing in a line somebody moves (the word stays behind; it passed by luck in proof 1b) and both moving the same line (doubled). Dragging lines is still not safe.
+- **History: passes.** 41 cases and 500 random runs for each of three ways of compacting: nothing lost, everything typed is found, and what each person saw can be rebuilt.
+- **Through PowerSync: 6 of 6** history cases on the test stack, three on each layout.
+
+### What had to change
+
+- **A line's end is a small `Y.Map` in the text, no longer a newline with attributes.** The prototype had a fault that proof 1b had no case for: one person ticks an item while another adds one behind it, and the new item is ticked too. Headings did the same. In Yjs, formatting also takes what is inserted right behind it. With a map this cannot happen.
+- **Enter at the end of a line** adds the new end behind the old one, so a tick or heading made meanwhile stays with its line.
+- **Remote changes wait while somebody composes,** and so do that person's own rows. Without the wait, 12 of 18 composing cases go wrong in Chromium ("nih你好" instead of "你好"). They arrive about 60 ms after the composition ends.
+- Edits are written step by step and remote ones applied from Yjs's delta. The prototype compared whole texts.
+- Half an emoji is never written: Yjs would break it.
+
+Row sizes, as in proof 1b, for 1,000 keys: rows 23,180 characters (prototype 29,008), history row 3,188 (5,780), row for devices 3,132 (5,728). After rewriting four times: 117,780, 9,456 and 4,336.
+
+### Speed
+
+Headless, on this Mac, in milliseconds, 95% of 100 are faster than this:
+
+| | Chromium, 1,000 lines | Chromium, 5,000 | WebKit, 1,000 | WebKit, 5,000 |
+|---|---|---|---|---|
+| Key to the next frame | 9.8 | 9.4 | 20 | 18 |
+| of that, the binding | 0.2 | 0.2 | 1 | 1 |
+| A remote letter, with layout | 0.5 | 1.8 | 1 | 4 |
+| Opening (once) | 14 | 39 | 8 | 21 |
+| Pasting 1,000 lines (once) | 47 | 53 | 47 | 87 |
+| Making every line a list (once) | 358 | 2,783 | 484 | 3,818 |
+
+WebKit rounds its clock to 1 ms. Opening and making a list were measured with the 1,000 pasted lines added. Making thousands of lines a list in one go is slow, because each line is a step of its own.
+
+### Size, and what is missing
+
+`src/binding.mjs` has 388 lines and `src/lines.mjs` (the line, its keys, checkbox and paste) 237. In TypeScript, with what is missing, expect 800 to 1,000 lines plus tests. We would maintain this ourselves.
+
+Missing:
+
+- **Mentions.** The spec has them in descriptions. They need a node inside a line, which the binding does not know yet: it assumes that a line holds only text.
+- Other people's cursors, if wanted.
+- List numbers, and code lines drawn as one block (styling; numbers need counting).
+- Heading levels: there is one, and pasted ones become it.
+- "- " or "1. " at the start of a line making a list, and a toolbar.
+- Copying out as real lists. Other apps get paragraphs. Word's lists come in as text.
+- Moving lines safely.
+- A limit on how long remote changes wait. Some Android keyboards compose all the time.
+- Splitting an item in the middle while somebody ticks it: the tick goes to the second half.
+- The undo case above. The history does not find doubled text.
+
+The app must send everything through `binding.receive`, and not send rows while `binding.waiting`. As in proof 1, a reader's editor can write a clean-up row after receiving; one without the right to edit must not send it.
+
+### What a person has to try
+
+A headless browser cannot show these. Two windows on one description, one of them typing all the time:
+
+- macOS in Safari, Chrome and the Electron app: Chinese and Japanese input with the candidate window, holding "e" for accents, dead keys, dictation, the emoji picker, autocorrect, spelling suggestions and text replacement.
+- The menu's Undo in Electron and Safari. (The event was only simulated.)
+- Real copy and paste from Google Docs, Word, Notion, a web page and VS Code, and dragging selected text.
+- iPhone and Android keyboards, if descriptions are to be edited there.
+- VoiceOver.

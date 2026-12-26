@@ -1,0 +1,2116 @@
+{
+ "results": [
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: typing before it in the line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: typing behind it in the line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: typing at the same place",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: typing in a line above",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: Enter in front of it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: Enter exactly there",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: Enter where its line starts",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: its line is joined to the one before",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: the text around it is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: its line is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: its line becomes a checklist item, indented",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "cursor: two distant changes in one row",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection: typing before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection, backwards: typing before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection: typing in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection, backwards: typing in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection: typing right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection, backwards: typing right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection: bold in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection, backwards: bold in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection: Enter in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection, backwards: Enter in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection: its start is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection, backwards: its start is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection: its lines become a list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selection, backwards: its lines become a list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "typing 40 letters while somebody types at the same place",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "both typing at the same time, not in turns",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "bold switched on, then a remote change, then typing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "selecting with the mouse while a remote change arrives",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "1 cursor",
+   "name": "what the person looks at does not move when 20 lines come in above",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "visibleAt": 697
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "typing, somebody types in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "typing, somebody types inside the word",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "a deletion, somebody types next to it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "Enter, somebody types in the second half",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "a join, somebody types in the second line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "a deletion over two lines, of different kinds",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "bold, somebody types in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "a list made, somebody ticks and types elsewhere",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "a paste of three lines is one step",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "only the last burst of typing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "nothing of one's own: undo changes nothing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "my text was deleted by somebody: undo and redo change nothing for them",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "somebody typed, unseen, in a range I deleted; then I undo",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "text": "alpha bravo charlie zulu delta"
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "the selection comes back with the text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "both delete the same word unseen, then both undo unseen",
+   "pass": false,
+   "problems": [
+    "charlie: 2, not 1"
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "both delete the same word unseen, then undo one after the other, seeing each other",
+   "pass": false,
+   "problems": [
+    "charlie: 2, not 1"
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "2 undo",
+   "name": "the undo of the menu bar (beforeinput historyUndo)",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Chinese (n, ni, nihao, 你好); remote: in another line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Chinese (n, ni, nihao, 你好); remote: before it in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Chinese (n, ni, nihao, 你好); remote: right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Chinese (n, ni, nihao, 你好); remote: Enter in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Chinese (n, ni, nihao, 你好); remote: the line becomes a checklist item",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Chinese (n, ni, nihao, 你好); remote: the word before it is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Japanese (か, かん, 漢字); remote: in another line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Japanese (か, かん, 漢字); remote: before it in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Japanese (か, かん, 漢字); remote: right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Japanese (か, かん, 漢字); remote: Enter in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Japanese (か, かん, 漢字); remote: the line becomes a checklist item",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "Japanese (か, かん, 漢字); remote: the word before it is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a dead key (´, é); remote: in another line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a dead key (´, é); remote: before it in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a dead key (´, é); remote: right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a dead key (´, é); remote: Enter in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a dead key (´, é); remote: the line becomes a checklist item",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a dead key (´, é); remote: the word before it is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Chinese (n, ni, nihao, 你好); remote: in another line",
+   "pass": true,
+   "expect": "only shows why they are held back",
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Chinese (n, ni, nihao, 你好); remote: before it in the same line",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<nih你好>\", not \"<你好>\"",
+    "leftovers: [\"ni\",\"nih\"], not []"
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Chinese (n, ni, nihao, 你好); remote: right behind it",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<nih你好>\", not \"<你好>\"",
+    "leftovers: [\"ni\",\"nih\"], not []"
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Chinese (n, ni, nihao, 你好); remote: Enter in the same line",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<nih你好>\", not \"<你好>\"",
+    "leftovers: [\"ni\",\"nih\"], not []"
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Chinese (n, ni, nihao, 你好); remote: the line becomes a checklist item",
+   "pass": true,
+   "expect": "only shows why they are held back",
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Chinese (n, ni, nihao, 你好); remote: the word before it is deleted",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<nih你好>\", not \"<你好>\"",
+    "leftovers: [\"ni\",\"nih\"], not []"
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Japanese (か, かん, 漢字); remote: in another line",
+   "pass": true,
+   "expect": "only shows why they are held back",
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Japanese (か, かん, 漢字); remote: before it in the same line",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<かn漢字>\", not \"<漢字>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Japanese (か, かん, 漢字); remote: right behind it",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<かn漢字>\", not \"<漢字>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Japanese (か, かん, 漢字); remote: Enter in the same line",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<かn漢字>\", not \"<漢字>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Japanese (か, かん, 漢字); remote: the line becomes a checklist item",
+   "pass": true,
+   "expect": "only shows why they are held back",
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "Japanese (か, かん, 漢字); remote: the word before it is deleted",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<かn漢字>\", not \"<漢字>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "a dead key (´, é); remote: in another line",
+   "pass": true,
+   "expect": "only shows why they are held back",
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "a dead key (´, é); remote: before it in the same line",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<´é>\", not \"<é>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "a dead key (´, é); remote: right behind it",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<´é>\", not \"<é>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "a dead key (´, é); remote: Enter in the same line",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<´é>\", not \"<é>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "a dead key (´, é); remote: the line becomes a checklist item",
+   "pass": true,
+   "expect": "only shows why they are held back",
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3x composing, without holding remote changes back",
+   "name": "a dead key (´, é); remote: the word before it is deleted",
+   "pass": false,
+   "expect": "only shows why they are held back",
+   "problems": [
+    "composed text: \"<´é>\", not \"<é>\""
+   ]
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a remote change at every step of the composition",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "cancelled composition",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "composing over a selection that spans two lines",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "composing in an empty line and in an empty description",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "text": "zulu|你好"
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "accent menu: the letter already typed is replaced (e, é)",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "a slow composition is one step of undo",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "emoji: insert, replace by one that shares half of it, families, remote changes between",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "line": "alpha😁 bravo🙂😃👨‍👩‍👧 charlie delta"
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "3 composing",
+   "name": "simulated events (not a real input method): remote changes wait and nothing doubles",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "plain text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "several lines of plain text, one of them empty, Windows line ends",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "several lines of plain text in a list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "formatted text in a line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "a web page: headings, nested lists, numbers, code, a quote",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "Google Docs: everything in a <b>, lists nested beside their item",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "GitHub: a checklist",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "another Tiptap editor: its own nested lists",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "a table, line breaks, a script and an unsafe link",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "copy in this editor and paste: kinds, ticks, indents and marks stay",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "pasting over a selection in which somebody types meanwhile",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "all": "alpha bravo  zulux\ny golf hotel\nindia juliet"
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "4 paste",
+   "name": "both paste a list at the same place, unseen",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "lines": [
+     "text|alpha bravo charlie delta",
+     "bullet|xone",
+     "bullet|xtwo",
+     "bullet|xthree",
+     "bullet|yone",
+     "bullet|ytwo",
+     "bullet|ythree",
+     "text|echo foxtrot golf hotel",
+     "text|india juliet"
+    ]
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "5 code",
+   "name": "typing, Enter keeps the indent, Tab, and nothing becomes bold or a link",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "5 code",
+   "name": "Enter in an empty code line leaves the code",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "5 code",
+   "name": "bold does nothing in code; making a line code takes its bold away",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "5 code",
+   "name": "paste of formatted text into code comes as plain lines, spaces kept",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "5 code",
+   "name": "both write in one block, one presses Enter where the other types",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "5 code",
+   "name": "one makes a line of the block text while the other types in it and below",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "5 code",
+   "name": "one makes a line code while the other makes a word in it bold",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "merged": "code|alpha <bold:bravo> charlie delta"
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "bold and italic with keys, somebody types in the word",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "one makes bold what the other makes bold and link",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "two different links on the same word: one wins",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "code and bold on the same word: both stay",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "typing **bold** and a web address",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "a web address that somebody else types is not written again by the reader",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "Enter: at the end, in the middle, at the start of an item",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "Enter at the start of a ticked item: the tick stays with its text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "Enter behind a heading gives text; Enter in an empty item leaves the list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "Backspace at the start: kind, then indent, then join",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "Backspace behind an empty line keeps this line what it is; Delete at the end joins",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "Backspace at the very start and Delete at the very end do nothing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "select all, delete, and type again, while somebody types",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "Tab and Shift-Tab on several lines, somebody types in one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "a click on the checkbox, while somebody types in the item and adds one behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "both press Enter at the end of the same item and type",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "6 formatting",
+   "name": "a row from a newer app: unknown kind, mark and attribute",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "7 random",
+   "name": "three people, real keys, random syncing",
+   "pass": true,
+   "detail": {
+    "runs": 100,
+    "edits": 6000,
+    "typed": 11226,
+    "lost": 0,
+    "doubled": 0,
+    "cameBack": 0,
+    "doubledByTwoUndos": 0,
+    "runsDoubled": []
+   },
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "7 random",
+   "name": "three people, real keys, random syncing, with undo and redo",
+   "pass": false,
+   "detail": {
+    "runs": 100,
+    "edits": 6000,
+    "typed": 10661,
+    "lost": 0,
+    "doubled": 0,
+    "cameBack": 0,
+    "doubledByTwoUndos": 27,
+    "runsDoubled": [
+     3,
+     17,
+     30,
+     43,
+     51,
+     55,
+     70,
+     93,
+     99
+    ]
+   },
+   "problems": []
+  },
+  {
+   "browser": "chromium",
+   "group": "8 speed",
+   "name": "10 lines",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "keyToFrame": {
+     "median": 7.7,
+     "p95": 9.2,
+     "max": 9.7,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.3,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 0.1,
+     "p95": 0.3,
+     "max": 1.9,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0.1,
+     "p95": 0.1,
+     "max": 0.1,
+     "n": 21
+    },
+    "paste1000Lines": 34,
+    "allLinesToList": 107,
+    "receiveBoth": 25,
+    "open": 10
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "8 speed",
+   "name": "1000 lines",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "keyToFrame": {
+     "median": 8,
+     "p95": 9.8,
+     "max": 11.3,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.3,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 0.4,
+     "p95": 0.5,
+     "max": 1.7,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0.1,
+     "p95": 0.1,
+     "max": 0.2,
+     "n": 21
+    },
+    "paste1000Lines": 47,
+    "allLinesToList": 358,
+    "receiveBoth": 69,
+    "open": 14
+   }
+  },
+  {
+   "browser": "chromium",
+   "group": "8 speed",
+   "name": "5000 lines",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "keyToFrame": {
+     "median": 8.1,
+     "p95": 9.4,
+     "max": 13.5,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.5,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 1.4,
+     "p95": 1.8,
+     "max": 2.7,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.2,
+     "n": 21
+    },
+    "paste1000Lines": 53,
+    "allLinesToList": 2783,
+    "receiveBoth": 541,
+    "open": 39
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: typing before it in the line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: typing behind it in the line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: typing at the same place",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: typing in a line above",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: Enter in front of it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: Enter exactly there",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: Enter where its line starts",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: its line is joined to the one before",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: the text around it is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: its line is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: its line becomes a checklist item, indented",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "cursor: two distant changes in one row",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection: typing before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection, backwards: typing before it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection: typing in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection, backwards: typing in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection: typing right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection, backwards: typing right behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection: bold in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection, backwards: bold in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection: Enter in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection, backwards: Enter in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection: its start is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection, backwards: its start is deleted",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection: its lines become a list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selection, backwards: its lines become a list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "typing 40 letters while somebody types at the same place",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "both typing at the same time, not in turns",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "bold switched on, then a remote change, then typing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "selecting with the mouse while a remote change arrives",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "1 cursor",
+   "name": "what the person looks at does not move when 20 lines come in above",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "visibleAt": 697
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "typing, somebody types in the same line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "typing, somebody types inside the word",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "a deletion, somebody types next to it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "Enter, somebody types in the second half",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "a join, somebody types in the second line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "a deletion over two lines, of different kinds",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "bold, somebody types in it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "a list made, somebody ticks and types elsewhere",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "a paste of three lines is one step",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "only the last burst of typing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "nothing of one's own: undo changes nothing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "my text was deleted by somebody: undo and redo change nothing for them",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "somebody typed, unseen, in a range I deleted; then I undo",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "text": "alpha bravo charlie zulu delta"
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "the selection comes back with the text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "both delete the same word unseen, then both undo unseen",
+   "pass": false,
+   "problems": [
+    "charlie: 2, not 1"
+   ]
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "both delete the same word unseen, then undo one after the other, seeing each other",
+   "pass": false,
+   "problems": [
+    "charlie: 2, not 1"
+   ]
+  },
+  {
+   "browser": "webkit",
+   "group": "2 undo",
+   "name": "the undo of the menu bar (beforeinput historyUndo)",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "3 composing",
+   "name": "emoji: insert, replace by one that shares half of it, families, remote changes between",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "line": "alpha😁 bravo🙂😃👨‍👩‍👧 charlie delta"
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "3 composing",
+   "name": "simulated events (not a real input method): remote changes wait and nothing doubles",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "plain text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "several lines of plain text, one of them empty, Windows line ends",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "several lines of plain text in a list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "formatted text in a line",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "a web page: headings, nested lists, numbers, code, a quote",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "Google Docs: everything in a <b>, lists nested beside their item",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "GitHub: a checklist",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "another Tiptap editor: its own nested lists",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "a table, line breaks, a script and an unsafe link",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "copy in this editor and paste: kinds, ticks, indents and marks stay",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "pasting over a selection in which somebody types meanwhile",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "all": "alpha bravo  zulux\ny golf hotel\nindia juliet"
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "4 paste",
+   "name": "both paste a list at the same place, unseen",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "lines": [
+     "text|alpha bravo charlie delta",
+     "bullet|yone",
+     "bullet|ytwo",
+     "bullet|ythree",
+     "bullet|xone",
+     "bullet|xtwo",
+     "bullet|xthree",
+     "text|echo foxtrot golf hotel",
+     "text|india juliet"
+    ]
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "5 code",
+   "name": "typing, Enter keeps the indent, Tab, and nothing becomes bold or a link",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "5 code",
+   "name": "Enter in an empty code line leaves the code",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "5 code",
+   "name": "bold does nothing in code; making a line code takes its bold away",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "5 code",
+   "name": "paste of formatted text into code comes as plain lines, spaces kept",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "5 code",
+   "name": "both write in one block, one presses Enter where the other types",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "5 code",
+   "name": "one makes a line of the block text while the other types in it and below",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "5 code",
+   "name": "one makes a line code while the other makes a word in it bold",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "merged": "code|alpha <bold:bravo> charlie delta"
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "bold and italic with keys, somebody types in the word",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "one makes bold what the other makes bold and link",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "two different links on the same word: one wins",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "code and bold on the same word: both stay",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "typing **bold** and a web address",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "a web address that somebody else types is not written again by the reader",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "Enter: at the end, in the middle, at the start of an item",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "Enter at the start of a ticked item: the tick stays with its text",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "Enter behind a heading gives text; Enter in an empty item leaves the list",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "Backspace at the start: kind, then indent, then join",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "Backspace behind an empty line keeps this line what it is; Delete at the end joins",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "Backspace at the very start and Delete at the very end do nothing",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "select all, delete, and type again, while somebody types",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "Tab and Shift-Tab on several lines, somebody types in one",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "a click on the checkbox, while somebody types in the item and adds one behind it",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "both press Enter at the end of the same item and type",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "6 formatting",
+   "name": "a row from a newer app: unknown kind, mark and attribute",
+   "pass": true,
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "7 random",
+   "name": "three people, real keys, random syncing",
+   "pass": true,
+   "detail": {
+    "runs": 100,
+    "edits": 6000,
+    "typed": 10967,
+    "lost": 0,
+    "doubled": 0,
+    "cameBack": 0,
+    "doubledByTwoUndos": 0,
+    "runsDoubled": []
+   },
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "7 random",
+   "name": "three people, real keys, random syncing, with undo and redo",
+   "pass": false,
+   "detail": {
+    "runs": 100,
+    "edits": 6000,
+    "typed": 10240,
+    "lost": 0,
+    "doubled": 0,
+    "cameBack": 0,
+    "doubledByTwoUndos": 23,
+    "runsDoubled": [
+     4,
+     5,
+     10,
+     13,
+     49,
+     57,
+     59,
+     61,
+     67,
+     88,
+     93,
+     99
+    ]
+   },
+   "problems": []
+  },
+  {
+   "browser": "webkit",
+   "group": "8 speed",
+   "name": "10 lines",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "keyToFrame": {
+     "median": 17,
+     "p95": 19,
+     "max": 24,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0,
+     "p95": 0,
+     "max": 1,
+     "n": 21
+    },
+    "paste1000Lines": 41,
+    "allLinesToList": 135,
+    "receiveBoth": 31,
+    "open": 6
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "8 speed",
+   "name": "1000 lines",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "keyToFrame": {
+     "median": 18,
+     "p95": 20,
+     "max": 20,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 1,
+     "p95": 1,
+     "max": 3,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 21
+    },
+    "paste1000Lines": 47,
+    "allLinesToList": 484,
+    "receiveBoth": 97,
+    "open": 8
+   }
+  },
+  {
+   "browser": "webkit",
+   "group": "8 speed",
+   "name": "5000 lines",
+   "pass": true,
+   "problems": [],
+   "detail": {
+    "keyToFrame": {
+     "median": 16,
+     "p95": 18,
+     "max": 20,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 3,
+     "p95": 4,
+     "max": 4,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 21
+    },
+    "paste1000Lines": 87,
+    "allLinesToList": 3818,
+    "receiveBoth": 751,
+    "open": 21
+   }
+  }
+ ],
+ "speed": {
+  "chromium": {
+   "10": {
+    "keyToFrame": {
+     "median": 7.7,
+     "p95": 9.2,
+     "max": 9.7,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.3,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 0.1,
+     "p95": 0.3,
+     "max": 1.9,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0.1,
+     "p95": 0.1,
+     "max": 0.1,
+     "n": 21
+    },
+    "paste1000Lines": 34,
+    "allLinesToList": 107,
+    "receiveBoth": 25,
+    "open": 10
+   },
+   "1000": {
+    "keyToFrame": {
+     "median": 8,
+     "p95": 9.8,
+     "max": 11.3,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.3,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 0.4,
+     "p95": 0.5,
+     "max": 1.7,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0.1,
+     "p95": 0.1,
+     "max": 0.2,
+     "n": 21
+    },
+    "paste1000Lines": 47,
+    "allLinesToList": 358,
+    "receiveBoth": 69,
+    "open": 14
+   },
+   "5000": {
+    "keyToFrame": {
+     "median": 8.1,
+     "p95": 9.4,
+     "max": 13.5,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.5,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 1.4,
+     "p95": 1.8,
+     "max": 2.7,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0.1,
+     "p95": 0.2,
+     "max": 0.2,
+     "n": 21
+    },
+    "paste1000Lines": 53,
+    "allLinesToList": 2783,
+    "receiveBoth": 541,
+    "open": 39
+   }
+  },
+  "chromium version": "151.0.7922.34",
+  "webkit": {
+   "10": {
+    "keyToFrame": {
+     "median": 17,
+     "p95": 19,
+     "max": 24,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0,
+     "p95": 0,
+     "max": 1,
+     "n": 21
+    },
+    "paste1000Lines": 41,
+    "allLinesToList": 135,
+    "receiveBoth": 31,
+    "open": 6
+   },
+   "1000": {
+    "keyToFrame": {
+     "median": 18,
+     "p95": 20,
+     "max": 20,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 1,
+     "p95": 1,
+     "max": 3,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 21
+    },
+    "paste1000Lines": 47,
+    "allLinesToList": 484,
+    "receiveBoth": 97,
+    "open": 8
+   },
+   "5000": {
+    "keyToFrame": {
+     "median": 16,
+     "p95": 18,
+     "max": 20,
+     "n": 100
+    },
+    "bindingPerKey": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 100
+    },
+    "remoteLetter": {
+     "median": 3,
+     "p95": 4,
+     "max": 4,
+     "n": 100
+    },
+    "bindingPerEnter": {
+     "median": 0,
+     "p95": 1,
+     "max": 1,
+     "n": 21
+    },
+    "paste1000Lines": 87,
+    "allLinesToList": 3818,
+    "receiveBoth": 751,
+    "open": 21
+   }
+  },
+  "webkit version": "26.5"
+ }
+}

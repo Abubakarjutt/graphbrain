@@ -12,14 +12,12 @@ for (const proto of [window.Range.prototype, window.Element.prototype]) {
 }
 window.document.elementFromPoint = () => null
 
-const { Editor, Extension, Node } = await import('@tiptap/core')
+const { Editor, Node } = await import('@tiptap/core')
 const { default: StarterKit } = await import('@tiptap/starter-kit')
 const { default: Collaboration } = await import('@tiptap/extension-collaboration')
 const { default: TaskList } = await import('@tiptap/extension-task-list')
 const { default: TaskItem } = await import('@tiptap/extension-task-item')
 const Y = await import('yjs')
-
-const { simpleDiff } = await import('lib0/diff')
 
 export const BATCH_MS = 500
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -254,93 +252,25 @@ export class FlatClient extends Client {
   text() { return this.editor.state.doc.content.content.map((line) => line.textContent).join('\n') }
   shape() {
     return this.editor.getJSON().content.map(({ attrs, content = [] }) => {
-      const mark = { text: 'p', heading: 'h', bullet: 'li', number: 'no', check: attrs.checked ? '[x]' : '[ ]' }[attrs.kind]
+      const mark = { text: 'p', heading: 'h', bullet: 'li', number: 'no', check: attrs.checked ? '[x]' : '[ ]', code: 'code' }[attrs.kind]
       return `${'>'.repeat(attrs.indent)}${mark}(${content.map(shapeOf).join('')})`
     }).join(' ')
   }
 }
 
-// --- the same lines as one text ---------------------------------------------
-// A line ends in a newline that carries the line's attributes, so Enter inserts one character and
-// joining deletes one. No text is ever copied. A small binding of our own, enough for these cases.
-const isLineKey = (key) => key in LINE
-const pick = (attrs, newline) =>
-  Object.fromEntries(Object.entries(attrs).filter(([key, value]) => isLineKey(key) === newline && value !== null).sort(([a], [b]) => (a < b ? -1 : 1)))
-/** Every character with the attributes that mean something on it. */
-function charsOfText(ytext) {
-  return ytext.toDelta().flatMap(({ insert, attributes = {} }) => insert.split('').map((ch) => ({ ch, attrs: pick(attributes, ch === '\n') })))
-}
-function charsOfDoc(doc) {
-  const out = []
-  doc.forEach((line) => {
-    line.forEach((node) => {
-      const attrs = Object.fromEntries(node.marks.map((m) => [m.type.name, m.attrs]))
-      for (const ch of node.text.split('')) out.push({ ch, attrs: pick(attrs, false) })
-    })
-    out.push({ ch: '\n', attrs: pick(line.attrs, true) })
-  })
-  return out
-}
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+// --- the same lines as one text, with the binding of binding.mjs and the keys of lines.mjs --------
+const { CoEditing, LineBinding } = await import('./binding.mjs')
+const { lineExtensions } = await import('./lines.mjs')
 
 export class TextClient extends FlatClient {
   static layout = 'text'
   extensions() {
-    const client = this
-    return [...flatExtensions, Extension.create({
-      name: 'lineText',
-      onCreate() { client.#draw(this.editor) },
-      onTransaction({ transaction }) { if (transaction.docChanged && !transaction.getMeta('row')) client.#write(transaction.doc) },
-    })]
+    this.binding = new LineBinding(this.doc.getText('lines'))
+    return [...lineExtensions, CoEditing.configure({ binding: this.binding })]
   }
-  constructor(...args) {
-    super(...args)
-    this.ytext.observe((_, tr) => { if (tr.origin !== 'editor') this.#draw(this.editor) })
-  }
-  get ytext() { return this.doc.getText('lines') }
-
-  #write(pmDoc) {
-    const [old, now] = [charsOfText(this.ytext), charsOfDoc(pmDoc)]
-    const string = (chars) => chars.map((c) => c.ch).join('')
-    const { index, remove, insert } = simpleDiff(string(old), string(now))
-    this.doc.transact(() => {
-      this.ytext.delete(index, remove)
-      // In runs of the same attributes, so that a word stays in one piece.
-      for (let i = 0, end; i < insert.length; i = end) {
-        for (end = i + 1; end < insert.length && same(now[index + end].attrs, now[index + i].attrs); end++);
-        this.ytext.insert(index + i, insert.slice(i, end), now[index + i].attrs)
-      }
-      old.splice(index, remove, ...now.slice(index, index + insert.length))
-      now.forEach(({ attrs }, i) => {
-        if (same(attrs, old[i].attrs)) return
-        const gone = Object.keys(old[i].attrs).filter((key) => !(key in attrs)).map((key) => [key, null])
-        const changed = Object.entries(attrs).filter(([key, value]) => !same(value, old[i].attrs[key]))
-        this.ytext.format(i, 1, Object.fromEntries([...gone, ...changed]))
-      })
-    }, 'editor')
-  }
-
-  #draw(editor) {
-    const { schema, doc } = editor.state
-    const lines = []
-    let run = []
-    const end = (attrs) => {
-      lines.push(schema.nodes.line.create({ ...LINE, ...attrs }, run))
-      run = []
-    }
-    for (const { ch, attrs } of charsOfText(this.ytext)) {
-      if (ch === '\n') end(attrs)
-      else run.push(schema.text(ch, Object.entries(attrs).map(([name, a]) => schema.marks[name].create(a))))
-    }
-    if (run.length || !lines.length) end({})
-    const next = schema.nodes.doc.create(null, lines.map((line) => schema.nodes.line.create(line.attrs, schema.nodes.line.create(null, line.content).content)))
-    const from = doc.content.findDiffStart(next.content)
-    if (from === null) return
-    let { a, b } = doc.content.findDiffEnd(next.content)
-    const overlap = from - Math.min(a, b)
-    if (overlap > 0) { a += overlap; b += overlap }
-    editor.view.dispatch(editor.state.tr.replace(from, a, next.slice(from, b)).setMeta('row', true))
-  }
+  receive(row) { this.binding ? this.binding.receive(decode(row), 'row') : super.receive(row) }
+  enter(word) { this.caretAfter(word).splitLine() }
+  enterBefore(word) { this.caretBefore(word).splitLine() }
 }
 
 const SHORT = { paragraph: 'p', heading: 'h', bulletList: 'ul', orderedList: 'ol', listItem: 'li', taskList: 'tasks', codeBlock: 'code' }

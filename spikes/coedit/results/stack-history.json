@@ -27,7 +27,7 @@
    "name": "flat: both split the same paragraph, compacted meanwhile",
    "pass": true,
    "detail": {
-    "document": "p(alpha bravo) p( echo foxtrot) p( charlie delta echo foxtrot) p(golf hotel india)",
+    "document": "p(alpha bravo) p( charlie delta echo foxtrot) p( echo foxtrot) p(golf hotel india)",
     "found": [],
     "doubled": [
      "echo",

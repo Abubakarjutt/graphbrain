@@ -229,8 +229,10 @@ async function reading() {
     }
 }
 
-for (const Layout of [Client, FlatClient, TextClient])
+const ONLY = process.env.ONLY // one layout, without writing results
+for (const Layout of [Client, FlatClient, TextClient].filter((l) => !ONLY || l.layout === ONLY))
   for (const s of scenarios) if (!s.flat || Layout !== Client) await run(Layout, s)
+if (ONLY) process.exit(results.some((r) => !r.pass) ? 1 : 0)
 // Other ways to perform Enter, on flat lines.
 const plain = PLAIN.flatMap((line) => line.text.split(' '))
 for (const how of ['enterInSteps', 'enterKeepingTail'])

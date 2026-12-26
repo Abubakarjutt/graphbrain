@@ -366,6 +366,15 @@
    "drop": []
   },
   {
+   "layout": "nested",
+   "name": "new: ticking a box while somebody adds an item after it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
    "layout": "flat",
    "name": "overlapping deletions",
    "reallyLost": [],
@@ -710,6 +719,44 @@
   },
   {
    "layout": "flat",
+   "name": "new: ticking a box while somebody adds an item after it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "new: heading while somebody presses Enter at its end and types",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
+   "name": "new: typing in code where somebody splits the line",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
+  },
+  {
+   "layout": "flat",
+   "name": "new: making a line code while somebody types and makes bold in it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "flat",
    "name": "attributes: indent, and make it a checklist item",
    "reallyLost": [],
    "merge": [],
@@ -863,7 +910,9 @@
    "merge": [],
    "lost": [],
    "keep": [],
-   "drop": []
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
   },
   {
    "layout": "text",
@@ -881,7 +930,9 @@
    "merge": [],
    "lost": [],
    "keep": [],
-   "drop": []
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
   },
   {
    "layout": "text",
@@ -910,7 +961,9 @@
    "merge": [],
    "lost": [],
    "keep": [],
-   "drop": []
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
   },
   {
    "layout": "text",
@@ -978,7 +1031,9 @@
    "merge": [],
    "lost": [],
    "keep": [],
-   "drop": []
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
   },
   {
    "layout": "text",
@@ -999,7 +1054,9 @@
    "merge": [],
    "lost": [],
    "keep": [],
-   "drop": []
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
   },
   {
    "layout": "text",
@@ -1079,6 +1136,42 @@
   },
   {
    "layout": "text",
+   "name": "new: ticking a box while somebody adds an item after it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: heading while somebody presses Enter at its end and types",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: typing in code where somebody splits the line",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
+   "name": "new: making a line code while somebody types and makes bold in it",
+   "reallyLost": [],
+   "merge": [],
+   "lost": [],
+   "keep": [],
+   "drop": []
+  },
+  {
+   "layout": "text",
    "name": "attributes: indent, and make it a checklist item",
    "reallyLost": [],
    "merge": [],
@@ -1115,7 +1208,9 @@
    "merge": [],
    "lost": [],
    "keep": [],
-   "drop": []
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
   },
   {
    "layout": "text",
@@ -1124,7 +1219,9 @@
    "merge": [],
    "lost": [],
    "keep": [],
-   "drop": []
+   "drop": [
+    "what a person saw cannot be rebuilt"
+   ]
   }
  ],
  "random": [
@@ -1172,7 +1269,7 @@
    "how": "merge",
    "runs": 500,
    "exceptions": 0,
-   "views": 16971,
+   "views": 17370,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1185,7 +1282,7 @@
    "how": "keep",
    "runs": 500,
    "exceptions": 0,
-   "views": 16971,
+   "views": 17370,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1198,7 +1295,7 @@
    "how": "two",
    "runs": 500,
    "exceptions": 0,
-   "views": 16971,
+   "views": 17370,
    "lost": 0,
    "doubled": 0,
    "undeleted": 0,
@@ -1404,23 +1501,23 @@
   "text": {
    "once": {
     "rows": 335,
-    "rowChars": 29008,
-    "merge": 23572,
-    "keep": 5780,
-    "drop": 5728,
-    "kept": 5780,
-    "snapshotForEveryRow": 32240,
-    "lastSnapshot": 176
+    "rowChars": 23180,
+    "merge": 18860,
+    "keep": 3188,
+    "drop": 3132,
+    "kept": 3188,
+    "snapshotForEveryRow": 30952,
+    "lastSnapshot": 172
    },
    "rewritten": {
     "rows": 1675,
-    "rowChars": 147432,
-    "merge": 118256,
-    "keep": 21052,
-    "drop": 8992,
-    "kept": 21052,
-    "snapshotForEveryRow": 182640,
-    "lastSnapshot": 192
+    "rowChars": 117780,
+    "merge": 94788,
+    "keep": 9456,
+    "drop": 4336,
+    "kept": 9456,
+    "snapshotForEveryRow": 170632,
+    "lastSnapshot": 184
    }
   }
  },

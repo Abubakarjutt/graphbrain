@@ -3,6 +3,7 @@
 // words that must end up in one line, `ticked` and `attrs` what must be true of a line.
 const lines = (kind, ...texts) => texts.map((text) => ({ kind, text }))
 export const PLAIN = lines('text', 'alpha bravo charlie delta echo foxtrot', 'golf hotel india')
+export const CODE = PLAIN.map((line) => ({ ...line, kind: 'code' }))
 export const LIST = lines('bullet', 'one', 'two', 'three')
 export const TASKS = lines('check', 'milk', 'eggs', 'bread')
 
@@ -89,6 +90,20 @@ export const scenarios = [
 
   { name: 'new: both type in the same empty line', seed: [...PLAIN, { text: '' }],
     edits: { A: [(c) => c.type(c.editor.state.doc.content.size - 1, 'yankee')], B: [(c) => c.type(c.editor.state.doc.content.size - 1, 'zulu')] }, once: [...plain, 'yankee', 'zulu'] },
+
+  // --- new in Task 1c: Enter or a join next to what somebody does to the whole line
+  { name: 'new: ticking a box while somebody adds an item after it', seed: TASKS,
+    edits: { A: [(c) => c.tick('eggs')], B: [(c) => c.addItem('eggs', 'zulu')] }, once: [...tasks, 'zulu'],
+    attrs: { eggs: { checked: true }, zulu: { checked: false } } },
+  { name: 'new: heading while somebody presses Enter at its end and types', seed: PLAIN, flat: true,
+    edits: { A: [(c) => c.toHeading('hotel')], B: [(c) => c.addItem('india', 'zulu')] }, once: [...plain, 'zulu'],
+    attrs: { hotel: { kind: 'heading' }, zulu: { kind: 'text' } } },
+  { name: 'new: typing in code where somebody splits the line', seed: CODE, flat: true,
+    edits: { A: [(c) => c.enter('bravo')], B: [typing('charlie', ' zulu')] }, once: [...plain, 'zulu'], together: ['charlie', 'zulu'],
+    attrs: { alpha: { kind: 'code' }, charlie: { kind: 'code' }, golf: { kind: 'code' } } },
+  { name: 'new: making a line code while somebody types and makes bold in it', seed: PLAIN, flat: true,
+    edits: { A: [(c) => c.setAttrs('hotel', () => ({ kind: 'code' }))], B: [typing('hotel', ' zulu'), (c) => c.select('golf').toggleBold()] },
+    once: [...plain, 'zulu'], together: ['hotel', 'zulu'], attrs: { hotel: { kind: 'code' } } },
 
   // --- attributes of one line; the nested layout has no such attributes
   { name: 'attributes: indent, and make it a checklist item', flat: true, seed: LIST,
