@@ -1,5 +1,7 @@
 # Stage 1 proofs
 
+The code of the proofs was in `spikes/`, which was deleted when stage 1 was finished. It is in git: `git show 015ee7b:spikes/powersync/scripts/prove.mjs`, or `git checkout 015ee7b -- spikes` for all of it. What became of it is tested in `apps/*/e2e` and `apps/server/test`, see "Acceptance" at the end.
+
 ## Proof 1 and 2: PowerSync in Electron and browsers (2026-12-25)
 
 **Result: every automated case passed. Two parts of the gate are still open: real Safari has not been tested, and as an installed app only Chrome has been tested.**
@@ -45,7 +47,7 @@ Playwright's WebKit is a WebKit build, not Safari. Its pass is a good sign, not 
 | Playwright WebKit (not Safari) | Pass | Pass | Pass |
 | Safari | **Not tested** | **Not tested** | **Not tested** |
 
-Browser rows cover every case except 5. The browsers were also run at the plain address, with no VFS named, as an installed app opens: WebKit chose `OPFSCoopSyncVFS`, the others `auto`, and all passed. Output from the last full run is in `spikes/powersync/results/`.
+Browser rows cover every case except 5. The browsers were also run at the plain address, with no VFS named, as an installed app opens: WebKit chose `OPFSCoopSyncVFS`, the others `auto`, and all passed. Output from the last full run is in `spikes/powersync/results/` at commit 015ee7b.
 
 - **Control:** the same script with `InMemoryVFS` in Chromium must fail cases 3, 4 and 6, and does.
 - **WebKit reloads:** 100 offline reloads passed with both `auto` and `OPFSCoopSyncVFS`. This targets a [known Safari bug](https://bugs.webkit.org/show_bug.cgi?id=316904) in which the database can fail to open after a reload.
@@ -55,7 +57,7 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 | Browser | Result |
 |---|---|
 | Google Chrome | **Pass.** Installed, then opened in its own window with the backend and web server stopped. Rows written before and after opening survived 10 reloads and a second restart, then synced both ways |
-| Safari (Dock app) | **Open.** Playwright cannot drive Safari or its Dock apps, so this needs the hand check below |
+| Safari (Dock app) | **Open.** Playwright cannot drive Safari or its Dock apps, so this needs the hand check below, with the real client |
 | Firefox | **Not possible on a Mac without an extension**, according to [MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Installing). Tested in a tab only |
 
 ### VFS choice
@@ -114,41 +116,52 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 
 ### To check by hand: Safari
 
-This takes about 10 minutes on a Mac with macOS 14 or later. Do the setup in "Run it again" first, up to and including `npx vite build`. Then open Terminal in the `spikes/powersync` folder.
+**Open: nobody has done this yet.** It takes about 15 minutes on a Mac with macOS 14 or later. It uses the real client and only the test stack, so no real data is involved.
 
 **Set up**
 
-1. In Terminal, run `node scripts/serve.mjs`. Leave this window open. It is the web server.
-2. In Safari, open `http://localhost:4173`. "Storage" should say `OPFSCoopSyncVFS`.
-3. Choose File > Add to Dock, then Add. Close the Safari window.
-4. Open the new app from the Dock. "Storage" should again say `OPFSCoopSyncVFS`.
-5. Press **Sign in**. Leave the email and password as they are; this creates the test account. Wait until the page says "Sync service: connected" and "Saved for offline use: yes". Do this in the Dock app even if you signed in from Safari, because the two do not share storage.
+1. Start Docker Desktop. In Terminal, go to the folder of this repository and run:
+
+   ```sh
+   npm install
+   npm run stack:start -w @graphbrain/server
+   cp -n apps/server/.env.example apps/server/.env
+   cp -n apps/client/.env.example apps/client/.env
+   npm run build -w @graphbrain/client
+   ```
+
+   `cp -n` keeps a file that is already there. If you had one, check that its addresses are the test stack's (ports 553xx) before the build.
+2. In the same folder, run each of these in a Terminal window of its own and leave both open:
+
+   ```sh
+   npm run dev -w @graphbrain/server
+   npm run preview -w @graphbrain/client
+   ```
+
+3. In Safari, open `http://localhost:5173`. Choose **Create an account**, with any name, an address such as `hand-check@example.com` and a password that you can type again. Create a company with any name. **Pass:** the badge at the bottom left says "Synced".
+4. Choose File > Add to Dock, then Add. Close the Safari window and open the new app from the Dock. Sign in there: it does not share storage with Safari. Wait for "Synced".
 
 **Go offline**
 
-6. In the Terminal window running the web server, press Control-C. Then run:
-   `docker stop graphbrain-powersync-powersync-1 supabase_kong_graphbrain`
-7. In the Dock app, wait for "Sync service: not connected". Type `offline row` and press **Add row**. "Rows waiting to upload" should say 1.
-8. Quit the app with Command-Q and open it again from the Dock. **Pass:** the page opens, says "ready", and shows `offline row` with 1 row waiting.
-9. Reload with Command-R 20 times. **Pass:** it says "ready" and shows the row every time. **Fail:** any "failed" message or a missing row. Write down the message.
+5. Press Control-C in both windows from step 2. Then run:
+   `docker stop graphbrain-test-powersync-powersync-1 supabase_kong_graphbrain-test`
+6. **Pass:** within a minute the badge says "Offline". Open Departments, press **New department**, call it `Made offline` and create it. The badge should say "Offline, 1 to upload".
+7. Quit the app with Command-Q and open it again from the Dock. **Pass:** it opens, and Departments shows `Made offline`. The badge says "Offline, 1 to upload" again.
+8. Stay on Departments and reload with Command-R 20 times. **Pass:** `Made offline` is there every time. **Fail:** a message that data did not open, a sign-in page, or a missing row. Write down the message.
 
 **Go back online**
 
-10. In Terminal, run:
-    `docker start graphbrain-powersync-powersync-1 supabase_kong_graphbrain`
-    then `node scripts/serve.mjs`.
-11. Within a minute the page should say "connected" and 0 rows waiting. In a second Terminal window, run:
-    `docker exec supabase_db_graphbrain psql -U postgres -c "select body from spike_items"`
-    **Pass:** the list includes `offline row`.
-12. Run:
-    `docker exec supabase_db_graphbrain psql -U postgres -c "insert into spike_items select gen_random_uuid(), id, 'from postgres' from auth.users where email = 'hand-check@example.com'"`
-    **Pass:** `from postgres` appears in the app without a reload.
+9. Run `docker start graphbrain-test-powersync-powersync-1 supabase_kong_graphbrain-test`, and then the two commands of step 2 again. **Pass:** within a minute the badge says "Synced".
+10. In Chrome, open `http://localhost:5173` and sign in with the same address and password. **Pass:** Departments shows `Made offline`. Rename it there. **Pass:** the Dock app shows the new name without a reload.
 
-To try the other storage, choose `auto` under "Storage" in the Dock app while online. The page reopens with an empty database and fetches the rows again. Repeat from step 6. A failure with `auto` alone would not block the plan, since `OPFSCoopSyncVFS` is the choice for Safari.
+**Also worth a pass**
 
-Steps 5 to 12 were rehearsed with the same buttons in Playwright's WebKit, in a tab and without the 20 reloads. Finish within an hour of signing in, as the sign-in token then expires.
+- Steps 3 and 5 to 10 in a normal Firefox release, in a tab. Quit and open Firefox in step 7.
+- An invitation: invite `second@example.com` in the Dock app, read the email at `http://127.0.0.1:55324` and open its link in Chrome after signing out there.
 
-Also worth one pass, in a tab, in a normal Firefox release.
+Press Control-C in both windows when you are done, and remove the app from the Dock. `npm run stack:stop -w @graphbrain/server` stops the test stack and deletes its data.
+
+Everything but Safari itself, the Dock and the Firefox part was rehearsed on 2026-12-26 with these commands: steps 3 and 5 to 10 in Playwright's WebKit, in a tab, with 20 reloads.
 
 ### Not covered
 
@@ -156,23 +169,6 @@ Also worth one pass, in a tab, in a normal Firefox release.
 - A signed Electron build, Windows or Linux. A packaged, unsigned one (`asar`) is now tested in `apps/desktop/e2e`.
 - Several windows or tabs writing at once, and starting offline after the sign-in token has expired. Both are now tested in `apps/client/e2e` (Playwright's Chromium and WebKit).
 - Browsers clearing stored data, large databases, and conflicting edits.
-
-### Run it again
-
-```sh
-supabase start
-docker exec -i supabase_db_graphbrain psql -U postgres -d postgres < spikes/powersync/setup.sql
-docker compose -f infra/powersync/docker-compose.yml up -d
-cd spikes/powersync
-npm install && npx playwright install chromium firefox webkit
-cp .env.example .env      # then add the publishable key from `supabase status`
-npx vite build
-./scripts/all.sh     # everything, about 5 minutes; opens Electron and Chrome windows
-```
-
-`all.sh` saves its output in `results/` and exits with an error if any run fails. For one run: `node scripts/prove.mjs electron auto`, or `node scripts/install-chrome.mjs`. These scripts empty the `spike_items` table, so do not run them during a hand check.
-
-`setup.sql` is applied directly to the local database and is not a migration. `supabase db reset` removes the table, so run it again afterwards.
 
 ## Proof 3: offline text merging with Yjs (2026-12-25)
 
@@ -203,8 +199,6 @@ Prose typed at the end of the text, every 20th key a backspace (900 characters l
 - All rows merged into one update: 9,531 bytes. A snapshot of the document (`encodeStateAsUpdate`): 1,946 bytes.
 - "Row bytes" is `sum(pg_column_size(row))`. Indexes, page overhead, PowerSync's bucket storage and the client's local copy come on top and were not measured.
 - **For stage 2:** batch, and compact. Each row costs about 80 bytes beyond its data. Keep one `Y.Doc` per open page, and flush the batch when the page is hidden or closed (the spike does not).
-
-Run it: `node scripts/size.mjs 5` (about 4 minutes) or `10`. Re-apply `setup.sql` and restart the PowerSync container after pulling these changes.
 
 ## Proof 4: PowerSync licence (read 2026-12-25)
 

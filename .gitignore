@@ -60,3 +60,6 @@ test-results/
 # electron desktop build output
 /electron/dist
 /release
+
+# Left over from the proofs of stage 1: settings, packages and profiles that git never had
+/spikes/
