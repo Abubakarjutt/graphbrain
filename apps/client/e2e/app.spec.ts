@@ -1,32 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { test } from './fixtures'
-import { APP_URL, createAdmin, createdIds, MAIL_URL, sql, STACK } from './stack'
+import { APP_URL, createAdmin, STACK } from './stack'
+import { linkTo, newEmail, remember } from './steps'
 
 test.use({ baseURL: APP_URL })
 
 const PASSWORD = 'correct horse battery'
-const newEmail = () => `client-${randomUUID()}@example.com`
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
 const badge = (page: Page) => page.getByRole('navigation').locator('.sync')
-
-/** Accounts made on the screens, for the clean-up of `context`. */
-async function remember(email: string) {
-  const [user] = await sql`select id from auth.users where email = ${email}`
-  createdIds.push(user!.id as string)
-}
-
-/** The first link in the newest email to that address. */
-async function linkTo(email: string): Promise<string> {
-  let link: string | undefined
-  await expect(async () => {
-    const found = await (await fetch(`${MAIL_URL}/api/v1/search?query=to:${email}`)).json()
-    const mail = await (await fetch(`${MAIL_URL}/api/v1/message/${found.messages[0].ID}`)).json()
-    link = /https?:\/\/[^\s)]+/.exec(mail.Text)?.[0]
-    expect(link).toBeTruthy()
-  }).toPass()
-  return link!
-}
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email)

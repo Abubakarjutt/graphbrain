@@ -1,8 +1,9 @@
 import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, type ElectronApplication, type Page } from '@playwright/test'
-import { addPeople, createAdmin, MAIL_URL, sql, type Person } from '../../client/e2e/stack'
-import { test } from './mac'
+import { expect, type Page } from '@playwright/test'
+import { addPeople, createAdmin, sql, type Person } from '../../client/e2e/stack'
+import { linkTo } from '../../client/e2e/steps'
+import { openLink, test } from './mac'
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
 const badge = (page: Page) => page.getByRole('navigation').locator('.sync')
@@ -14,10 +15,6 @@ async function signIn(page: Page, { email, password }: Person) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(badge(page)).toHaveText('Synced')
 }
-
-/** As macOS does it. Really opening one would leave the scheme registered. */
-const openLink = (app: ElectronApplication, link: string) =>
-  app.evaluate(({ app }, url) => void app.emit('open-url', { preventDefault() {} }, url), link)
 
 test('signs in, keeps the tokens encrypted, and signs out', async ({ mac }) => {
   const ann = await createAdmin('Halden Works')
@@ -93,12 +90,7 @@ test('follows links only after the person agreed, and only its own', async ({ ma
   await page.getByLabel('Email').fill(ann.email)
   await page.getByRole('button', { name: 'Email me a link instead' }).click()
   await expect(page.getByText('Open it on this Mac')).toBeVisible()
-  let link = ''
-  await expect(async () => {
-    const found = await (await fetch(`${MAIL_URL}/api/v1/search?query=to:${ann.email}`)).json()
-    const mail = await (await fetch(`${MAIL_URL}/api/v1/message/${found.messages[0].ID}`)).json()
-    link = /https?:\/\/[^\s)]+/.exec(mail.Text)![0]
-  }).toPass()
+  const link = await linkTo(ann.email)
   const answer = await fetch(link, { redirect: 'manual' })
   const deepLink = answer.headers.get('location')!
   expect(deepLink).toMatch(/^graphbrain:\/\/auth\/callback\?code=/)
