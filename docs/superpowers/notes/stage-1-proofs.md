@@ -217,3 +217,58 @@ Prose typed at the end of the text, every 20th key a backspace (900 characters l
 3. If we ever hand the service to customers (on-premises), what to include: we saw no `LICENSE` file in the image's `/app` folder.
 4. The service image's third-party dependencies, which were not audited.
 5. Enterprise-only features and PowerSync Cloud are under a separate commercial agreement. We use neither.
+
+## Acceptance of stage 1 (2026-12-26)
+
+**Result: everything that can be tested automatically passes. Safari itself is open, see "To check by hand: Safari", and so is a normal Firefox release.** All of it ran against the test stack.
+
+| Suite | Passed |
+|---|---|
+| Old app: `npm test`, `npm run build` | 653, and it builds |
+| `packages/domain`, `packages/ui`, `apps/client`, `apps/desktop`, unit | 102, 206, 329, 77 |
+| `apps/server`, with the database and sync | 491 |
+| `packages/ui` in browsers | 32 |
+| `apps/client` in browsers | 96 |
+| `apps/desktop`, the packaged Mac app | 9 |
+
+`npm run lint:workspaces` and the type checks of all workspaces are clean. The old app has 45 lint problems and 2 type errors, as before stage 1.
+
+### What is tested where
+
+| Subject | Tests |
+|---|---|
+| Sign up, create a company, invite, join, work offline, reconnect, agree | `journey.spec.ts` in `apps/client/e2e` (Chromium, WebKit, Firefox) and in `apps/desktop/e2e` (two Macs) |
+| Every cell of the permission table | `apps/server/test/matrix.test.ts` through the write API or route and two devices; `rls.test.ts` for the database |
+| Other companies, table by table | `streams.test.ts` for reading, `sync.test.ts`, `people.test.ts` and `invitations.test.ts` for changing |
+| Two admins who make each other their manager offline | `apps/client/e2e/journey.spec.ts`; at the same moment in `sync.test.ts` |
+| 300 people | `perf.spec.ts` in `apps/client/e2e`, `journey.spec.ts` in `apps/desktop/e2e`; buckets and first sync in `scale.test.ts` |
+| Starting offline, updates, many tabs, expired tokens | `offline.spec.ts` and `data.spec.ts` in `apps/client/e2e` |
+
+The specs of journey, speed and offline start (18 tests) also passed once in the installed Google Chrome 159.0.8154.113, headless.
+
+### Speed with 300 people
+
+50 departments and over 2,000 audit events. Milliseconds from the click until the screen is painted: the median of 5, and the slowest in brackets. The limit is 200. First sync is from "Sign in" until all 300 people are listed; its limit is 30 seconds.
+
+| Screen | Chromium | WebKit | Firefox | Mac app |
+|---|---|---|---|---|
+| Home | 13 (14) | 29 (29) | 29 (31) | 29 (29) |
+| People | 31 (33) | 62 (76) | 56 (69) | 33 (36) |
+| Person | 18 (23) | 42 (47) | 25 (33) | 33 (34) |
+| Departments | 27 (31) | 48 (59) | 51 (54) | 30 (45) |
+| Department | 16 (18) | 33 (33) | 32 (36) | 33 (34) |
+| Company settings | 15 (16) | 31 (32) | 33 (38) | 32 (34) |
+| Audit log | 23 (24) | 34 (40) | 46 (48) | 32 (33) |
+| Unsynced changes | 16 (16) | 30 (34) | 32 (35) | 32 (33) |
+| Search | 16 (16) | 32 (33) | 30 (36) | 32 (33) |
+| First sync | 1.0 s | 1.2 s | 1.3 s | 0.9 s |
+
+This is a fast Mac with the servers on the same machine. A slow computer or network was not tested.
+
+### Parts of the spec that are not met, or not proven
+
+- **Safari** (sections 3 and 12): never tested, nor its Dock app. WebKit passes, which is a good sign and no proof. A normal Firefox release is not tested either.
+- **`graphbrain://` for invitations** (section 9): the Mac app opens such links, but nothing makes them. The email leads to the web app, and the page there does not offer to open the Mac app. That macOS hands a link to the app is not tested, only what the app does with it.
+- **Keychain** (section 9): all tests use Chromium's mock. The real one is not tested.
+- **Accessibility** (section 8): the contrast of the design colours, keyboard use and focus are tested. No screen reader and no automated audit of whole pages was used.
+- **A local database with an older schema** (section 10): there has been only one schema, so this is not tested. A damaged database and a client that is too old are.
