@@ -236,4 +236,47 @@ describe('Session', () => {
     expect(await deps.tokens.get()).toBeNull()
     expect(deps.storage.length).toBe(0)
   })
+
+  it.each(['get', 'clear'] as const)('signs out although the token store cannot %s', async (method) => {
+    const { session, deps, backend } = setup()
+    await session.adopt(grant('ann'))
+    const works = deps.tokens[method]
+    deps.tokens[method] = async () => {
+      throw new Error('the keychain is locked')
+    }
+    const changed = vi.fn()
+    session.subscribe(changed)
+    expect(await session.clear(['a.db'])).toBe(true)
+    expect(session.account).toBeNull()
+    expect(session.filesToDelete).toEqual(['a.db'])
+    expect(changed).toHaveBeenCalled()
+    // The server ends the session, so tokens that stay behind are soon worth nothing.
+    if (method === 'clear') expect(backend.calls.at(-1)).toContain('/logout')
+
+    Object.assign(deps.tokens, { [method]: works })
+    await session.clearLeftTokens()
+    expect(await deps.tokens.get()).toBeNull()
+  })
+
+  it('never takes the tokens of somebody who is signed in for ones that were left', async () => {
+    const { session, deps } = setup()
+    await session.adopt(grant('ann'))
+    await session.clearLeftTokens()
+    expect(await deps.tokens.get()).toContain('ann')
+    deps.storage.setItem('graphbrain.account', 'broken') // they tell whose device this is
+    await session.clearLeftTokens()
+    expect(await deps.tokens.get()).toContain('ann')
+  })
+
+  it('asks for a new sign-in although refused tokens cannot be deleted', async () => {
+    const { session, deps, backend, clock } = setup()
+    await session.adopt(grant('ann'))
+    clock.now += 2 * 60 * 60 * 1000
+    backend.refresh = () => ({ status: 400, body: {} })
+    deps.tokens.clear = async () => {
+      throw new Error('the disk is full')
+    }
+    await expect(session.accessToken('ann')).rejects.toBeInstanceOf(SignInNeededError)
+    expect(session.signInNeeded).toBe(true)
+  })
 })

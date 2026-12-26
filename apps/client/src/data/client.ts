@@ -249,7 +249,11 @@ export class DataClient {
     if (!(await session.clear(files, () => session.signInKey === key))) return
     this.#showSignedOut()
     const left = await this.#deleteFiles()
-    if (left.some((file) => files.includes(file) && file !== cleared)) {
+    const tokensLeft = await session.clearLeftTokens().then(
+      () => false,
+      () => true,
+    )
+    if (tokensLeft || left.some((file) => files.includes(file) && file !== cleared)) {
       throw new Error('You are signed out, but some data on this device could not be deleted.')
     }
   }
@@ -303,7 +307,10 @@ export class DataClient {
         await this.#close()
       }
       if (account) await this.#show(account.userId)
-      else this.#showSignedOut()
+      else {
+        this.#showSignedOut()
+        await this.session.clearLeftTokens().catch(logError)
+      }
       if (this.session.filesToDelete.length > 0) {
         await this.#deps.lock('databases', () => this.#deleteFiles())
       }

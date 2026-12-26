@@ -229,6 +229,25 @@ describe('signOut', () => {
     expect(await queued(anns)).toEqual([])
   })
 
+  it('never shows a closed database when the tokens cannot be deleted, and deletes them later', async () => {
+    const { client, session, tab, tokens, disk } = await setup()
+    await session.adopt(grant('ann'))
+    await client.start()
+    const { clear } = tokens
+    tokens.clear = async () => {
+      throw new Error('the keychain is locked')
+    }
+    await expect(client.signOut({ discardPending: true })).rejects.toThrow('You are signed out, but')
+    expect(client.state.get()).toEqual({ phase: 'signed_out' })
+    expect(await disk.list()).toEqual([])
+    expect(await tokens.get()).not.toBeNull()
+    await client.stop()
+
+    tokens.clear = clear
+    await tab().client.start()
+    expect(await tokens.get()).toBeNull()
+  })
+
   it('clears the rows also when the file cannot be deleted', async () => {
     const { client, session, disk } = await setup()
     disk.remove = async () => {}

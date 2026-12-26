@@ -64,7 +64,7 @@ describe('signing in', () => {
   it.each([
     ['?error=access_denied&error_code=otp_expired&error_description=Call+555', /expired or was already used/],
     ['?error_code=other&error_description=Call+555', /not complete/],
-    ['?code=from-another-browser', /in the browser where you asked for it/],
+    ['?code=from-another-browser', /in the browser or app where you asked for it/],
   ])('explains a link that does not work: %s', async (search, text) => {
     await signedOut(`/auth/callback${search}`)
     await heading('This link did not work')

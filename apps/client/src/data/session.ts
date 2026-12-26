@@ -64,7 +64,7 @@ export class AuthError extends Error {
 /** A link from an email that this browser cannot use: it did not ask for it, or asked again since. */
 export class LinkError extends Error {
   constructor() {
-    super('Use the newest link, in the browser where you asked for it.')
+    super('Use the newest link, in the browser or app where you asked for it.')
   }
 }
 
@@ -72,7 +72,7 @@ export class LinkError extends Error {
 export type Grant = { access_token: string; refresh_token: string; expires_in: number }
 
 /** The link this browser asked for last, and where its person was going. */
-type SentLink = { verifier: string; next: string }
+type SentLink = { verifier: string; next: string; email?: string }
 
 type Tokens = { userId: string; access: string; refresh: string; expiresAt: number }
 
@@ -260,7 +260,8 @@ export class Session {
   /** Under the session lock. */
   async #dropTokens(userId: string) {
     if (this.account?.userId !== userId) return
-    await this.#deps.tokens.clear()
+    // Tokens that stay behind are not used: `signInNeeded` comes first.
+    await this.#deps.tokens.clear().catch(logError)
     const { account } = this // another tab may have signed out in the meantime
     if (account?.userId !== userId) return
     this.#saveAccount({ ...account, signInNeeded: true })
@@ -303,17 +304,28 @@ export class Session {
    * With PKCE: the link carries a code that is worth nothing without the verifier kept here. So
    * nobody can be signed in to somebody else's account with a link they were sent.
    */
-  async #askForLink<T>(path: string, redirectTo: string, next: string, body: object): Promise<T> {
+  async #askForLink<T>(
+    path: string,
+    redirectTo: string,
+    next: string,
+    { email, ...body }: { email: string } & Record<string, unknown>,
+  ): Promise<T> {
     const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
     const answer = await this.#request<T>(`${path}?redirect_to=${encodeURIComponent(redirectTo)}`, {
+      email,
       ...body,
       code_challenge: base64Url(new Uint8Array(digest)),
       code_challenge_method: 's256',
     })
-    const link: SentLink = { verifier, next }
+    const link: SentLink = { verifier, next, email }
     this.#deps.storage.setItem(LINK_KEY, JSON.stringify(link))
     return answer
+  }
+
+  /** Whom the link signs in that this device asked for last. Null when none is awaited. */
+  get awaitedLink(): string | null {
+    return parse<SentLink>(this.#deps.storage.getItem(LINK_KEY))?.email ?? null
   }
 
   /** Signs in with the code a link brought. Returns where the person was going. */
@@ -394,23 +406,31 @@ export class Session {
 
   /**
    * Forgets the account, and records which files are to be deleted for it. Works offline;
-   * then the server keeps the session until it ends by itself.
+   * then the server keeps the session until it ends by itself. Also when the token store fails:
+   * nobody is signed in any more then, and `clearLeftTokens` deletes what stayed.
    * Does nothing and returns false if `onlyIf` says no, asked when nobody can sign in meanwhile.
    */
   async clear(files: string[] = [], onlyIf = () => true): Promise<boolean> {
     const cleared = await this.#deps.lock('session', async () => {
       if (!onlyIf()) return false
-      const tokens = await this.#storedTokens()
+      const tokens = await this.#storedTokens().catch(logError)
       if (files.length > 0) this.setFilesToDelete([...this.filesToDelete, ...files])
       // Before the tokens: with it, other tabs would take missing tokens for a refused sign-in.
       this.#deps.storage.removeItem(ACCOUNT_KEY)
       this.#deps.storage.removeItem(LINK_KEY)
-      await this.#deps.tokens.clear()
+      await this.#deps.tokens.clear().catch(logError)
       if (tokens) void this.#request('logout?scope=local', {}, tokens.access).catch(() => {})
       return true
     })
     if (cleared) this.#notify()
     return cleared
+  }
+
+  /** Deletes tokens that a sign-out could not delete. Throws when that fails again. */
+  clearLeftTokens(): Promise<void> {
+    return this.#deps.lock('session', async () => {
+      if (this.#deps.storage.getItem(ACCOUNT_KEY) === null) await this.#deps.tokens.clear()
+    })
   }
 
   async #storedTokens(): Promise<Tokens | null> {
@@ -459,6 +479,8 @@ export class Session {
     throw new AuthError(res.status, problem.error_code, problem.msg ?? 'Sign-in failed. Try again.')
   }
 }
+
+const logError = (error: unknown) => console.error('The token store failed:', error)
 
 function parse<T>(json: string | null): T | null {
   try {
