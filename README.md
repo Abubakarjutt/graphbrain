@@ -192,7 +192,7 @@ Both run in Docker, at the same time if you like.
 | Start | `supabase start` | `npm run stack:start -w @graphbrain/server` |
 | Stop | `supabase stop` | `npm run stack:stop -w @graphbrain/server`, which **deletes its data** |
 
-**Develop and test the new apps against the test stack only.** The tests refuse the main one. Never run `supabase db reset` on the main stack: it deletes everything in it. Run `stack:start` again after changing a migration or `infra/powersync/sync-streams.yaml`. The PowerSync service of the main stack still serves only the first proof (`infra/powersync/sync-config.yaml`), so the new apps cannot sync with it.
+**Develop and test the new apps against the test stack only.** The tests refuse the main one. Never run `supabase db reset` on the main stack: it deletes everything in it. Run `stack:start` again after changing a migration or `infra/powersync/sync-streams.yaml`. The PowerSync service of the main stack, `infra/powersync/docker-compose.yml`, reads the same streams, but nothing tests it. It needs `alter role powersync_role password 'powersync_local'` in that database once, and a restart after a change of the streams.
 
 ### Run it
 

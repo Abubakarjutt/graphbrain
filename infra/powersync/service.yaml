@@ -14,7 +14,7 @@ storage:
 port: 8080
 
 sync_config:
-  path: sync-config.yaml
+  path: sync-streams.yaml
 
 client_auth:
   jwks_uri: !env PS_JWKS_URI

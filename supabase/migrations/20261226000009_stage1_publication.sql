@@ -20,8 +20,8 @@ grant select on
   public.write_rejections
 to powersync_role;
 
--- The service requires this name. A local database can already have it, from
--- spikes/powersync/setup.sql.
+-- The service requires this name. A local database can already have it, from the
+-- first proof (docs/superpowers/notes/stage-1-proofs.md).
 do $$ begin
   if not exists (select from pg_publication where pubname = 'powersync') then
     create publication powersync;

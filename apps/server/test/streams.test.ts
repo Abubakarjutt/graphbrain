@@ -96,12 +96,12 @@ async function newOrg() {
 
 /** What row-level security lets the user read, less the audit events that no longer sync. */
 async function readable(userId: string, table: string) {
-  const rows = await as(userId, (tx) =>
-    table === 'audit_events'
-      ? tx`select id from audit_events where synced`
-      : tx`select id from ${tx(table)}`,
-  )
-  return rows.map((r) => r.id as string).sort()
+  const rows = await as(userId, (tx) => tx`select id from ${tx(table)}`)
+  const ids = rows.map((r) => r.id as string).sort()
+  if (table !== 'audit_events') return ids
+  // People cannot read this column.
+  const unsynced = await sql`select id from audit_events where id in ${sql(ids)} and not synced`
+  return ids.filter((id) => !unsynced.some((row) => row.id === id))
 }
 
 beforeAll(async () => {
@@ -271,6 +271,16 @@ describe('columns', () => {
 
 describe('the streams', () => {
   type Stream = { auto_subscribe?: boolean; with?: Record<string, string>; queries: string[] }
+
+  it('are what the service of both local stacks serves', async () => {
+    for (const folder of ['powersync', 'test-stack/powersync']) {
+      const file = new URL(`../../../infra/${folder}/service.yaml`, import.meta.url)
+      const config = parse(await readFile(file, 'utf8'), {
+        customTags: [{ tag: '!env', resolve: (name: string) => name }],
+      }) as { sync_config: unknown }
+      expect(config.sync_config, folder).toEqual({ path: 'sync-streams.yaml' })
+    }
+  })
 
   // The tests here only see what a device receives by itself. A stream it has to
   // ask for, or that trusts what it sends, would go unnoticed without this.
