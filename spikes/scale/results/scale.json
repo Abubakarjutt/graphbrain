@@ -1,0 +1,174 @@
+{
+ "cases": [
+  {
+   "name": "a member of 50 projects",
+   "pass": true,
+   "detail": {
+    "firstSyncMs": 1261,
+    "buckets": 102,
+    "parameterResults": 153,
+    "rows": 36155,
+    "fileMB": 58.1,
+    "projects": 50,
+    "content": {
+     "spike_project_statuses": 200,
+     "spike_tasks": 5000,
+     "spike_task_updates": 5000,
+     "spike_comments": 10000,
+     "spike_task_events": 15000
+    }
+   }
+  },
+  {
+   "name": "the same member, three more first syncs",
+   "pass": true,
+   "detail": [
+    829,
+    802,
+    809
+   ]
+  },
+  {
+   "name": "an admin in no project: the whole list, no content",
+   "pass": true,
+   "detail": {
+    "firstSyncMs": 339,
+    "buckets": 5,
+    "parameterResults": 6,
+    "rows": 3056,
+    "fileMB": 3.9,
+    "projects": 200,
+    "content": {
+     "spike_project_statuses": 0,
+     "spike_tasks": 0,
+     "spike_task_updates": 0,
+     "spike_comments": 0,
+     "spike_task_events": 0
+    }
+   }
+  },
+  {
+   "name": "a member of all 200 projects (more than the spec asks)",
+   "pass": true,
+   "detail": {
+    "firstSyncMs": 7245,
+    "buckets": 402,
+    "parameterResults": 603,
+    "rows": 143555,
+    "fileMB": 231,
+    "projects": 200,
+    "content": {
+     "spike_project_statuses": 800,
+     "spike_tasks": 20000,
+     "spike_task_updates": 20000,
+     "spike_comments": 40000,
+     "spike_task_events": 60000
+    }
+   }
+  },
+  {
+   "name": "an admin receives the project asked for, and no other",
+   "pass": true,
+   "detail": {
+    "ms": 35,
+    "buckets": 6,
+    "parameterResults": 9
+   }
+  },
+  {
+   "name": "a colleague who is not in it receives nothing for it",
+   "pass": true,
+   "detail": {
+    "told": "waitForFirstSync resolves",
+    "checkpoints": 20,
+    "buckets": 2,
+    "madeUp": [
+     "null: 130 ms, 1 retries",
+     "{}: 203 ms, 1 retries",
+     "{\"project_id\":null}: 211 ms, 1 retries",
+     "{\"project_id\":\"\"}: 190 ms, 1 retries",
+     "{\"project_id\":\"%\"}: 205 ms, 1 retries",
+     "{\"project_id\":[\"ID\"]}: 199 ms, 1 retries",
+     "{\"project_id\":{\"id\":\"ID\"}}: 205 ms, 1 retries",
+     "{\"project_id\":\"ID' or '1'='1\"}: 202 ms, 1 retries",
+     "{\"project_id\":\"07BC623C-0F6A-4383-B671-88607897B50B\"}: 203 ms, 1 retries",
+     "{\"project_id\":\"ID\",\"user_id\":\"ADMIN\"}: 200 ms, 1 retries"
+    ],
+    "serviceErrors": []
+   }
+  },
+  {
+   "name": "another company's admin receives nothing for it",
+   "pass": true,
+   "detail": {
+    "told": "waitForFirstSync resolves",
+    "checkpoints": 20,
+    "buckets": 5,
+    "madeUp": [
+     "null: 151 ms, 1 retries",
+     "{}: 204 ms, 1 retries",
+     "{\"project_id\":null}: 204 ms, 1 retries",
+     "{\"project_id\":\"\"}: 199 ms, 1 retries",
+     "{\"project_id\":\"%\"}: 204 ms, 1 retries",
+     "{\"project_id\":[\"ID\"]}: 207 ms, 1 retries",
+     "{\"project_id\":{\"id\":\"ID\"}}: 202 ms, 1 retries",
+     "{\"project_id\":\"ID' or '1'='1\"}: 200 ms, 1 retries",
+     "{\"project_id\":\"07BC623C-0F6A-4383-B671-88607897B50B\"}: 204 ms, 1 retries",
+     "{\"project_id\":\"ID\",\"user_id\":\"ADMIN\"}: 200 ms, 1 retries"
+    ],
+    "serviceErrors": []
+   }
+  },
+  {
+   "name": "task history: an admin gets all 4 events, the 90-day stream had 3",
+   "pass": true
+  },
+  {
+   "name": "unsubscribed with 7 days to live: stays after a restart, offline and online",
+   "pass": true,
+   "detail": {
+    "daysLeft": 7,
+    "extendedByReconnectingMs": 0
+   }
+  },
+  {
+   "name": "unsubscribed with 2 seconds to live: goes away",
+   "pass": true,
+   "detail": {
+    "leftWithoutReconnecting": 100
+   }
+  },
+  {
+   "name": "archiving removes the content, not the project from the list; restoring brings it back",
+   "pass": true,
+   "detail": {
+    "archivedMs": 48,
+    "restoredMs": 140
+   }
+  },
+  {
+   "name": "a member opens the archived project on demand, and loses it when removed from it",
+   "pass": true
+  },
+  {
+   "name": "a member removed from an unarchived project loses it; added again, gets it back",
+   "pass": true
+  },
+  {
+   "name": "a guest receives their two projects and only the people in them",
+   "pass": true,
+   "detail": {
+    "people": 23
+   }
+  },
+  {
+   "name": "an admin who becomes a member loses the opened project and the list",
+   "pass": true
+  },
+  {
+   "name": "a deactivated member loses everything",
+   "pass": true
+  }
+ ],
+ "replicationMs": 40450
+}

@@ -1,0 +1,109 @@
+
+  # Spike only, appended to a copy of infra/powersync/sync-streams.yaml.
+
+  # Everything in my unarchived projects. One bucket per project.
+  spike_project:
+    auto_subscribe: true
+    with:
+      my_projects: |
+        SELECT p.id FROM memberships me
+          JOIN spike_project_members mine ON mine.membership_id = me.id
+          JOIN spike_projects p ON p.id = mine.project_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND p.archived_at IS NULL
+    queries:
+      - SELECT id, org_id, project_id, name, position FROM spike_project_statuses WHERE project_id IN my_projects
+      - |
+        SELECT id, org_id, project_id, number, title, status_id, priority, due_date, assignee_membership_id,
+          position, created_at
+        FROM spike_tasks WHERE project_id IN my_projects
+      - SELECT id, org_id, project_id, task_id, data FROM spike_task_updates WHERE project_id IN my_projects
+      - |
+        SELECT id, org_id, project_id, task_id, author_membership_id, body, created_at
+        FROM spike_comments WHERE project_id IN my_projects
+      - |
+        SELECT id, org_id, project_id, task_id, actor_membership_id, field, old_value, new_value, at
+        FROM spike_task_events WHERE project_id IN my_projects AND synced = true
+
+  # The projects themselves and who is in them, archived ones too. One bucket per project I am in,
+  # one per company I am admin of.
+  spike_project_list:
+    auto_subscribe: true
+    with:
+      my_projects: |
+        SELECT mine.project_id FROM memberships me
+          JOIN spike_project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+      admin_orgs: |
+        SELECT org_id FROM memberships
+        WHERE user_id = auth.user_id() AND status = 'active' AND role = 'admin'
+    queries:
+      - SELECT id, org_id, name, key, archived_at, created_at FROM spike_projects WHERE id IN my_projects
+      - SELECT id, org_id, project_id, membership_id, role FROM spike_project_members WHERE project_id IN my_projects
+      - SELECT id, org_id, name, key, archived_at, created_at FROM spike_projects WHERE org_id IN admin_orgs
+      - SELECT id, org_id, project_id, membership_id, role FROM spike_project_members WHERE org_id IN admin_orgs
+
+  # The content of one project that I ask for, also an archived one. The parameter only narrows what
+  # the two queries below already allow.
+  spike_project_open:
+    auto_subscribe: false
+    with:
+      as_member: |
+        SELECT mine.project_id FROM memberships me
+          JOIN spike_project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+          AND mine.project_id = subscription.parameter('project_id')
+      as_admin: |
+        SELECT p.id FROM memberships me
+          JOIN spike_projects p ON p.org_id = me.org_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'admin'
+          AND p.id = subscription.parameter('project_id')
+    queries:
+      - |
+        SELECT id, org_id, project_id, name, position FROM spike_project_statuses
+        WHERE project_id IN as_member OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, number, title, status_id, priority, due_date, assignee_membership_id,
+          position, created_at
+        FROM spike_tasks WHERE project_id IN as_member OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, data FROM spike_task_updates
+        WHERE project_id IN as_member OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, author_membership_id, body, created_at
+        FROM spike_comments WHERE project_id IN as_member OR project_id IN as_admin
+      - |
+        SELECT id, org_id, project_id, task_id, actor_membership_id, field, old_value, new_value, at
+        FROM spike_task_events WHERE (project_id IN as_member OR project_id IN as_admin) AND synced = true
+
+  # The whole history of one task, also what no longer syncs by itself.
+  spike_task_history:
+    auto_subscribe: false
+    with:
+      as_member: |
+        SELECT t.id FROM memberships me
+          JOIN spike_project_members mine ON mine.membership_id = me.id
+          JOIN spike_tasks t ON t.project_id = mine.project_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+          AND t.id = subscription.parameter('task_id')
+      as_admin: |
+        SELECT t.id FROM memberships me
+          JOIN spike_tasks t ON t.org_id = me.org_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'admin'
+          AND t.id = subscription.parameter('task_id')
+    queries:
+      - |
+        SELECT id, org_id, project_id, task_id, actor_membership_id, field, old_value, new_value, at
+        FROM spike_task_events WHERE task_id IN as_member OR task_id IN as_admin
+
+  # A guest sees the people of their projects, and nobody else.
+  spike_guest_people:
+    auto_subscribe: true
+    with:
+      guest_projects: |
+        SELECT mine.project_id FROM memberships me
+          JOIN spike_project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'guest'
+    queries:
+      - |
+        SELECT membership_id AS id, org_id, user_id, role, status, full_name, email
+        FROM spike_project_people AS memberships WHERE project_id IN guest_projects

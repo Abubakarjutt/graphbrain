@@ -309,6 +309,98 @@ A headless browser cannot show these. Two windows on one description, one of the
 - iPhone and Android keyboards, if descriptions are to be edited there.
 - VoiceOver.
 
+## Proof 2: sync scale and on-demand projects (2026-12-26)
+
+**Result: passed.** 300 people, 200 projects and 20,000 tasks stay far below PowerSync's limits, and nobody received a project they may not read.
+
+### How it was run
+
+Code: `spikes/scale/` (`./stack.sh`, nothing to install; take the test stack's lock first). PowerSync service 1.32.4, `@powersync/node` 1.4.1, Node 26. Temporary `spike_*` tables and streams on the test stack, removed afterwards. Each project has 100 tasks and about 11 members. Each task has a description row of 900 characters, 2 comments and 4 history events, 3 of them synced.
+
+Three complete runs. The numbers are from the last one, the others were close. In the first two, the two cases where somebody without access asks for a project stopped on an error of the test before they finished, so the last run alone proves them: see "Waiting right after subscribing". The last run passed all 16 cases.
+
+### Size
+
+PowerSync refuses a user above 1,000 buckets or 1,000 parameter query results, counted over all streams together. The app's own streams are included below.
+
+| Who | Buckets | Parameter results | First sync | Rows | Database file |
+|---|---|---|---|---|---|
+| Member of 50 projects (5,000 tasks) | 102 | 153 | 1.3 s, then 0.8 s three times | 36,155 | 58 MB |
+| Admin in no project | 5 | 6 | 0.3 s | 3,056 | 4 MB |
+| Member of all 200 projects (20,000 tasks) | 402 | 603 | 5 to 7 s | 143,555 | 231 MB |
+
+- First sync is from connecting until everything is in the local database. Servers and client were on one fast Mac, in Node: no browser, slow network or slow computer was tested.
+- **The limit is about 330 unarchived projects for one person**, over all their companies. This is calculated, not tested: each costs 2 buckets and 3 parameter results (one in the project list, two in the join with `archived_at`). An archived one should cost 2 results. The number of tasks and people does not matter for the limits.
+
+### Access
+
+| Case | Result |
+|---|---|
+| Admin, in no project, asks for one | receives exactly that project, in under 50 ms |
+| Colleague not in the project, and another company's admin, ask for it, or for the history of one of its tasks | nothing, also after a change in the project |
+| The same with made-up parameters: none, null, empty, `%`, a list, an object, quotes, capitals, an extra `user_id` | nothing, no error in the service's log |
+| Admin asks for the history of one task | all 4 events, also the one that no longer syncs by itself |
+| Unsubscribed with a TTL of 7 days | stays after a restart, offline and online, still receives changes, and is set to expire 7 days after unsubscribing; reconnecting does not extend it |
+| Unsubscribed with a TTL of 2 seconds | gone after reconnecting |
+| Project archived | its content leaves the member's device, the project stays in the list with `archived_at`; restoring brings the content back |
+| Member opens the archived project on demand, then is removed from it | received, then gone |
+| Member removed from a project, then added again | gone, then back |
+| Admin becomes a member while a project is kept by its TTL | list and project gone |
+| Membership deactivated | everything gone |
+| Guest in two projects | those two, and only the people in them |
+
+### The streams that work
+
+[`spikes/scale/stream.yaml`](../../../spikes/scale/stream.yaml) is complete. Task 6 can take it over, without the `spike_` prefix and with all tables and columns. The forms that matter:
+
+```yaml
+  project: # auto_subscribe: true
+    with:
+      my_projects: |
+        SELECT p.id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+          JOIN projects p ON p.id = mine.project_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND p.archived_at IS NULL
+    queries: # every table with project_id IN my_projects: one bucket per project
+      - SELECT ... FROM tasks WHERE project_id IN my_projects
+
+  project_open: # auto_subscribe: false
+    with:
+      as_member: |
+        SELECT mine.project_id FROM memberships me
+          JOIN project_members mine ON mine.membership_id = me.id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active'
+          AND mine.project_id = subscription.parameter('project_id')
+      as_admin: |
+        SELECT p.id FROM memberships me
+          JOIN projects p ON p.org_id = me.org_id
+        WHERE me.user_id = auth.user_id() AND me.status = 'active' AND me.role = 'admin'
+          AND p.id = subscription.parameter('project_id')
+    queries:
+      - SELECT ... FROM tasks WHERE project_id IN as_member OR project_id IN as_admin
+      - SELECT ... FROM task_events WHERE (project_id IN as_member OR project_id IN as_admin) AND synced = true
+```
+
+`task_history(task_id)` has the same shape, through `tasks`. `project_list` uses `my_projects` without the archive condition, and `org_id IN admin_orgs`, which is one bucket per company. The people of a guest come from `project_people AS memberships`, as for departments.
+
+The parameter is only ever compared inside a query that starts from the signed-in user's active membership. The comment at the top of `sync-streams.yaml`, that no stream uses client values, has to say this instead.
+
+### For the client (Task 13)
+
+- **No access looks like an empty project.** For somebody without access `waitForFirstSync` resolves and there are no rows. The app has to look for the project in the list to tell the two apart.
+- **Waiting right after subscribing.** A new subscription makes the SDK reconnect. A `requestCheckpoint` or `waitForSync` during that moment fails ("Closing sync stream network requests before retry", "No iteration is active"). One retry was always enough. `waitForFirstSync` of the subscription itself did not fail.
+- **An expired project stays until the next connection.** Two seconds after its TTL had ended it was still on a connected device; reconnecting removed it.
+- Keep the subscription object while the project is open: the SDK warns that a dropped one has leaked.
+- A member who opens an unarchived project on demand would get it a second time. Only subscribe when the project is archived or not one's own.
+
+### Not tested
+
+- Labels, attachments, notifications and project colours: not in the spike's tables.
+- Row-level security, and writes from the device.
+- Many devices at the same time, the SDK in browsers and Electron, and a real expiry after 7 days.
+- Uneven projects, such as one with 10,000 tasks.
+- A project created on the device before its membership is synced.
+
 ## Proof 3: system alerts (2026-12-26)
 
 **Result: not closed. Nobody has seen an alert yet.** The packaged Mac app, with its anonymous (ad hoc) signature, gets as far as macOS asking "may this app send notifications?". Nobody answered, so macOS refused and showed nothing. Somebody has to press Allow once and look (steps below). Until then it is not known whether the Mac app can show one.
