@@ -75,7 +75,7 @@ Web app (installable)┘            │                  ▲
 - `packages/domain`: types, validation and permission rules shared by client and server.
 - `packages/ui`: design system.
 
-**Leaving Next.js for the main client (my call).** The current app renders on the server and uses server actions. Neither works offline, and Next's static export supports neither server actions nor dynamic routes unknown at build time. The editor, database views, parsing and graph code move over. The old app stays in the repository until stage 2 reaches parity, then is removed.
+**Leaving Next.js for the main client (my call).** The current app renders on the server and uses server actions. Neither works offline, and Next's static export supports neither server actions nor dynamic routes unknown at build time. The editor, database views, parsing and graph code move over. The old app stays in the repository until stage 2b reaches parity, then is removed.
 
 ### 5.2 Reading and writing
 
@@ -105,7 +105,7 @@ First sign-in, signup, billing and payments, approving leave or timesheets, issu
 
 ### 5.6 Roles
 
-Company roles: admin, HR, finance, member, guest (contractor), client. "Manager" follows from being someone's line manager. "Project lead" is set per project. A person can belong to more than one company.
+Company roles: admin, HR, finance, member, guest (contractor), client. "Manager" follows from being someone's line manager. "Project manager" is a permission an admin switches on; each project has one or more. A person can belong to more than one company.
 
 ### 5.7 AI
 
@@ -125,7 +125,10 @@ The server calls a configurable model endpoint for answers and embeddings. Retri
 Each stage gets its own spec and plan, and must work end to end before the next starts.
 
 1. **Foundation:** companies, people, departments, roles, audit log, sync, interface shell, Mac and web apps.
-2. **Projects and knowledge:** project management, co-editing, current features moved over, AI, automations.
+2. **Projects and knowledge**, in three parts built in this order:
+   - **2a. Projects, first slice:** projects, tasks, board and list, comments, files, notifications, co-edited task descriptions. See [its spec](2026-12-26-stage-2a-projects-design.md).
+   - **2b. Knowledge and AI:** current features moved over, page co-editing, AI.
+   - **2c. Later project features:** milestones, dependencies and timeline, sprints, workload and portfolios, automations.
 3. **Leave, time and attendance.**
 4. **Money:** rates, budgets, invoicing, client portal.
 5. **Launch:** billing, single sign-on, integrations, importers, signing, auto-update, hardening.
