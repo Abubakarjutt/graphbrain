@@ -7,6 +7,7 @@ import { useSignOut } from '../components/SignOut'
 import { companyPath, useCompanies, useCompaniesComplete } from '../lib/company'
 import { useOffline } from '../lib/online'
 import { lastCompany } from '../lib/settings'
+import { UnsyncedLink } from './UnsyncedChanges'
 
 /** `/`: the company opened last, or creating the first one. */
 export function Start() {
@@ -27,6 +28,7 @@ export function FirstSync() {
       <AuthPage
         title="Sign in to get your data"
         intro="Your session ended before your data was downloaded to this device."
+        footer={<UnsyncedLink />}
       >
         <div className="auth-actions">
           <SignInLink />
@@ -42,6 +44,7 @@ export function FirstSync() {
     <AuthPage
       title="Connect once to get started"
       intro="You're offline, and this device has none of your data yet. It is downloaded as soon as you are online. After that Graphbrain works offline too."
+      footer={<UnsyncedLink />}
     >
       <Button onClick={signOut}>Sign out</Button>
     </AuthPage>

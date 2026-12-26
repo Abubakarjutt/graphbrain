@@ -13,7 +13,7 @@ import {
 import { addDepartment, device, queued, rootPage } from '../../test/db'
 import { createStore } from './browser'
 import { DataClient } from './client'
-import { dbFilename } from './db'
+import { DamagedAgainError, dbFilename } from './db'
 import { nextUpload, writeChanges } from './queue'
 import { Session } from './session'
 import type { SyncState } from './status'
@@ -626,7 +626,7 @@ describe('a damaged database', () => {
       })
       if (client.state.get().phase === 'failed') break
     }
-    expect(client.state.get()).toMatchObject({ phase: 'failed', userId: 'ann' })
+    expect(client.state.get()).toMatchObject({ phase: 'failed', userId: 'ann', error: expect.any(DamagedAgainError) })
     expect(replaced).toBe(3)
     bad = false
     await client.retry()

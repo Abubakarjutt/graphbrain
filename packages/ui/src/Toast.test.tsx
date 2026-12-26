@@ -5,12 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { EmptyState } from './EmptyState'
 import { ToastProvider, useToast } from './Toast'
 
+const undo = vi.fn()
 function Buttons() {
   const toast = useToast()
   return (
     <>
       <button onClick={() => toast('Saved')}>Save</button>
       <button onClick={() => toast('Email copied')}>Copy</button>
+      <button onClick={() => toast('Dismissed', { label: 'Undo', run: undo })}>Dismiss</button>
     </>
   )
 }
@@ -83,4 +85,18 @@ it('gives an empty state a heading, an explanation and a way out', () => {
   expect(screen.getByRole('heading', { level: 2, name: 'No open invitations' })).toBeTruthy()
   expect(screen.getByText(/until they accept/).tagName).toBe('P')
   expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy()
+})
+
+it('offers an action for longer, and as long as it has focus', () => {
+  const from = screen.getByText('Dismiss')
+  from.focus()
+  fireEvent.click(from)
+  wait(8000)
+  expect(said()).toBe('Dismissed. Undo is available.')
+  act(() => screen.getByText('Undo').focus())
+  wait(30_000)
+  fireEvent.click(screen.getByText('Undo'))
+  expect(undo).toHaveBeenCalledOnce()
+  expect(shown()).toBeUndefined()
+  expect(document.activeElement).toBe(from)
 })

@@ -12,6 +12,7 @@ import { useCompanies } from '../lib/company'
 import { currencies } from '../lib/currencies'
 import { problemText } from '../lib/problem'
 import { deviceTimezone, timezoneLabel, timezones } from '../lib/timezones'
+import { UnsyncedLink } from './UnsyncedChanges'
 
 const MAX_SLUG = 60
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -83,12 +84,15 @@ export function CreateCompany() {
       }
       footer={
         first ? (
-          <p>
-            Signed in as {session.account?.email}.{' '}
-            <button type="button" className="link" onClick={signOut}>
-              Sign out
-            </button>
-          </p>
+          <>
+            <UnsyncedLink />
+            <p>
+              Signed in as {session.account?.email}.{' '}
+              <button type="button" className="link" onClick={signOut}>
+                Sign out
+              </button>
+            </p>
+          </>
         ) : null
       }
     >

@@ -7,6 +7,7 @@ import { AuthPage, Splash } from './components/AuthPage'
 import { CompanyRoute } from './components/Shell'
 import { SignOutProvider, useSignOut } from './components/SignOut'
 import { useDataClient, useDataState, type DataState } from './data/client'
+import { DamagedAgainError } from './data/db'
 import { CompaniesProvider, useCompany } from './lib/company'
 import { safePath, withNext } from './lib/paths'
 import { DbContext } from './lib/rows'
@@ -22,7 +23,7 @@ import { People } from './routes/People'
 import { SignIn } from './routes/SignIn'
 import { SignUp } from './routes/SignUp'
 import { Opening, Start } from './routes/Start'
-import { UnsyncedChanges } from './routes/UnsyncedChanges'
+import { UnsyncedChanges, UnsyncedWithoutCompany } from './routes/UnsyncedChanges'
 
 export function App() {
   return (
@@ -120,6 +121,7 @@ function SignedIn({ data }: { data: Extract<DataState, { phase: 'open' }> }) {
       <Route path="/auth/callback" element={<LinkCallback />} />
       <Route path="/invite/:token" element={<AcceptInvite />} />
       <Route path="/new-company" element={<CreateCompany />} />
+      <Route path="/unsynced" element={<UnsyncedWithoutCompany />} />
       <Route path="/opening/:orgId" element={<Opening />} />
       <Route path="/c/:slug" element={<CompanyRoute />}>
         <Route index element={<Home />} />
@@ -148,10 +150,15 @@ function DataFailed({ error }: { error: unknown }) {
   const client = useDataClient()
   const signOut = useSignOut()
   useEffect(() => console.error('The local database did not open:', error), [error])
+  const again = error instanceof DamagedAgainError
   return (
     <AuthPage
-      title="Your data on this device did not open"
-      intro="Nothing was deleted. Close other Graphbrain tabs and try again. In a private window, use a normal one: some browsers do not let private windows store data."
+      title={again ? 'Your data on this device keeps getting damaged' : 'Your data on this device did not open'}
+      intro={
+        again
+          ? 'Graphbrain replaced the damaged data several times, and it was damaged again. This device may be out of space, or its disk may be failing. Free up space, restart the device and try again. Signing out deletes changes that are not uploaded yet.'
+          : 'Nothing was deleted. Close other Graphbrain tabs and try again. In a private window, use a normal one: some browsers do not let private windows store data.'
+      }
     >
       <div className="auth-actions">
         <Button variant="primary" onClick={() => void client.retry()}>

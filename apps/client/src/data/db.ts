@@ -50,6 +50,13 @@ export async function isDamaged(db: CommonPowerSyncDatabase): Promise<boolean | 
   }
 }
 
+/** The replacements of a damaged database were damaged too, so the device itself seems to be the problem. */
+export class DamagedAgainError extends Error {
+  constructor() {
+    super('The local database was damaged again after it had been replaced.')
+  }
+}
+
 /** `queueLost`: how much of what was not uploaded yet could not be read either. */
 export type Recovery = { queueLost: Lost }
 

@@ -7,6 +7,7 @@ import { Connector } from './connector'
 import { Photos } from './photos'
 import {
   closeDb,
+  DamagedAgainError,
   dbFilename,
   generationOf,
   isDamaged,
@@ -483,8 +484,7 @@ export class DataClient {
     if (this.#replaced >= MAX_REPLACEMENTS) {
       // The device itself seems to be the problem. The file stays, with the queue in it.
       await this.#close()
-      const error = new Error('The local database was damaged again after it had been replaced.')
-      this.state.set({ phase: 'failed', userId: damaged.userId, error })
+      this.state.set({ phase: 'failed', userId: damaged.userId, error: new DamagedAgainError() })
       return
     }
     this.#replaced += 1

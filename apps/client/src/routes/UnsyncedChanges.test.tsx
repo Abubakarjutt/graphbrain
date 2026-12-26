@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { company, person, setupApp } from '../../test/app'
+import { company, person, setOnline, setupApp } from '../../test/app'
 import { createDepartment, setTitle } from '../data/actions'
 import type { StorageStatus } from '../data/db'
 import { syncStateStore } from '../data/status'
@@ -75,6 +75,57 @@ describe('the page', () => {
     await user.click(screen.getByRole('button', { name: /^Offline/ }))
     await user.click(await screen.findByRole('button', { name: 'See all unsynced changes' }))
     expect(at.path).toBe('/c/halden-works/unsynced')
+  })
+})
+
+describe('without a company any more', () => {
+  it('still shows what was not accepted, from the start page', async () => {
+    const app = await setupApp()
+    await app.signIn()
+    await app.receive([refusal('1', 'You are not allowed to do this.', retitle('QA Lead'))])
+    act(() => app.firstSyncDone())
+    const { user, at } = app.open('/')
+    await screen.findByRole('heading', { name: 'Create your company' })
+    await user.click(await screen.findByRole('link', { name: /1 change is not synced/ }))
+    expect(at.path).toBe('/unsynced')
+    expect(await screen.findByText('Title not changed to "QA Lead"')).toBeTruthy()
+    expect(screen.getByText('You are not allowed to do this.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(await screen.findByText(/Dismissed/, { selector: '.changes li' })).toBeTruthy() // waits for upload
+    await user.click(screen.getByRole('link', { name: 'Back' }))
+    await screen.findByRole('heading', { name: 'Create your company' })
+  })
+
+  it('shows what waits, also before the first sync', async () => {
+    const app = await setupApp()
+    await app.signIn()
+    await app.db().execute("insert into departments (id, org_id, name) values ('d1', 'gone', 'Research')")
+    act(() => setOnline(false))
+    const { user } = app.open('/')
+    await screen.findByRole('heading', { name: 'Connect once to get started' })
+    await user.click(await screen.findByRole('link', { name: /1 change is not synced/ }))
+    expect(await screen.findByText('Research')).toBeTruthy()
+  })
+
+  it('says nothing when there is nothing', async () => {
+    const app = await setupApp()
+    await app.signIn()
+    act(() => app.firstSyncDone())
+    app.open('/')
+    await screen.findByRole('heading', { name: 'Create your company' })
+    expect(screen.queryByRole('link', { name: /not synced/ })).toBeNull()
+  })
+})
+
+describe('undoing a dismissal', () => {
+  it.each(['write_rejections', 'unsent_changes'])('brings back one from %s', async (table) => {
+    const { user, db } = await open('/unsynced', table === 'write_rejections' ? [refusal('1', 'No.', retitle('Boss'))] : [])
+    if (table === 'unsent_changes') await act(async () => void (await setAside(db(), 'Boss')))
+    await user.click(await screen.findByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(screen.queryByText(/Boss/)).toBeNull())
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText(/not changed to "Boss"/)).toBeTruthy()
+    expect(await db().getAll(`select id from ${table} where dismissed_at is null`)).toHaveLength(1)
   })
 })
 

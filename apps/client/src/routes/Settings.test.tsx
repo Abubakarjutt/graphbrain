@@ -128,18 +128,18 @@ describe('the audit log', () => {
     expect(rows().reverse()).toEqual([
       'Halden Works Company created',
       'Sunniva Aldergate Joined as Member',
-      'Sunniva Aldergate Role changed from Member to HR, Title set to Lead',
+      'Sunniva Aldergate Role changed from Member to HR, Title set to "Lead"',
       'Sunniva Aldergate Deactivated',
-      'Design Name changed from Studio to Design, Moved into Somebody or something no longer listed',
+      'Design Name changed from "Studio" to "Design", Moved into Somebody or something no longer listed',
       'Sunniva Aldergate Added to Design',
       'Sunniva Aldergate Removed from Design',
       'new@example.com Invited as Guest',
       'new@example.com Invitation revoked',
-      'Halden Works Currency changed from USD to EUR, later set to x',
+      'Halden Works Currency changed from USD to EUR, later set to "x"',
       'Design Department archived',
     ])
     const by = screen.getAllByRole('row').slice(1).map((row) => row.querySelectorAll('td')[1]!.textContent)
-    expect(by.slice(0, 3)).toEqual(['Somebody no longer listed', 'Graphbrain', 'Sunniva Aldergate'])
+    expect(by.slice(0, 3)).toEqual(['Somebody no longer listed', 'System', 'Sunniva Aldergate'])
   })
 
   it('opens an entry with the values before and after', async () => {
@@ -150,6 +150,7 @@ describe('the audit log', () => {
     const panel = within(await screen.findByRole('complementary', { name: 'Audit entry' }))
     expect(at.path).toBe('/c/halden-works/settings/audit/one')
     expect(panel.getByText('Role').parentElement!.textContent).toBe('RoleBefore: MemberAfter: HR')
+    expect(panel.getByText('p1@example.com')).toBeTruthy()
     await user.click(panel.getByRole('button', { name: /Close/ }))
     expect(at.path).toBe('/c/halden-works/settings/audit')
   })

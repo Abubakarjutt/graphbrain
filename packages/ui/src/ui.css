@@ -230,6 +230,9 @@ select.ui-input {
   background: var(--tip-bg); color: var(--tip); box-shadow: var(--shadow-pop);
   animation: ui-toast 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
+.ui-toast button { margin: -3px -6px -3px 4px; padding: 3px 8px; border-radius: 5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.ui-toast button:hover { background: color-mix(in oklch, var(--tip) 16%, transparent); }
+.ui-toast button:focus-visible { outline-color: var(--tip); }
 @keyframes ui-toast { from { transform: translate(-50%, -3px); opacity: 0.4; } }
 
 /* ---------- Empty state ---------- */

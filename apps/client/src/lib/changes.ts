@@ -97,7 +97,7 @@ export function changesOf(op: Op, key: string, known: Known): Change[] {
             ? { companyId: id }
             : {}
   if (table === 'write_rejections') {
-    return [{ key, name: 'A change that was not accepted', done: () => 'Dismissed', refused: () => 'Not dismissed' }]
+    return [{ key, name: 'A change that was not accepted', done: () => (data.dismissed_at ? 'Dismissed' : 'Dismissal undone'), refused: () => 'Not dismissed' }]
   }
   if (table === 'departments' && op.op === 'PUT') {
     const place = (names: Names) =>

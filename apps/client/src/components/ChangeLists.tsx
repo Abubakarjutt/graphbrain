@@ -2,7 +2,7 @@ import { can } from '@graphbrain/domain'
 import { Button, Icon, useToast } from '@graphbrain/ui'
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
-import { dismissRefusal } from '../data/actions'
+import { dismissRefusal, undoDismissal } from '../data/actions'
 import type { Change, Names, Refusal, Waiting } from '../lib/changes'
 import { companyPath, plural, useCompanies } from '../lib/company'
 import { problemText } from '../lib/problem'
@@ -36,7 +36,7 @@ function useSubjects(refusals: Refusal[] = NONE) {
       const settings = !row && company && can(company.role, 'org.editSettings') ? '/settings' : undefined
       const path = row ? `/${one ? 'people' : 'departments'}/${row.id}` : settings
       return {
-        name: one?.name ?? place?.name ?? change?.name ?? (row ? undefined : company?.name) ?? 'A change',
+        name: one?.name ?? place?.name ?? change?.name ?? (change?.own ? 'Your profile' : row ? undefined : company?.name) ?? 'A change',
         /** Null for those that are the same in all companies, or in one this person left. */
         company: change?.own ? null : (company?.name ?? null),
         page: company && path && companyPath(company, path),
@@ -152,11 +152,10 @@ export function RefusedChanges({ refusals, onLeave }: { refusals: Refusal[]; onL
 function useDismiss() {
   const db = useDb()
   const toast = useToast()
+  const failed = (error: unknown) => toast(problemText(error))
+  const undo = (id: string) => void undoDismissal(db, id).catch(failed)
   return (id: string) =>
-    void dismissRefusal(db, id).then(
-      () => toast('Dismissed'),
-      (error: unknown) => toast(problemText(error)),
-    )
+    void dismissRefusal(db, id).then(() => toast('Dismissed', { label: 'Undo', run: () => undo(id) }), failed)
 }
 
 /** At the top of a panel: what is not uploaded yet, and what was refused, about this one. */

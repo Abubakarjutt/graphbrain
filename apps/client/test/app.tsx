@@ -107,7 +107,7 @@ export async function setupApp({ storageStatus = 'persistent' }: { storageStatus
       const status = new Proxy(db().currentStatus, {
         get: (target, key) => (key === 'hasSynced' ? true : Reflect.get(target, key, target)),
       })
-      Object.defineProperty(db(), 'currentStatus', { configurable: true, get: () => status })
+      Object.defineProperty(db(), 'currentStatus', { configurable: true, get: () => status, set: () => {} })
       sdk.iterateListeners((listener) => listener.statusChanged?.(status))
     },
     signIn: async () => {

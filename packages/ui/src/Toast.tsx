@@ -1,13 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { announce } from './announce'
 import { Icon } from './Icon'
 
 const DURATION = 4200
+/** Time to read it, reach the button and decide. */
+const DURATION_WITH_ACTION = 12_000
+
+/** Such as Undo. Never the only way to do something: the toast goes away by itself. */
+export type ToastAction = { label: string; run: () => void }
 
 /** A popover, so that it is drawn above an open dialog. */
 const showOnTop = (el: HTMLElement | null) => el?.showPopover()
 
-const ToastContext = createContext<((text: string) => void) | null>(null)
+const ToastContext = createContext<((text: string, action?: ToastAction) => void) | null>(null)
 
 /**
  * Shows a short confirmation at the bottom of the window. It goes away by itself, so never use
@@ -21,18 +26,19 @@ export function useToast() {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [shown, setShown] = useState<{ text: string; key: number } | null>(null)
+  const [shown, setShown] = useState<{ text: string; action?: ToastAction; key: number } | null>(null)
   const [held, setHeld] = useState(false)
+  const cameFrom = useRef<EventTarget | null>(null)
 
-  const toast = useCallback((text: string) => {
-    setShown((last) => ({ text, key: (last?.key ?? 0) + 1 }))
+  const toast = useCallback((text: string, action?: ToastAction) => {
+    setShown((last) => ({ text, action, key: (last?.key ?? 0) + 1 }))
     setHeld(false)
-    announce(text)
+    announce(action ? `${text}. ${action.label} is available.` : text)
   }, [])
 
   useEffect(() => {
     if (!shown || held) return
-    const timer = setTimeout(() => setShown(null), DURATION)
+    const timer = setTimeout(() => setShown(null), shown.action ? DURATION_WITH_ACTION : DURATION)
     return () => clearTimeout(timer)
   }, [shown, held])
 
@@ -50,6 +56,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         >
           <Icon name="check" />
           <span>{shown.text}</span>
+          {shown.action && (
+            <button
+              type="button"
+              onFocus={(e) => {
+                cameFrom.current = e.relatedTarget
+                setHeld(true)
+              }}
+              onBlur={() => setHeld(false)}
+              onClick={() => {
+                const { action } = shown
+                setShown(null)
+                // This button goes away.
+                if (cameFrom.current instanceof HTMLElement) cameFrom.current.focus()
+                action?.run()
+              }}
+            >
+              {shown.action.label}
+            </button>
+          )}
         </div>
       )}
     </ToastContext>

@@ -71,6 +71,8 @@ const FIELDS: Record<string, Record<string, [label: string, show: Show]>> = {
     revoked_at: ['Revoked', time],
   },
 }
+/** What people typed is quoted in a sentence, so that it is clear where it ends. */
+const FREE_TEXT = new Set(['name', 'full_name', 'title'])
 /** Says nothing to people, or is told elsewhere. */
 const LEFT_OUT = new Set(['id', 'org_id', 'user_id', 'created_at', 'updated_at'])
 
@@ -149,6 +151,7 @@ function what(
   if (action === 'delete') return entity === 'department_members' ? `Removed from ${department()}` : 'Deleted'
   const changes = fields.map(({ label, before: from, after: to }, i) => {
     const key = keys[i]!
+    const say = (value: string) => (FREE_TEXT.has(key) || !FIELDS[entity]?.[key] ? `"${value}"` : value)
     if (key === 'status') return to === STATUS.active ? 'Activated again' : (to ?? 'Status removed')
     if (key === 'accepted_at' && to) return 'Invitation accepted'
     if (key === 'revoked_at' && to) return 'Invitation revoked'
@@ -156,7 +159,7 @@ function what(
     if (key === 'avatar_path') return to ? 'Photo changed' : 'Photo removed'
     if (key === 'parent_id') return to ? `Moved into ${to}` : 'Moved to the top level'
     if (to === null) return `${label} removed`
-    return before[key] === null || from === null ? `${label} set to ${to}` : `${label} changed from ${from} to ${to}`
+    return before[key] === null || from === null ? `${label} set to ${say(to)}` : `${label} changed from ${say(from)} to ${say(to)}`
   })
   return changes.join(', ') || 'Changed'
 }

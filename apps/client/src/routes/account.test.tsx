@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { grant } from '../../test/backend'
 import { addDepartment, queued } from '../../test/db'
 import { company, setOnline, setupApp } from '../../test/app'
+import { DamagedAgainError } from '../data/db'
 import { callbackUrl, safePath } from '../lib/paths'
 import { slugOf } from './CreateCompany'
 
@@ -138,6 +139,17 @@ it('lets the person try again when the database does not open', async () => {
   await heading('Your data on this device did not open')
   await user.click(screen.getByRole('button', { name: 'Try again' }))
   expect(app.client.retry).toHaveBeenCalled()
+  log.mockRestore()
+})
+
+it('says so when the database was damaged again and again', async () => {
+  const app = await setupApp()
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  app.client.state.set({ phase: 'failed', userId: 'ann', error: new DamagedAgainError() })
+  app.open('/')
+  await heading('Your data on this device keeps getting damaged')
+  expect(screen.queryByText(/Nothing was deleted/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   log.mockRestore()
 })
 

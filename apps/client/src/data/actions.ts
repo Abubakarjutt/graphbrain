@@ -288,8 +288,12 @@ export const updateCompany = (
 
 /** The person has seen it. `id` is from write_rejections or unsent_changes. */
 export const dismissRefusal = (db: CommonPowerSyncDatabase, id: string): Promise<void> =>
+  setDismissed(db, id, new Date().toISOString())
+
+export const undoDismissal = (db: CommonPowerSyncDatabase, id: string): Promise<void> => setDismissed(db, id, null)
+
+const setDismissed = (db: CommonPowerSyncDatabase, id: string, at: string | null) =>
   writeChanges(db, async (tx) => {
-    const now = new Date().toISOString()
-    await tx.execute('update write_rejections set dismissed_at = ? where id = ?', [now, id])
-    await tx.execute('update unsent_changes set dismissed_at = ? where id = ?', [now, id])
+    await tx.execute('update write_rejections set dismissed_at = ? where id = ?', [at, id])
+    await tx.execute('update unsent_changes set dismissed_at = ? where id = ?', [at, id])
   })
