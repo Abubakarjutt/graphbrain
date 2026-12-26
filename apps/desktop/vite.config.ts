@@ -9,7 +9,10 @@ export default defineConfig(({ mode }) => {
   // The same settings as the client's. Fails when one is missing.
   const { supabaseUrl, apiUrl, powerSyncUrl } = readConfig(loadEnv(mode, client, 'VITE_'))
   return {
-    define: { SERVERS: JSON.stringify([supabaseUrl, apiUrl, powerSyncUrl]) },
+    define: {
+      SERVERS: JSON.stringify([supabaseUrl, apiUrl, powerSyncUrl]),
+      TEST_BUILD: JSON.stringify(process.env.GRAPHBRAIN_TEST_BUILD === 'yes'),
+    },
     build: {
       ssr: true,
       target: 'node24',

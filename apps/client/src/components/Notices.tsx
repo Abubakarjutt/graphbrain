@@ -1,7 +1,9 @@
 import { Button } from '@graphbrain/ui'
+import { useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
 import { useDataClient, useDataState } from '../data/client'
 import { useChanges } from '../lib/changes'
+import { KeychainError, keychainStore } from '../lib/desktop'
 import { useOffline } from '../lib/online'
 import { Notice } from './Notice'
 import { ReloadNotice, UpdateNotice } from './UpdateNotice'
@@ -12,6 +14,7 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
   const data = useDataState()
   const offline = useOffline()
   const navigate = useNavigate()
+  const keychainDenied = useSyncExternalStore(keychainStore.subscribe, keychainStore.get)
   if (data.phase !== 'open') return null
   const { signInNeeded, updateRequired, recovery, storage } = data
   return (
@@ -29,6 +32,7 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
           Sign in again to sync. Your changes are kept on this device until then.
         </Notice>
       )}
+      {keychainDenied && <Notice icon="alert">{new KeychainError().message}</Notice>}
       {updateRequired && <TooOld memoryOnly={storage === 'memory_only'} />}
       <UpdateNotice quiet={updateRequired} />
       {storage === 'may_be_cleared' && (
@@ -43,7 +47,7 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
           lost. A normal window, not a private one, may keep them.
         </Notice>
       )}
-      {offline && !signInNeeded && (
+      {offline && !signInNeeded && !keychainDenied && (
         <Notice icon="offline">
           You&apos;re offline.{' '}
           {offlineNote ?? 'Keep working: your changes are saved on this device and upload later.'}

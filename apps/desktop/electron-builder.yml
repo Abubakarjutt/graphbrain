@@ -15,6 +15,7 @@ files:
   - '!dist/client/sw.js'
   - '!dist/client/assets/mc-wa-sqlite*'
 npmRebuild: false
+afterPack: ./afterPack.mjs
 publish: null
 protocols:
   # macOS registers this when it first sees the app.

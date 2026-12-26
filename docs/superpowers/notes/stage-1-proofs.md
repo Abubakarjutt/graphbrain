@@ -103,7 +103,7 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 
 `apps/desktop`, with Electron 45.8.2 and electron-builder 26.18.0. `npm run dist -w @graphbrain/desktop` writes an unsigned `apps/desktop/release/mac-arm64/Graphbrain.app`. The addresses of the servers come from `apps/client/.env` and are built in, also into its content security policy. The build stops when one is missing.
 
-`npm run test:app -w @graphbrain/desktop` packages the app for the test stack and drives it with Playwright. That build differs in its addresses and in one fuse, `nodeCliInspect`, which Playwright needs. The tests start it with `--use-mock-keychain`, so they never touch the Keychain, and take it off the list of apps that open `graphbrain://` links afterwards.
+`npm run test:app -w @graphbrain/desktop` packages the app for the test stack and drives it with Playwright. That build differs in its addresses, and in the fuse `nodeCliInspect` and the debugging port, which Playwright needs. The normal build quits at once when it is started with a debugging port. The tests start it with `--use-mock-keychain`, so they never touch the Keychain, and take it off the list of apps that open `graphbrain://` links afterwards.
 
 - **The signature is ad hoc**, with no identity. Apple silicon runs nothing without one, and setting the fuses breaks the one that Electron comes with.
 - **macOS registers `graphbrain://` when the app is first opened.** To undo that: `lsregister -u <path of the app>`.

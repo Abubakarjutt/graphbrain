@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { grant } from '../../test/backend'
 import { setupApp } from '../../test/app'
 import { deepLinkStore, followDeepLinks } from '../lib/desktop'
@@ -75,11 +75,16 @@ describe('a link that opens the Mac app', () => {
 
 it('uses the bridge of the Mac app only there', () => {
   expect(callbackUrl()).toBe(`${location.origin}/auth/callback`)
-  let send: (path: string) => void = () => {}
+  let send: (path: string, decided: () => void) => void = () => {}
   const none = async () => null
   window.desktop = { getToken: none, setToken: async () => {}, clearToken: async () => {}, onDeepLink: (cb) => (send = cb) }
   expect(callbackUrl()).toBe('graphbrain://auth/callback')
   followDeepLinks()
-  send('/invite/abc')
+  const decided = vi.fn()
+  send('/invite/abc', decided)
   expect(deepLinkStore.get()).toBe('/invite/abc')
+  // Until then the app keeps the link, so that a reload asks again.
+  expect(decided).not.toHaveBeenCalled()
+  deepLinkStore.set(null)
+  expect(decided).toHaveBeenCalledOnce()
 })

@@ -10,12 +10,12 @@ const desktop: Desktop = {
   setToken: (value) => ipcRenderer.invoke('token:set', value),
   clearToken: () => ipcRenderer.invoke('token:clear'),
   onDeepLink(callback) {
-    const take = async () => {
-      const path: unknown = await ipcRenderer.invoke('deep-link:take')
-      if (typeof path === 'string') callback(path)
+    const ask = async () => {
+      const path: unknown = await ipcRenderer.invoke('deep-link:get')
+      if (typeof path === 'string') callback(path, () => void ipcRenderer.invoke('deep-link:decided', path))
     }
-    ipcRenderer.on('deep-link', () => void take())
-    void take() // one that came before the page was ready
+    ipcRenderer.on('deep-link', () => void ask())
+    void ask() // one that came before the page was ready
   },
 }
 contextBridge.exposeInMainWorld('desktop', desktop)

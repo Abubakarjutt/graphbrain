@@ -14,16 +14,18 @@ afterEach(() => rm(folder, { recursive: true }))
 /** Stands in for the Keychain. */
 function setup() {
   const flip = (bytes: Uint8Array) => Buffer.from(bytes.map((byte) => byte ^ 0x5a))
-  const keychain = { available: true, readable: true, rotated: false, encrypted: 0 }
+  /** `denied` is what Electron 45 does with a locked or refused Keychain: it still says "available". */
+  const keychain = { available: true, denied: false, readable: true, rotated: false, encrypted: 0 }
   const file = join(folder, 'session.bin')
   const store = createTokenStore(file, {
     isAsyncEncryptionAvailable: async () => keychain.available,
     encryptStringAsync: async (text) => {
+      if (keychain.denied) throw new Error('no key')
       keychain.encrypted += 1
       return flip(Buffer.from(text))
     },
     decryptStringAsync: async (bytes) => {
-      if (!keychain.readable) throw new Error('another key')
+      if (keychain.denied || !keychain.readable) throw new Error('another key')
       return { result: flip(bytes).toString(), shouldReEncrypt: keychain.rotated }
     },
   })
@@ -43,13 +45,24 @@ it('writes only encrypted bytes, for this user only', async () => {
 it('writes nothing at all without a Keychain, and keeps what is there', async () => {
   const { store, keychain } = setup()
   keychain.available = false
-  await expect(store.set(SECRET)).rejects.toThrow('Keychain')
+  await expect(store.set(SECRET)).rejects.toThrow('keychain-unavailable')
   expect(await readdir(folder)).toEqual([])
   keychain.available = true
   await store.set(SECRET)
   keychain.available = false
-  await expect(store.get()).rejects.toThrow('Keychain') // and not null, which is a sign-out
+  await expect(store.get()).rejects.toThrow('keychain-unavailable') // and not null, which is a sign-out
   keychain.available = true
+  expect(await store.get()).toBe(SECRET)
+})
+
+it('keeps the file and says why when the Keychain is denied but claims to be available', async () => {
+  const { store, keychain } = setup()
+  await store.set(SECRET)
+  keychain.denied = true
+  await expect(store.get()).rejects.toThrow('keychain-unavailable') // null would sign them out
+  await expect(store.set('other')).rejects.toThrow('keychain-unavailable')
+  expect(await readdir(folder)).toEqual(['session.bin'])
+  keychain.denied = false // the app was opened again
   expect(await store.get()).toBe(SECRET)
 })
 

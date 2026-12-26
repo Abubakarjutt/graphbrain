@@ -10,6 +10,9 @@ export type Encryption = {
 /** Much more than the tokens of one sign-in. */
 const MAX_LENGTH = 64 * 1024
 
+/** The client looks for this text: only the message of an error reaches the page. */
+const UNAVAILABLE = 'keychain-unavailable'
+
 /** Keeps the client's tokens as one opaque string, on disk only encrypted. */
 export function createTokenStore(file: string, encryption: Encryption) {
   const temporary = `${file}.new`
@@ -24,12 +27,20 @@ export function createTokenStore(file: string, encryption: Encryption) {
   /** Rather no sign-in than one that anybody can read. */
   async function needEncryption() {
     if (!(await encryption.isAsyncEncryptionAvailable())) {
-      throw new Error('The Keychain is not available.')
+      throw new Error(UNAVAILABLE)
     }
   }
 
+  /** `isAsyncEncryptionAvailable` also says yes when the Keychain is locked or refused. */
+  async function encrypt(value: string) {
+    await needEncryption()
+    return encryption.encryptStringAsync(value).catch(() => {
+      throw new Error(UNAVAILABLE)
+    })
+  }
+
   async function write(value: string) {
-    const bytes = await encryption.encryptStringAsync(value)
+    const bytes = await encrypt(value)
     // Complete or not at all, also when the Mac stops in the middle.
     const handle = await open(temporary, 'w', 0o600)
     try {
@@ -50,10 +61,13 @@ export function createTokenStore(file: string, encryption: Encryption) {
           throw error
         })
         if (!bytes) return null
-        // Throws, so that the client tries again later: a locked Keychain is not a sign-out.
         await needEncryption()
         const decrypted = await encryption.decryptStringAsync(bytes).catch(() => null)
-        if (!decrypted) return null
+        if (!decrypted) {
+          // Is it this file, or the Keychain? Then this throws, because null would end the sign-in.
+          await encrypt('probe')
+          return null
+        }
         if (decrypted.shouldReEncrypt) await write(decrypted.result).catch(() => {})
         return decrypted.result
       }),
@@ -62,7 +76,6 @@ export function createTokenStore(file: string, encryption: Encryption) {
     set: (value: unknown) =>
       inTurn(async () => {
         if (typeof value !== 'string' || value.length > MAX_LENGTH) throw new Error('Not a token.')
-        await needEncryption()
         await write(value)
       }),
 

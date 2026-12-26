@@ -139,6 +139,36 @@ test('follows links only after the person agreed, and only its own', async ({ ma
   await expect(dialog(next, 'Open this invitation?')).toBeVisible()
 })
 
+test('keeps the sign-in when the Keychain is denied, and says what to do', async ({ mac }) => {
+  const ann = await createAdmin('Acme')
+  const { app, page } = await mac.launch()
+  await signIn(page, ann)
+  await app.evaluate(({ safeStorage }) => {
+    const refuse = () => Promise.reject(new Error('no key'))
+    Object.assign(safeStorage, { encryptStringAsync: refuse, decryptStringAsync: refuse })
+  })
+  await page.reload()
+  await expect(page.getByText(/cannot use the Keychain/)).toBeVisible()
+  await expect(page.getByText(ann.email)).toBeVisible() // the data stays
+  await access(join(mac.profile, 'session.bin'))
+  await app.close()
+  const again = await mac.launch()
+  await expect(badge(again.page)).toHaveText('Synced')
+})
+
+test('asks about a link again when the page reloads before the answer', async ({ mac }) => {
+  const { app, page } = await mac.launch()
+  await expect(heading(page, 'Sign in to Graphbrain')).toBeVisible()
+  await openLink(app, `graphbrain://invite/${'x'.repeat(43)}`)
+  await expect(dialog(page, 'Open this invitation?')).toBeVisible()
+  await page.reload()
+  await dialog(page, 'Open this invitation?').getByRole('button', { name: 'Cancel' }).click()
+  await page.reload()
+  await expect(heading(page, 'Sign in to Graphbrain')).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('contains only its own files', async ({ mac }) => {
   const { app } = await mac.launch()
   const files = await app.evaluate(({ app }) => {

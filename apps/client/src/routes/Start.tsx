@@ -1,10 +1,11 @@
 import { Button } from '@graphbrain/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { AuthPage, Splash } from '../components/AuthPage'
 import { SignInLink, useSignInNeeded } from '../components/SignInLink'
 import { useSignOut } from '../components/SignOut'
 import { companyPath, useCompanies, useCompaniesComplete } from '../lib/company'
+import { KeychainError, keychainStore } from '../lib/desktop'
 import { useOffline } from '../lib/online'
 import { lastCompany } from '../lib/settings'
 import { UnsyncedLink } from './UnsyncedChanges'
@@ -23,6 +24,7 @@ export function Start() {
 export function FirstSync() {
   const offline = useOffline()
   const signOut = useSignOut()
+  const keychainDenied = useSyncExternalStore(keychainStore.subscribe, keychainStore.get)
   if (useSignInNeeded()) {
     return (
       <AuthPage
@@ -36,6 +38,13 @@ export function FirstSync() {
             Sign out
           </Button>
         </div>
+      </AuthPage>
+    )
+  }
+  if (keychainDenied) {
+    return (
+      <AuthPage title="Your data could not be downloaded" intro={new KeychainError().message}>
+        <Button onClick={signOut}>Sign out</Button>
       </AuthPage>
     )
   }

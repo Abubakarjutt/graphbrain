@@ -6,6 +6,7 @@ import {
   OtherAccountError,
   SignInNeededError,
 } from '../data/session'
+import { KeychainError } from './desktop'
 import { PictureError } from './picture'
 
 /** By Supabase Auth's error codes. Its own messages are not written for the people here. */
@@ -36,6 +37,7 @@ export function problemText(error: unknown): string {
     error instanceof LinkError ||
     error instanceof OtherAccountError ||
     error instanceof SignInNeededError ||
+    error instanceof KeychainError ||
     error instanceof PictureError
   ) {
     return error.message

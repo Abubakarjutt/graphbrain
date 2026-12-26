@@ -17,6 +17,12 @@ import { MIN_SIZE, readWindow, restoreWindow, saveWindow } from './windowState'
 
 /** The servers in the client's settings. vite.config.ts puts them in. */
 declare const SERVERS: string[]
+/** Whether e2e/build.ts made this. */
+declare const TEST_BUILD: boolean
+
+// With these any program could read the page, and through it the tokens.
+const debugged = ['remote-debugging-port', 'remote-debugging-pipe'].some((name) => app.commandLine.hasSwitch(name))
+if (app.isPackaged && !TEST_BUILD && debugged) app.exit(1)
 
 // Not the default, which is from the name: the app in /electron already uses "graphbrain".
 if (!app.commandLine.hasSwitch('user-data-dir')) {
@@ -32,7 +38,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let window: BrowserWindow | null = null
-/** The newest one that the page has not taken yet. */
+/** The newest one, until the person has decided about it. A page that reloads asks for it again. */
 let deepLink: string | null = null
 
 function openWindow() {
@@ -113,10 +119,9 @@ function answerPage() {
   handle('token:get', () => tokens.get())
   handle('token:set', (value) => tokens.set(value))
   handle('token:clear', () => tokens.clear())
-  handle('deep-link:take', () => {
-    const taken = deepLink
-    deepLink = null
-    return taken
+  handle('deep-link:get', () => deepLink)
+  handle('deep-link:decided', (path) => {
+    if (path === deepLink) deepLink = null // and not a newer one
   })
 }
 
