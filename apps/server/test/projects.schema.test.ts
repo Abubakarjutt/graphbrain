@@ -113,6 +113,21 @@ const addComment = (taskId: string, author: Person, mentions: string[] = [], db:
     db,
   )
 
+const addFile = (taskId: string, values: Record<string, unknown> = {}) => {
+  const id = randomUUID()
+  return insert('attachments', {
+    id,
+    project_id: project.id,
+    task_id: taskId,
+    uploader_membership_id: ann.membershipId,
+    name: 'a.txt',
+    size: 1,
+    mime_type: 'text/plain',
+    path: `${orgId}/${project.id}/${taskId}/${id}`,
+    ...values,
+  })
+}
+
 const addLabel = (name: string) =>
   insert('project_labels', { project_id: project.id, name, colour: 'red' })
 
@@ -256,19 +271,37 @@ describe('subtasks', () => {
   })
 })
 
+describe('a parent in the bin', () => {
+  let parent: string
+  let child: string
+  beforeEach(async () => {
+    parent = await addTask()
+    child = await addTask({ parent_id: parent })
+    await change(parent, { deleted_at: new Date() })
+  })
+
+  it('takes no live subtasks', async () => {
+    await expect(addTask({ parent_id: parent })).rejects.toMatchObject(rule)
+    const loose = await addTask()
+    await expect(change(loose, { parent_id: parent })).rejects.toMatchObject(rule)
+    await change(parent, { deleted_at: null })
+    await change(loose, { parent_id: parent })
+  })
+
+  it('keeps its subtasks there until it is restored', async () => {
+    await expect(change(child, { deleted_at: null })).rejects.toMatchObject(rule)
+    await change(child, { title: 'Still here' })
+    await change(parent, { deleted_at: null })
+    expect((await get(child)).deleted_at).toBeNull()
+  })
+})
+
 describe('fixed columns', () => {
   it('keep creators and authors', async () => {
     const task = await addTask()
     const common = { project_id: project.id, task_id: task }
     const comment = await addComment(task, ann)
-    const file = await insert('attachments', {
-      ...common,
-      uploader_membership_id: ann.membershipId,
-      name: 'a.txt',
-      size: 1,
-      mime_type: 'text/plain',
-      path: `${orgId}/${project.id}/${task}/${randomUUID()}`,
-    })
+    const file = await addFile(task)
     const update = await insert('task_updates', {
       ...common,
       author_membership_id: ann.membershipId,
@@ -514,9 +547,67 @@ describe('leaving', () => {
     expect(await told()).toEqual(['unassigned manager'])
   })
 
+  it('tells only managers who hold the permission or are admins', async () => {
+    await sql`update project_members set role = 'manager'
+      where project_id = ${project.id} and membership_id = ${bob.membershipId}`
+    await join(project.id, admin, 'manager')
+    await change(child, { deleted_at: new Date() })
+    await forget()
+    await leave(ann)
+    expect(await told()).toEqual(['unassigned admin', 'unassigned manager'])
+  })
+
   it('does not tell the manager who removed them', async () => {
     await by(manager, (tx) => leave(ann, tx))
     expect(await told()).toEqual([])
+  })
+})
+
+describe('reopening a finished task', () => {
+  let task: string
+  beforeEach(async () => {
+    const values = { assignee_membership_id: ann.membershipId, status_id: project.done }
+    task = await addTask({ ...values, created_by_membership_id: bob.membershipId })
+    await forget()
+  })
+  const reopen: [string, (db: Db) => Promise<unknown>][] = [
+    ['by another status', (db) => change(task, { status_id: project.doing }, db)],
+    [
+      'by another category of its status',
+      (db) => change(project.done, { category: 'in_progress' }, db, 'project_statuses'),
+    ],
+  ]
+
+  describe.each(reopen)('%s', (_, run) => {
+    it.each([
+      ['left the project', leave],
+      ['was deactivated', deactivate],
+    ])('unassigns somebody who %s and tells the managers', async (_how, go) => {
+      await go(ann)
+      expect((await get(task)).assignee_membership_id).toBe(ann.membershipId)
+      await forget()
+      await by(admin, run)
+      expect(await get(task)).toMatchObject({ assignee_membership_id: null, completed_at: null })
+      expect((await told()).filter((t) => !t.startsWith('status'))).toEqual(['unassigned manager'])
+      expect((await history(task)).filter(([field]) => field === 'assignee')).toEqual([
+        ['assignee', expect.any(String), null],
+      ])
+    })
+
+    it('keeps somebody who is still there', async () => {
+      await by(admin, run)
+      expect((await get(task)).assignee_membership_id).toBe(ann.membershipId)
+      expect((await told()).filter((t) => !t.startsWith('status'))).toEqual([])
+    })
+
+    it('tells nobody about a task in the bin', async () => {
+      await leave(ann)
+      await change(task, { deleted_at: new Date() })
+      await forget()
+      await by(admin, run)
+      expect((await get(task)).assignee_membership_id).toBeNull()
+      expect((await told()).filter((t) => !t.startsWith('status'))).toEqual([])
+    })
   })
 })
 
@@ -829,17 +920,57 @@ describe('new tables', () => {
     ).rejects.toMatchObject(checkFailed)
     await expect(join(project.id, admin, 'owner')).rejects.toMatchObject(checkFailed)
     const task = await addTask()
-    const attach = (size: number) =>
-      insert('attachments', {
-        project_id: project.id,
-        task_id: task,
-        uploader_membership_id: ann.membershipId,
-        name: 'film.mov',
-        size,
-        mime_type: 'video/quicktime',
-        path: `${orgId}/${project.id}/${task}/${randomUUID()}`,
-      })
-    await attach(50 * 1024 * 1024)
-    await expect(attach(50 * 1024 * 1024 + 1)).rejects.toMatchObject(checkFailed)
+    await addFile(task, { size: 50 * 1024 * 1024 })
+    await expect(addFile(task, { size: 50 * 1024 * 1024 + 1 })).rejects.toMatchObject(checkFailed)
+  })
+
+  it('keep a file under its own company, project, task and id', async () => {
+    const [task, other] = [await addTask(), await addTask()]
+    const id = randomUUID()
+    const wrong = [
+      `${orgId}/${project.id}/${task}/${randomUUID()}`,
+      `${orgId}/${project.id}/${other}/${id}`,
+      `${orgId}/${randomUUID()}/${task}/${id}`,
+      `${randomUUID()}/${project.id}/${task}/${id}`,
+      `${orgId}/${project.id}/${task}/${id}/more`,
+      id,
+    ]
+    for (const path of wrong) {
+      await expect(addFile(task, { id, path }), path).rejects.toMatchObject(checkFailed)
+    }
+    await addFile(task)
+  })
+
+  it('limit a description update to 256 KiB, but not what the server merges', async () => {
+    const task = await addTask()
+    const write = (bytes: number, db: Db) =>
+      insert(
+        'task_updates',
+        {
+          project_id: project.id,
+          task_id: task,
+          author_membership_id: ann.membershipId,
+          data: Buffer.alloc(bytes).toString('base64'),
+        },
+        db,
+      )
+    const limit = 256 * 1024
+    await by(ann, (tx) => write(limit, tx))
+    // Base64 comes in groups of three bytes, so one byte more can look the same.
+    await expect(by(ann, (tx) => write(limit + 3, tx))).rejects.toMatchObject(rule)
+    await write(limit * 4, sql)
+  })
+
+  it('limit mentions to about 1,000 people', async () => {
+    const task = await addTask()
+    const ids = (count: number) => Array.from({ length: count }, () => randomUUID())
+    const describing = (mentions: unknown[]) =>
+      change(task, { description_mentions: sql.json(mentions as string[]) })
+    await addComment(task, ann, ids(1000))
+    await describing(ids(1000))
+    for (const wrong of [ids(1001), ['x'.repeat(50_000)]]) {
+      await expect(addComment(task, ann, wrong)).rejects.toMatchObject(checkFailed)
+      await expect(describing(wrong)).rejects.toMatchObject(checkFailed)
+    }
   })
 })
