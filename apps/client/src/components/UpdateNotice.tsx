@@ -1,7 +1,9 @@
 import { Button, Dialog } from '@graphbrain/ui'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useDataState } from '../data/client'
+import type { StorageStatus } from '../data/db'
 import { useSyncState } from '../data/status'
+import type { Changes } from '../lib/changes'
 import { inUse, reloadToUpdate, updateStore, type NotReloaded } from '../lib/update'
 import { Notice } from './Notice'
 
@@ -11,21 +13,28 @@ const PROBLEMS: Record<NotReloaded, string> = {
   none: 'There is no newer version yet. Try again later.',
 }
 
-/** A notice with the button that reloads into the newest version. A plain reload starts the stored one again. */
-export function ReloadNotice({
-  icon,
-  unavailable,
-  required = false,
-  loses = false,
-  children,
+/** For where `losesOnReload` is true. */
+export const LOST_ON_RELOAD =
+  'Changes that are not uploaded will be lost when you reload, because your browser keeps them only as long as this page.'
+
+/** Whether a reload deletes changes. A version that is too old cannot upload them first. */
+export const losesOnReload = (storage: StorageStatus | null, { ready, waiting, refusals }: Changes) =>
+  storage === 'memory_only' && (!ready || waiting.length > 0 || refusals.some(({ onlyHere }) => onlyHere))
+
+/**
+ * Reloads into the newest version. A plain reload starts the stored one again. Render `question`
+ * where it stays while it is open, and `problem` next to the button.
+ */
+export function useReload({
+  required,
+  onReload,
+  returnFocus,
 }: {
-  icon: 'alert' | 'download'
-  unavailable?: string
   /** This version is of no use any more. */
-  required?: boolean
-  /** The reload deletes changes, so it asks first. */
-  loses?: boolean
-  children: ReactNode
+  required: boolean
+  /** Called when it starts, so after the question. */
+  onReload?: () => void
+  returnFocus?: () => void
 }) {
   const [state, setState] = useState<'idle' | 'busy' | NotReloaded>('idle')
   const [asking, setAsking] = useState(false)
@@ -33,27 +42,20 @@ export function ReloadNotice({
   const reload = () => {
     setAsking(false)
     setState('busy')
+    onReload?.()
     void reloadToUpdate({ required }).then((outcome) => outcome !== 'reloading' && setState(outcome))
   }
-  return (
-    <Notice
-      icon={icon}
-      action={
-        <Button
-          busy={state === 'busy'}
-          unavailable={unavailable}
-          onClick={loses ? () => setAsking(true) : reload}
-        >
-          Reload to update
-        </Button>
-      }
-    >
-      {children}
-      {state !== 'idle' && state !== 'busy' && ` ${PROBLEMS[state]}`}
+  return {
+    busy: state === 'busy',
+    problem: state === 'idle' || state === 'busy' ? '' : PROBLEMS[state],
+    /** `loses`: it deletes changes, so it asks first. */
+    start: ({ loses }: { loses: boolean }) => (loses ? setAsking(true) : reload()),
+    question: (
       <Dialog
         open={asking}
         title="Reload and lose changes?"
         initialFocus={cancel}
+        returnFocus={returnFocus}
         onClose={() => setAsking(false)}
         onSubmit={reload}
         footer={
@@ -72,6 +74,39 @@ export function ReloadNotice({
           when it reloads, and this version can no longer upload them. Write down what you need first.
         </p>
       </Dialog>
+    ),
+  }
+}
+
+/** A notice with the button that reloads into the newest version. */
+export function ReloadNotice({
+  icon,
+  unavailable,
+  required = false,
+  loses = false,
+  children,
+}: {
+  icon: 'alert' | 'download'
+  unavailable?: string
+  /** This version is of no use any more. */
+  required?: boolean
+  /** The reload deletes changes, so it asks first. */
+  loses?: boolean
+  children: ReactNode
+}) {
+  const { busy, problem, start, question } = useReload({ required })
+  return (
+    <Notice
+      icon={icon}
+      action={
+        <Button busy={busy} unavailable={unavailable} onClick={() => start({ loses })}>
+          Reload to update
+        </Button>
+      }
+    >
+      {children}
+      {problem && ` ${problem}`}
+      {question}
     </Notice>
   )
 }

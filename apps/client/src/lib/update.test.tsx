@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { company, person, setupApp } from '../../test/app'
 import { addDepartment } from '../../test/db'
 import type { DataState } from '../data/client'
@@ -158,6 +158,56 @@ describe('the notice', () => {
     await act(async () => void (await addDepartment(db(), 'd1')))
     act(() => client.state.set({ ...client.state.get(), updateRequired: true } as DataState))
     expect(await screen.findByText(/Your changes are kept on this device/)).toBeTruthy()
+  })
+
+  describe('in the sync badge', () => {
+    async function openBadge(storageStatus: 'persistent' | 'memory_only') {
+      const app = await open(storageStatus)
+      await act(async () => void (await addDepartment(app.db(), 'd1')))
+      act(() => {
+        app.client.state.set({ ...app.client.state.get(), updateRequired: true } as DataState)
+        syncStateStore.set({ kind: 'attention', count: 1 })
+      })
+      const popover = () => within(screen.getByRole('dialog', { name: 'Sync status' }))
+      await app.user.click(await screen.findByRole('button', { name: 'Needs attention' }))
+      const press = () => app.user.click(popover().getByRole('button', { name: 'Reload to update' }))
+      return { ...app, popover, press }
+    }
+
+    it('asks before it loses what is not uploaded, and then says why it stays', async () => {
+      const { user, log, popover, press } = await openBadge('memory_only')
+      expect(await popover().findByText(/will be lost when you reload/)).toBeTruthy()
+      expect(popover().queryByText(/will upload then/)).toBeNull()
+      await press()
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+      expect(log).toEqual([])
+      const badge = screen.getByRole('button', { name: 'Needs attention' })
+      await waitFor(() => expect(document.activeElement).toBe(badge))
+      await user.click(badge)
+      await press()
+      await user.click(await screen.findByRole('button', { name: 'Reload and lose them' }))
+      expect(await popover().findByText(/could not be loaded/)).toBeTruthy()
+      expect(log).toEqual(['look'])
+    })
+
+    it('gets the new version, and asks nothing where changes are kept', async () => {
+      const { log, registration, popover, press } = await openBadge('persistent')
+      expect(await popover().findByText(/1 change on this device will upload then/)).toBeTruthy()
+      registration.newer = true
+      await press()
+      await waitFor(() => expect(log).toEqual(['look', 'activate', 'reload']))
+    })
+
+    it('waits for another tab with something unsaved', async () => {
+      const { log, registration, waiting, popover, press } = await openBadge('persistent')
+      const tab = new BroadcastChannel('graphbrain-update')
+      onTestFinished(() => tab.close())
+      tab.onmessage = ({ data }) => data === 'in use?' && tab.postMessage('in use')
+      registration.waiting = waiting
+      await press()
+      expect(await popover().findByText(/Another Graphbrain tab has something open/)).toBeTruthy()
+      expect(log).toEqual([])
+    })
   })
 
   it.each(['Save', 'Cancel'])('no longer counts the settings after %s', async (button) => {

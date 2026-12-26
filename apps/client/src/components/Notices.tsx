@@ -2,11 +2,12 @@ import { Button } from '@graphbrain/ui'
 import { useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
 import { useDataClient, useDataState } from '../data/client'
+import type { StorageStatus } from '../data/db'
 import { useChanges } from '../lib/changes'
 import { KeychainError, keychainStore } from '../lib/desktop'
 import { useOffline } from '../lib/online'
 import { Notice } from './Notice'
-import { ReloadNotice, UpdateNotice } from './UpdateNotice'
+import { LOST_ON_RELOAD, losesOnReload, ReloadNotice, UpdateNotice } from './UpdateNotice'
 
 /** What the person has to know wherever they are. Each stays until it no longer holds. */
 export function Notices({ offlineNote }: { offlineNote?: string }) {
@@ -33,7 +34,7 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
         </Notice>
       )}
       {keychainDenied && <Notice icon="alert">{new KeychainError().message}</Notice>}
-      {updateRequired && <TooOld memoryOnly={storage === 'memory_only'} />}
+      {updateRequired && <TooOld storage={storage} />}
       <UpdateNotice quiet={updateRequired} />
       {storage === 'may_be_cleared' && (
         <Notice icon="alert">
@@ -57,15 +58,12 @@ export function Notices({ offlineNote }: { offlineNote?: string }) {
   )
 }
 
-function TooOld({ memoryOnly }: { memoryOnly: boolean }) {
-  const { ready, waiting, refusals } = useChanges()
-  const loses = memoryOnly && (!ready || waiting.length > 0 || refusals.some(({ onlyHere }) => onlyHere))
+function TooOld({ storage }: { storage: StorageStatus | null }) {
+  const loses = losesOnReload(storage, useChanges())
   return (
     <ReloadNotice icon="alert" required loses={loses}>
       This version of Graphbrain is too old to sync.{' '}
-      {loses
-        ? 'Changes that are not uploaded will be lost when you reload, because your browser keeps them only as long as this page.'
-        : 'Your changes are kept on this device.'}
+      {loses ? LOST_ON_RELOAD : 'Your changes are kept on this device.'}
     </ReloadNotice>
   )
 }

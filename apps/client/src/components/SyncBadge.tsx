@@ -7,6 +7,7 @@ import { useChanges } from '../lib/changes'
 import { companyPath, plural, useCompany } from '../lib/company'
 import { QueuedChanges, RefusedChanges } from './ChangeLists'
 import { usePendingCount } from '../lib/rows'
+import { LOST_ON_RELOAD, losesOnReload, useReload } from './UpdateNotice'
 
 export function syncLabel(state: SyncState): string {
   switch (state.kind) {
@@ -33,6 +34,12 @@ export function SyncBadge() {
   const state = useSyncState()
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
+  // Here and not in the popover, which closes when the question opens. It opens again to say how it went.
+  const reload = useReload({
+    required: true,
+    onReload: () => setOpen(true),
+    returnFocus: () => anchor.current?.focus(),
+  })
   const [icon, tone] = ICONS[state.kind]
   return (
     <>
@@ -55,9 +62,10 @@ export function SyncBadge() {
         className="sync-popover"
         onClose={() => setOpen(false)}
       >
-        <SyncDetails state={state} onLeave={() => setOpen(false)} />
+        <SyncDetails state={state} reload={reload} onLeave={() => setOpen(false)} />
         <SeeAll onLeave={() => setOpen(false)} />
       </Popover>
+      {reload.question}
     </>
   )
 }
@@ -79,7 +87,9 @@ function SeeAll({ onLeave }: { onLeave: () => void }) {
   )
 }
 
-function SyncDetails({ state, onLeave }: { state: SyncState; onLeave: () => void }) {
+type Reload = ReturnType<typeof useReload>
+
+function SyncDetails({ state, reload, onLeave }: { state: SyncState; reload: Reload; onLeave: () => void }) {
   const pending = usePendingCount()
   const { waiting } = useChanges()
   switch (state.kind) {
@@ -107,18 +117,30 @@ function SyncDetails({ state, onLeave }: { state: SyncState; onLeave: () => void
         </Details>
       )
     case 'attention':
-      return <Attention count={state.count} pending={pending} onLeave={onLeave} />
+      return <Attention count={state.count} pending={pending} reload={reload} onLeave={onLeave} />
   }
 }
 
-function Attention({ count, pending, onLeave }: { count: number; pending: number; onLeave: () => void }) {
+function Attention({
+  count,
+  pending,
+  reload,
+  onLeave,
+}: {
+  count: number
+  pending: number
+  reload: Reload
+  onLeave: () => void
+}) {
   const data = useDataState()
-  const { refusals } = useChanges()
+  const changes = useChanges()
+  const { refusals } = changes
   const navigate = useNavigate()
   const { signInNeeded, updateRequired } =
     data.phase === 'open' ? data : { signInNeeded: false, updateRequired: false }
   const refused = count - (signInNeeded || updateRequired ? 1 : 0)
   const kept = pending ? ` ${plural(pending, 'change')} on this device will upload then.` : ''
+  const loses = data.phase === 'open' && losesOnReload(data.storage, changes)
   return (
     <>
       {signInNeeded && (
@@ -129,9 +151,14 @@ function Attention({ count, pending, onLeave }: { count: number; pending: number
       {updateRequired && !signInNeeded && (
         <Details
           title="Update Graphbrain"
-          action={<Button onClick={() => location.reload()}>Reload to update</Button>}
+          action={
+            <Button busy={reload.busy} onClick={() => reload.start({ loses })}>
+              Reload to update
+            </Button>
+          }
         >
-          This version is too old to sync.{kept}
+          This version is too old to sync.{loses ? ` ${LOST_ON_RELOAD}` : kept}
+          {reload.problem && ` ${reload.problem}`}
         </Details>
       )}
       {refused > 0 && (
