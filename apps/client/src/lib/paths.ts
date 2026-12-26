@@ -1,5 +1,6 @@
 /** Where a link from an email comes back to. */
-export const callbackUrl = () => `${location.origin}/auth/callback`
+export const callbackUrl = () =>
+  window.desktop ? 'graphbrain://auth/callback' : `${location.origin}/auth/callback`
 
 /** A path of this app, or the start page for anything else: `next` comes from the address. */
 export function safePath(next: string | null | undefined): string {

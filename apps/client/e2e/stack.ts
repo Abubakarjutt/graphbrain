@@ -82,8 +82,8 @@ export async function addPeople(orgId: string, people: { name: string; title?: s
   return rows.map(({ id }) => id)
 }
 
-/** A cable between the page and one server that can be pulled out, also for its workers. */
-export async function cable(target: string) {
+/** A cable between the page and one server that can be pulled out, also for its workers. On any free port by default. */
+export async function cable(target: string, ownPort = 0) {
   const { hostname, port } = new URL(target)
   const sockets = new Set<Socket>()
   let plugged = true
@@ -103,7 +103,7 @@ export async function cable(target: string) {
       from.pipe(to)
     }
   })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(ownPort, '127.0.0.1', resolve))
   const unplug = () => {
     plugged = false
     for (const socket of sockets) socket.destroy()

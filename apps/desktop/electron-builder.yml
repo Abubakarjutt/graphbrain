@@ -1,0 +1,40 @@
+# `npm run dist -w @graphbrain/desktop`: an unsigned app for this Mac, in release/.
+# Not the app in /electron, which has its own configuration at the root.
+appId: com.graphbrain.app
+productName: Graphbrain
+electronVersion: 45.8.2
+directories:
+  output: release
+files:
+  - dist/main.cjs
+  - dist/preload.cjs
+  - dist/client/**
+  # Everything is bundled. Without this it packs what the root app depends on.
+  - '!**/node_modules/**'
+  # The web app's own: the service worker, and SQLite with encryption, which is not used.
+  - '!dist/client/sw.js'
+  - '!dist/client/assets/mc-wa-sqlite*'
+npmRebuild: false
+publish: null
+protocols:
+  # macOS registers this when it first sees the app.
+  name: Graphbrain
+  schemes: [graphbrain]
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  # Apple silicon runs no program whose signature does not fit, and setting fuses changes the
+  # program. This renews the anonymous (ad hoc) signature that Electron comes with. It uses no
+  # certificate and no identity.
+  resetAdHocDarwinSignature: true
+mac:
+  category: public.app-category.productivity
+  icon: ../client/public/icon-512.png
+  target: dir
+  # Never looks for a certificate. Distribution needs signing, notarizing and a dmg: decide later.
+  identity: null
+  notarize: false

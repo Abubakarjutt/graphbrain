@@ -99,6 +99,19 @@ Browser rows cover every case except 5. The browsers were also run at the plain 
 
 **Emergency:** a release that fails while the app loads is replaced by the next one, because a small entry (`src/main.ts`) looks for updates by itself. If that entry or the service worker is broken, publish `apps/client/emergency/sw.js` as `/sw.js`. It drops the stored files and reloads open tabs from the web server. Local databases that are stored stay, with the changes that wait for upload. The reload does not ask, so what is typed and not saved is lost, and tabs whose database is only in memory (`memory_only`) also lose the changes that are not uploaded. The app does not start offline until the real `sw.js` is back. `offline.spec.ts` tests it.
 
+### The Mac app
+
+`apps/desktop`, with Electron 45.8.2 and electron-builder 26.18.0. `npm run dist -w @graphbrain/desktop` writes an unsigned `apps/desktop/release/mac-arm64/Graphbrain.app`. The addresses of the servers come from `apps/client/.env` and are built in, also into its content security policy. The build stops when one is missing.
+
+`npm run test:app -w @graphbrain/desktop` packages the app for the test stack and drives it with Playwright. That build differs in its addresses and in one fuse, `nodeCliInspect`, which Playwright needs. The tests start it with `--use-mock-keychain`, so they never touch the Keychain, and take it off the list of apps that open `graphbrain://` links afterwards.
+
+- **The signature is ad hoc**, with no identity. Apple silicon runs nothing without one, and setting the fuses breaks the one that Electron comes with.
+- **macOS registers `graphbrain://` when the app is first opened.** To undo that: `lsregister -u <path of the app>`.
+- **Data is in** `~/Library/Application Support/com.graphbrain.app`, apart from the old app's `graphbrain`.
+- **A link never acts by itself.** The app asks first, and finishes a sign-in only if it asked for that link and nobody else is signed in.
+
+**Before a release:** sign with a Developer ID and notarize, add a dmg and updates, and allow `graphbrain://auth/callback` as a redirect address in the hosted Supabase project. Then check by hand what the tests replace: that the Keychain keeps the sign-in after a restart and an update, and that a link in an email opens the app. The signed name must stay the same, or macOS asks for the Keychain again.
+
 ### To check by hand: Safari
 
 This takes about 10 minutes on a Mac with macOS 14 or later. Do the setup in "Run it again" first, up to and including `npx vite build`. Then open Terminal in the `spikes/powersync` folder.
@@ -140,7 +153,7 @@ Also worth one pass, in a tab, in a normal Firefox release.
 ### Not covered
 
 - iPhone and iPad, where web apps are installed from the Share menu.
-- A packaged, signed Electron build (`asar`), Windows or Linux.
+- A signed Electron build, Windows or Linux. A packaged, unsigned one (`asar`) is now tested in `apps/desktop/e2e`.
 - Several windows or tabs writing at once, and starting offline after the sign-in token has expired. Both are now tested in `apps/client/e2e` (Playwright's Chromium and WebKit).
 - Browsers clearing stored data, large databases, and conflicting edits.
 

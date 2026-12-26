@@ -75,7 +75,7 @@ export function SignIn({ reason, email: known }: { reason?: SignInReason; email?
         title="Check your email"
         intro={
           <>
-            If <b>{email.trim()}</b> has an account, a link to sign in is on its way. Open it in this browser.
+            If <b>{email.trim()}</b> has an account, a link to sign in is on its way. Open it {window.desktop ? 'on this Mac' : 'in this browser'}.
             It works once.
           </>
         }

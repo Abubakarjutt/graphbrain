@@ -3,12 +3,23 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "main": "dist/main.cjs",
   "scripts": {
-    "test": "vitest run --passWithNoTests",
+    "build": "vite build && vite build ../client --outDir ../desktop/dist/client --emptyOutDir",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --mac --publish never",
+    "test": "vitest run",
+    "test:app": "playwright test",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@graphbrain/client": "*",
+    "@playwright/test": "^1.62.0",
+    "@types/node": "^20",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "typescript": "^5",
+    "vite": "^8.1.5",
     "vitest": "^4.1.10"
   }
 }

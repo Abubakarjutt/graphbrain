@@ -94,7 +94,7 @@ export async function site() {
   }).listen(0, '127.0.0.1')
   await once(front, 'listening')
   const apiUrl = `http://127.0.0.1:${(front.address() as AddressInfo).port}`
-  const services = await Promise.all([STACK.supabaseUrl, apiUrl, STACK.powerSyncUrl].map(cable))
+  const services = await Promise.all([STACK.supabaseUrl, apiUrl, STACK.powerSyncUrl].map((target) => cable(target)))
   Object.assign(process.env, {
     VITE_SUPABASE_URL: services[0]!.url,
     VITE_SUPABASE_PUBLISHABLE_KEY: STACK.publishableKey,

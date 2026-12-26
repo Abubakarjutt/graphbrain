@@ -14,20 +14,21 @@ function finishOnce(session: Session, code: string) {
   return known
 }
 
+/** What is wrong with a link that brought no code. Never its own text, which could be anybody's. */
+export function linkProblem(params: URLSearchParams): string | null {
+  if (params.get('code')) return null
+  return params.get('error_code') === 'otp_expired'
+    ? 'This link has expired or was already used. Ask for a new one.'
+    : 'This link is not complete. Ask for a new one.'
+}
+
 /** `/auth/callback`: where the links in emails about signing in come back to. */
 export function LinkCallback() {
   const { session } = useDataClient()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const code = params.get('code')
-  const [problem, setProblem] = useState<string | null>(
-    // Only the code is used: the text in the address could be anybody's.
-    code
-      ? null
-      : params.get('error_code') === 'otp_expired'
-        ? 'This link has expired or was already used. Ask for a new one.'
-        : 'This link is not complete. Ask for a new one.',
-  )
+  const [problem, setProblem] = useState(() => linkProblem(params))
   useEffect(() => {
     if (!code) return
     let gone = false

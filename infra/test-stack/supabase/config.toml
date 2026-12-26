@@ -29,8 +29,8 @@ enabled = false
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
-# Where links by email may lead: `npm run dev -w @graphbrain/client`.
-additional_redirect_urls = ["http://localhost:5173/**"]
+# Where links by email may lead: `npm run dev -w @graphbrain/client`, and the Mac app.
+additional_redirect_urls = ["http://localhost:5173/**", "graphbrain://auth/callback"]
 enable_signup = true
 
 [auth.email]

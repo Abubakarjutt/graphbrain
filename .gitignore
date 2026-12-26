@@ -54,6 +54,7 @@ test-results/
 
 # workspace build output
 /apps/*/dist
+/apps/desktop/release
 /packages/*/dist
 
 # electron desktop build output

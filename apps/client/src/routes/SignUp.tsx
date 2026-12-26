@@ -49,7 +49,8 @@ export function SignUp() {
         title="Check your email"
         intro={
           <>
-            We sent a link to <b>{email.trim()}</b>. Open it in this browser to confirm your address and sign in.
+            We sent a link to <b>{email.trim()}</b>. Open it{' '}
+            {window.desktop ? 'on this Mac' : 'in this browser'} to confirm your address and sign in.
           </>
         }
       >

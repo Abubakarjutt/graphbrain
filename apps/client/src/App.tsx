@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import './app.css'
 import { AuthPage, Splash } from './components/AuthPage'
+import { DeepLinks } from './components/DeepLinks'
 import { CompanyRoute } from './components/Shell'
 import { SignOutProvider, useSignOut } from './components/SignOut'
 import { useDataClient, useDataState, type DataState } from './data/client'
@@ -30,6 +31,7 @@ export function App() {
     <ToastProvider>
       <SignOutProvider>
         <Phases />
+        <DeepLinks />
       </SignOutProvider>
     </ToastProvider>
   )
