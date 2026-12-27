@@ -240,3 +240,49 @@ test('a task goes to the bin with its subtasks, and a manager gets all of them b
     expect(await refusals(one)).toEqual([])
   }
 })
+
+test('the server puts one row in place of many while two people have it open, and keeps versions', async ({ device }) => {
+  test.setTimeout(240_000)
+  const { ann, bob, projectId } = await team(device)
+  const id = await addTask(ann, bob, { projectId, title: 'Plan', assigneeId: bob.me })
+  for (const one of [ann, bob]) await show(one, id)
+  await editor(bob.page).click()
+  await bob.page.keyboard.type('Secret plan')
+  await expect(editor(ann.page)).toHaveText('Secret plan')
+
+  /** The job runs every minute, for rows older than an hour. */
+  const compacted = async () => {
+    await nothingWaits(bob)
+    await sql`update task_updates set created_at = now() - interval '2 hours' where task_id = ${id}`
+    await expect
+      .poll(() => sql`select author_membership_id as by from task_updates where task_id = ${id}`, { timeout: 90_000 })
+      .toEqual([{ by: null }])
+    for (const one of [ann, bob]) {
+      await expect.poll(() => query(one, 'select author_membership_id as by from task_updates')).toEqual([{ by: null }])
+    }
+  }
+  await compacted()
+  for (const one of [ann, bob]) await expect(editor(one.page)).toHaveText('Secret plan')
+
+  // The same editors go on.
+  for (let n = 0; n < 'Secret plan'.length; n += 1) await bob.page.keyboard.press('Backspace')
+  await bob.page.keyboard.type('Plan')
+  await expect(editor(ann.page)).toHaveText('Plan')
+  await compacted()
+  await expect(editor(bob.page)).toHaveText('Plan')
+  expect(await refusals(bob)).toEqual([])
+
+  const history = ({ page, person }: Device) =>
+    page.evaluate(([org, one]) => window.app.history(org!, one!), [person.orgId, id])
+  const purge = ({ page, person }: Device) =>
+    page.evaluate(([org, one]) => window.app.purgeHistory(org!, one!), [person.orgId, id])
+  expect(await history(bob)).toEqual(['Plan', 'Secret plan'])
+  await expect(purge(bob)).rejects.toThrow(/not allowed/)
+  await purge(ann)
+  expect(await history(ann)).toEqual([])
+  await sql`update memberships set role = 'guest' where id = ${bob.me}`
+  await expect(history(bob)).rejects.toThrow(/not allowed/)
+  await expect(editor(ann.page)).toHaveText('Plan')
+  await unplug(ann)
+  await expect(history(ann)).rejects.toThrow(/cannot be reached/)
+})

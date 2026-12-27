@@ -1,3 +1,4 @@
+import { plainText } from '@graphbrain/description'
 import { createRoot } from 'react-dom/client'
 import * as data from '../../src'
 import {
@@ -54,6 +55,13 @@ const app = {
     if (!outcome.ok) throw new Error(outcome.message)
     return outcome.id
   },
+  /** Its versions as plain text, the newest first. */
+  async history(orgId: string, taskId: string) {
+    const { versions } = await data.loadHistory(client.api, { orgId, taskId })
+    const open = versions.map(({ id }) => data.loadVersion(client.api, { orgId, taskId, versionId: id }))
+    return (await Promise.all(open)).map(({ doc }) => plainText(doc))
+  },
+  purgeHistory: (orgId: string, taskId: string) => data.purgeHistory(client.api, { orgId, taskId }),
   openProject(orgId: string, id: string) {
     project = openProject(actor(orgId), id)
   },

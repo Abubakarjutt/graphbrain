@@ -1,4 +1,4 @@
-import { decodeRow, encodeRow, loadDescription, plainText, textOf } from '@graphbrain/description'
+import { decodeRow, deviceRow, encodeRow, loadDescription, plainText, textOf } from '@graphbrain/description'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { onServer, projectDevice, receive, task, type ProjectDevice } from '../../test/projects'
@@ -96,6 +96,26 @@ describe('openDescription', () => {
     await vi.waitFor(() => expect(says(one)).toBe('Hello\nWorld'))
     await one.flush()
     expect(await on.queue()).toEqual([])
+  })
+
+  it('goes on in the same document when the server puts one row in place of many', async () => {
+    const lines = rowsOf('Hello', 'World')
+    await receive(on.db, [row('r1', lines[0]!), row('r2', lines[1]!)])
+    const one = await open()
+    const doc = docOf(one)
+    const { type } = edit(one)
+    type('Oh ')
+    await one.flush()
+    const [mine] = await sent()
+    await onServer(on.db, "delete from task_updates where task_id = 't1'")
+    const [table, values] = row('all', deviceRow([...lines, mine!]))
+    await receive(on.db, [[table, { ...values, author_membership_id: null }]])
+    type('My ')
+    await one.flush()
+    expect(docOf(one)).toBe(doc)
+    expect(says(one)).toBe('My Oh Hello\nWorld')
+    const rows = await on.db.getAll<{ data: string }>('select data from task_updates')
+    expect(plainText(loadDescription(rows.map(({ data }) => data)))).toBe('My Oh Hello\nWorld')
   })
 
   it('hands every row to the binding, and sends nothing while it waits', async () => {
