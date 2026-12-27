@@ -304,6 +304,13 @@ export class LineBinding {
     if (!this.#composing && !this.#editor!.view.composing) return
     this.#editor!.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
   }
+  /**
+   * The person may write again. The browser ended a composition when they no longer could, but ProseMirror does
+   * not listen to that in a text that is only read, and would go on thinking that it composes.
+   */
+  editableAgain() {
+    if (!this.#composing) this.endUnreported()
+  }
   /** A composition ended. */
   composed() {
     this.#composing = false
@@ -536,7 +543,9 @@ export class LineBinding {
         undoer[flag] = false
       }
       if (kinds.length) undoer[back].at(-1)!.meta.set('kinds', kinds)
-      if (done || kinds.length) return this.#restore(step.meta.get('selection') as Where | undefined)
+      if (!done && !kinds.length) continue
+      this.#endDropped() // before the cursor moves, which looks anew where the browser composes
+      return this.#restore(step.meta.get('selection') as Where | undefined)
     }
   }
 

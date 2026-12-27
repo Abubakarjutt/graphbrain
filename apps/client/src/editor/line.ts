@@ -270,12 +270,20 @@ export const Line = Node.create<{ people: () => Person[] }, Storage>({
               storage.leaving = false
               return false
             },
-            // Text over several lines that came without a key: an emoji, dictation. ProseMirror only does the
-            // keys itself. The browser would join the lines on the page, and can lose the text doing so.
             beforeinput(view, event) {
-              const { data } = event
+              const { data, inputType } = event
+              // ProseMirror leaves every key to the browser while the person composes. Of a line that the browser
+              // split, it would lose the second half.
+              if (view.composing && (inputType === 'insertParagraph' || inputType === 'insertLineBreak')) {
+                event.preventDefault()
+                const enter = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13 })
+                view.someProp('handleKeyDown', (handle) => handle(view, enter))
+                return true
+              }
+              // Text over several lines that came without a key: an emoji, dictation. ProseMirror only does the
+              // keys itself. The browser would join the lines on the page, and can lose the text doing so.
               const { $from, $to, from, to } = view.state.selection
-              if (event.inputType !== 'insertText' || !data || view.composing || $from.sameParent($to)) return false
+              if (inputType !== 'insertText' || !data || view.composing || $from.sameParent($to)) return false
               event.preventDefault()
               const insert = () => view.state.tr.insertText(data).scrollIntoView()
               if (!view.someProp('handleTextInput', (handle) => handle(view, from, to, data, insert)))

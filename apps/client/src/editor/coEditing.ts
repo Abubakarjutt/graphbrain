@@ -48,8 +48,12 @@ export const CoEditing = Extension.create<{ binding: LineBinding }>({
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        view: () => ({
-          update: (view, before) => this.options.binding.check(before.doc === view.state.doc),
+        view: ({ editable }) => ({
+          update: (view, before) => {
+            this.options.binding.check(before.doc === view.state.doc)
+            if (view.editable && !editable) this.options.binding.editableAgain()
+            editable = view.editable
+          },
         }),
         props: {
           handleDOMEvents: {
@@ -58,7 +62,9 @@ export const CoEditing = Extension.create<{ binding: LineBinding }>({
               return false
             },
             input: (_, event) => {
-              const { isComposing, inputType } = event as InputEvent
+              // A ticked checkbox sends one as well. It is not text.
+              if (!(event instanceof InputEvent)) return false
+              const { isComposing, inputType } = event
               if (isComposing) this.options.binding.composes()
               // WebKit reports the text a composition ends in right before its end, and not as composing.
               else if (!/Composition/.test(inputType)) this.options.binding.endUnreported()

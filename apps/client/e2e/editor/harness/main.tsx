@@ -79,6 +79,8 @@ function createApp({ rows = [], id, timed = false, whole = false, maxWait }: Sta
     errors,
     spent,
     people,
+    /** Compositions that began. */
+    starts: 0,
     get binding() {
       return binding
     },
