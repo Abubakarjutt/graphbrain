@@ -1,4 +1,4 @@
-import { deviceRow, historyRow, loadDescription, mentionsIn } from '@graphbrain/description'
+import { deviceRow, historyRow, Incoming, loadDescription, mentionsIn } from '@graphbrain/description'
 import { newlyMentioned } from '@graphbrain/domain'
 import { Person, type SeedLine } from './person'
 
@@ -12,6 +12,9 @@ export class Group {
   mentions: string[] = []
   told: string[] = []
   people: Person[] = []
+  /** Rows the real server would not have taken. */
+  refused: string[] = []
+  #incoming = new Incoming([])
   /** Which rows each person has, and how many of their own they sent. */
   #got = new Map<Person, Set<string>>()
   #sent = new Map<Person, number>()
@@ -28,6 +31,7 @@ export class Group {
     seed.flush()
     group.server = [...seed.rows]
     seed.close()
+    group.#incoming = new Incoming(group.server.map((data) => ({ data, author: 'seed' })))
     group.mentions = group.server.flatMap(mentionsIn)
     for (const name of names) await group.add(name)
     return group
@@ -53,6 +57,8 @@ export class Group {
     person.flush()
     for (const row of person.rows.slice(this.#sent.get(person))) {
       this.server.push(row)
+      const fit = this.#incoming.take(row, person.name)
+      if (fit !== 'fits' && fit !== 'known') this.refused.push(`${fit}, from ${person.name}`)
       this.#got.get(person)!.add(row)
       const mentioned = mentionsIn(row)
       const fresh = newlyMentioned(this.mentions, mentioned, mentioned)
@@ -84,6 +90,7 @@ export class Group {
     this.history = historyRow([...(this.history ? [this.history] : []), ...fresh])
     this.#deviceRow = deviceRow(this.server)
     this.server = [this.#deviceRow]
+    this.#incoming = new Incoming([{ data: this.#deviceRow, author: null }])
   }
   async undo(...names: string[]) {
     for (const name of names) await this.at(name).undo()
@@ -99,7 +106,7 @@ export class Group {
   async problems(shuffle = (rows: string[]) => [...rows].reverse()): Promise<string[]> {
     this.sync()
     const want = this.people[0]!.json()
-    const bad: string[] = []
+    const bad = this.refused.map((row) => `the server refuses a row: ${row}`)
     const look = (who: Person, how: string) => {
       bad.push(...who.problems().map((problem) => `${how}: ${problem}`))
       if (who.json() !== want) bad.push(`${how} differs: ${who.shape()} / ${this.people[0]!.shape()}`)

@@ -1,6 +1,6 @@
 import * as Y from 'yjs'
 import { readCopy } from './copies'
-import { loadRows } from './lines'
+import { loadRows, textOf } from './lines'
 import { decodeRow, encodeRow } from './rows'
 
 /**
@@ -12,11 +12,17 @@ export type Fit = 'fits' | 'known' | 'misses' | 'invalid'
 /** The author is null for the row that replaces many. */
 export type StoredRow = { data: string; author: string | null }
 
-/**
- * Characters that one row can add, delete, and mark as copies. Far more than anybody types between two
- * rows. A few bytes can claim any number, and history goes through them one by one.
- */
+/** Characters that one row can add or delete. Far more than anybody types between two rows. */
 const MOST = 1_000_000
+
+/**
+ * Characters in a description that can be copies left by undo, over all its rows and years. Every one of
+ * them takes memory wherever the description is opened. Each has to be sent as text by the row that marks
+ * it, so it takes megabytes to get there. Beyond it only an undo that brings text back is refused.
+ */
+export const MOST_COPIES = 1_000_000
+
+type Structs = ReturnType<typeof Y.decodeUpdate>['structs']
 
 const total = (lengths: number[]) => lengths.reduce((sum, length) => sum + length, 0)
 
@@ -30,6 +36,7 @@ export class Incoming {
   /** Who wrote first under a Yjs client id. Each open description has its own. */
   #owners = new Map<number, string>()
   #copies: Map<string, unknown>
+  #copied = 0
 
   /** The oldest row first. */
   constructor(rows: StoredRow[]) {
@@ -48,6 +55,7 @@ export class Incoming {
     this.#doc.store.pendingDs = null
     // Nor do entries that make no sense, which loading skips.
     this.#copies = new Map(this.#doc.getMap('copies').entries())
+    for (const [key, value] of this.#copies) this.#copied += readCopy(key, value)?.length ?? 0
   }
 
   /** Adds the row. After `misses` or `invalid` this can no longer be used. */
@@ -64,16 +72,17 @@ export class Incoming {
       Y.applyUpdate(this.#doc, update)
       const { pendingStructs, pendingDs } = this.#doc.store
       if (pendingStructs || pendingDs) return 'misses'
+      if (!this.#isText(structs)) return 'invalid'
       this.#own(structs, author)
+      this.#rows.add(row)
+      return this.#newCopies(structs)
     } catch {
       return 'invalid'
     }
-    this.#rows.add(row)
-    return this.#newCopies()
   }
 
   /** Under each client id a row goes on exactly where the server's text ends. */
-  #follows(structs: ReturnType<typeof Y.decodeUpdate>['structs'], author: string): Fit {
+  #follows(structs: Structs, author: string): Fit {
     let last = Infinity
     let clock = 0
     let missing = false
@@ -93,14 +102,30 @@ export class Incoming {
     return missing ? 'misses' : 'fits'
   }
 
-  #own(structs: ReturnType<typeof Y.decodeUpdate>['structs'], author: string) {
+  #own(structs: Structs, author: string) {
     for (const { client } of structs.map(({ id }) => id)) {
       if (!this.#owners.has(client)) this.#owners.set(client, author)
     }
   }
 
-  /** Whether the entries that were added to the map of copies make sense. */
-  #newCopies(): Fit {
+  /**
+   * The text of a description has only letters, and objects of one character. Yjs also counts other
+   * things in its length but leaves them out when it is read, so edits would land in the wrong place.
+   */
+  #isText(structs: Structs): boolean {
+    const { store } = this.#doc
+    return structs.every((struct) => {
+      if (!('content' in struct) || !struct.content.isCountable()) return true
+      if (struct.content instanceof Y.ContentString || struct.content instanceof Y.ContentEmbed) return true
+      const { client, clock } = struct.id
+      const items = store.clients.get(client)!
+      const item = items[Y.findIndexSS(items, clock)]!
+      return !(item instanceof Y.Item) || item.parent !== textOf(this.#doc) || item.parentSub !== null
+    })
+  }
+
+  /** Whether the entries that a row adds to the map of copies make sense. */
+  #newCopies(structs: Structs): Fit {
     const { store } = this.#doc
     let length = 0
     for (const [key, value] of this.#doc.getMap('copies').entries()) {
@@ -109,11 +134,18 @@ export class Incoming {
       const copy = readCopy(key, value)
       if (!copy) return 'invalid'
       length += copy.length
-      if (length > MOST) return 'invalid'
       for (const { client, clock } of [copy, copy.from]) {
         if (Y.getState(store, client) < clock + copy.length) return 'misses'
       }
     }
-    return 'fits'
+    if (!length) return 'fits'
+    // An undo sends the text it brings back along with what it copies.
+    const text = structs.filter(
+      (struct) =>
+        'content' in struct &&
+        (struct.content instanceof Y.ContentString || struct.content instanceof Y.ContentEmbed),
+    )
+    this.#copied += length
+    return length <= total(text.map((struct) => struct.length)) && this.#copied <= MOST_COPIES ? 'fits' : 'invalid'
   }
 }

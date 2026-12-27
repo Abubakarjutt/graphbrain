@@ -12,6 +12,7 @@ import {
   loadDescription,
   lostText,
   mentionsIn,
+  MOST_COPIES,
   plainText,
   textOf,
 } from '.'
@@ -126,6 +127,99 @@ describe('Incoming', () => {
     expect(after(...base).take(crafted([], [[7, 0, 900_000]]), 'ann')).toBe('fits')
     const repeated = Array.from({ length: 100 }, (): [number, number, number] => [7, 0, 900_000])
     expect(after(...base).take(crafted([], repeated), 'ann')).toBe('invalid')
+  })
+
+  /** A few bytes that say: here `length` characters were, twice, and the second are copies of the first. */
+  function hollow(client: number, length: number, marked: number, text = '') {
+    const out = encoding.createEncoder()
+    const write = (n: number) => encoding.writeVarUint(out, n)
+    ;[1, 2, client, 0].forEach(write)
+    encoding.writeUint8(out, text ? 4 : 1) // letters, or deleted ones
+    write(1)
+    encoding.writeVarString(out, 'lines')
+    if (text) encoding.writeVarString(out, text)
+    else write(2 * length)
+    encoding.writeUint8(out, 8 | 32) // a value in a map
+    write(1)
+    encoding.writeVarString(out, 'copies')
+    encoding.writeVarString(out, `${client.toString(36)}.${length.toString(36)}`)
+    write(1)
+    encoding.writeAny(out, [marked, client, 0])
+    write(0)
+    return encodeRow(encoding.toUint8Array(out))
+  }
+
+  it('refuses copies of text the row does not send', () => {
+    expect(hollow(1000, 499_990, 499_990).length).toBeLessThan(70)
+    expect(after().take(hollow(1000, 499_990, 499_990), 'ann')).toBe('invalid')
+    expect(after().take(hollow(1000, 1, 1), 'ann')).toBe('invalid')
+    expect(after().take(hollow(1000, 5, 5, 'hellohello'), 'ann')).toBe('fits')
+  })
+
+  it('refuses more copies than a description can be opened with, and only those', () => {
+    const half = 100_000
+    const row = (n: number) => hollow(1000 + n, half, half, 'x'.repeat(2 * half))
+    const rows = Array.from({ length: MOST_COPIES / half }, (_, n) => row(n))
+    const incoming = after()
+    for (const one of rows) expect(incoming.take(one, 'ann')).toBe('fits')
+    // Counted over all rows, also those that were stored before, and after they were compacted.
+    for (const stored of [rows, [deviceRow(rows)]]) {
+      expect(after(...stored).take(device().edit((text) => text.insert(0, 'Hello')), 'bob')).toBe('fits')
+      expect(after(...stored).take(hollow(5, 1, 1, 'xx'), 'bob')).toBe('invalid')
+    }
+    expect(plainText(loadDescription(rows))).toHaveLength(MOST_COPIES)
+  })
+
+  it('leaves a description that opens after many small rows that claim a lot', () => {
+    const rows: string[] = []
+    const incoming = after()
+    const claim = (client: number) => {
+      const one = device()
+      one.doc.clientID = client
+      // Typed and deleted at once: only the number is sent.
+      return one.edit((text) => {
+        text.insert(0, 'x'.repeat(900_000))
+        text.delete(0, 900_000)
+      })
+    }
+    const deletes = (client: number) => crafted([], [[client, 0, 900_000]])
+    for (let client = 1; client <= 40; client++) {
+      for (const row of [claim(client), deletes(client)]) {
+        expect(row.length).toBeLessThan(100)
+        expect(incoming.take(row, 'ann')).toBe('fits')
+        rows.push(row)
+      }
+    }
+    expect(plainText(loadDescription(rows))).toBe('')
+    expect(lostText(rows)).toEqual([])
+    expect(lostText([historyRow(rows)])).toEqual([])
+  })
+
+  it('refuses what Yjs counts in a text but does not show', () => {
+    const contents = [
+      () => new Y.ContentAny([1, 2, 3]),
+      () => new Y.ContentBinary(new Uint8Array(3)),
+      () => new Y.ContentDoc(new Y.Doc()),
+      () => new Y.ContentType(new Y.Map()),
+      () => new Y.ContentJSON([1]),
+    ]
+    for (const content of contents) {
+      const ann = device()
+      const first = ann.edit((text) => text.insert(0, 'ab'))
+      const row = ann.edit((text) =>
+        text.doc!.transact((tr) => {
+          const { doc, _start: right } = text as unknown as { doc: Y.Doc; _start: Y.Item }
+          const id = Y.createID(doc.clientID, Y.getState(doc.store, doc.clientID))
+          new Y.Item(id, null, null, right, right.id, text, null, content()).integrate(tr, 0)
+        }),
+      )
+      expect(after(first).take(row, 'ann'), content.toString()).toBe('invalid')
+    }
+    // The same kind of value is fine beside the text, and a mention or a line's end in it.
+    const ann = device()
+    const incoming = after()
+    expect(incoming.take(ann.edit(({ doc }) => doc!.getMap('kinds').set('a:indent', 2)), 'ann')).toBe('fits')
+    expect(incoming.take(ann.edit((text) => text.insertEmbed(0, { l: 'a' })), 'ann')).toBe('fits')
   })
 
   it('goes on when a stored row cannot be read', () => {

@@ -9,7 +9,7 @@ import * as Y from 'yjs'
 // keep, whatever order the rows arrive in, and drops the others from their own document. Nobody has to
 // write anything for it, so it also holds for somebody who may only read.
 //
-// All copies of one character form a tree: a copy hangs under what it was copied from. The one that
+// All copies of one character form a tree, whose root is the original. The one that
 // stands first in the text is kept. The order of what is in the text never changes, so a new copy can
 // only ever take the place of the one kept, and one that was dropped never has to come back.
 //
@@ -22,8 +22,8 @@ import * as Y from 'yjs'
 // This uses internals of Yjs, which is why its version is pinned. A new one must pass the tests first.
 
 type Id = { client: number; clock: number }
-/** One character that is a copy, or was copied. `best`, the copy to keep, is only set at the root. */
-type Char = Id & { from: Char | null; copies: Char[]; best?: Char }
+/** A character that is a copy, or was copied: its place in the lists of `Copies`. */
+type Char = number
 /** Clocks by client. */
 export type Ids = Map<number, number[]>
 type DeleteSet = ReturnType<typeof Y.createDeleteSet>
@@ -47,23 +47,6 @@ export function keepFormatting(text: Y.Text): Y.Text {
   return text
 }
 
-function rootOf(char: Char): Char {
-  while (char.from) char = char.from
-  return char
-}
-function keptOf(char: Char): Char {
-  const root = rootOf(char)
-  return root.best ?? root
-}
-function* allOf(char: Char): Generator<Char> {
-  const left = [rootOf(char)]
-  while (left.length) {
-    const next = left.pop()!
-    yield next
-    left.push(...next.copies)
-  }
-}
-
 /** What an entry of the map says, or null if no honest app wrote it. */
 export function readCopy(key: string, value: unknown): (Id & { length: number; from: Id }) | null {
   const id = /^([0-9a-z]+)\.([0-9a-z]+)$/.exec(key)
@@ -76,7 +59,17 @@ export function readCopy(key: string, value: unknown): (Id & { length: number; f
 }
 
 export class Copies {
+  /** By client and clock. */
   #chars = new Map<number, Map<number, Char>>()
+  // One entry per character. A description can have a million, and as objects they would take four times
+  // the memory. The characters of a tree are a ring, and each finds the root by going up.
+  #client: number[] = []
+  #clock: number[] = []
+  #isCopy: boolean[] = []
+  #up: Char[] = []
+  #next: Char[] = []
+  /** The copy to keep. Only right at the root. */
+  #best: Char[] = []
   #read = new Set<string>()
   #text: Y.Text
   #doc: Y.Doc
@@ -92,49 +85,79 @@ export class Copies {
     let clocks = this.#chars.get(client)
     if (!clocks) this.#chars.set(client, (clocks = new Map()))
     let char = clocks.get(clock)
-    if (!char) clocks.set(clock, (char = { client, clock, from: null, copies: [] }))
+    if (char === undefined) {
+      char = this.#client.length
+      clocks.set(clock, char)
+      this.#client.push(client)
+      this.#clock.push(clock)
+      this.#isCopy.push(false)
+      for (const list of [this.#up, this.#next, this.#best]) list.push(char)
+    }
     return char
   }
   #find({ client, clock }: Id): Char | undefined {
     return this.#chars.get(client)?.get(clock)
   }
-  #alive({ client, clock }: Id): boolean {
-    return !structAt(this.#doc.store, client, clock).deleted
+  #idOf(char: Char): Id {
+    return { client: this.#client[char]!, clock: this.#clock[char]! }
+  }
+  #isAlive(char: Char): boolean {
+    return !structAt(this.#doc.store, this.#client[char]!, this.#clock[char]!).deleted
+  }
+  #rootOf(char: Char): Char {
+    const up = this.#up
+    while (up[char] !== char) char = up[char] = up[up[char]!]!
+    return char
+  }
+  #keptOf(char: Char): Char {
+    return this.#best[this.#rootOf(char)]!
+  }
+  *#treeOf(char: Char): Generator<Char> {
+    let next = char
+    do {
+      yield next
+      next = this.#next[next]!
+    } while (next !== char)
   }
 
   /** Reads what is new in the map. Gives the new copies. */
   #update(): Char[] {
     const { store } = this.#doc
-    const touched: Char[] = []
+    const news: NonNullable<ReturnType<typeof readCopy>>[] = []
     for (const [key, value] of this.#map.entries()) {
       if (this.#read.has(key)) continue
       const copy = readCopy(key, value)
       if (!copy) continue
-      const { client, clock, length, from: source } = copy
+      const { client, clock, length, from } = copy
       // Rows can arrive before the ones they build on. Then it is read when those are there.
-      if (Y.getState(store, client) < clock + length || Y.getState(store, source.client) < source.clock + length) continue
+      if (Y.getState(store, client) < clock + length || Y.getState(store, from.client) < from.clock + length) continue
       this.#read.add(key)
+      news.push(copy)
+    }
+    if (!news.length) return []
+
+    const place = new Map<unknown, number>()
+    for (let item = this.#text._start; item; item = item.right) place.set(item, place.size)
+    const placeOf = (char: Char) => place.get(structAt(store, this.#client[char]!, this.#clock[char]!)) ?? Infinity
+    const compare = (a: Char, b: Char) =>
+      placeOf(a) - placeOf(b) || this.#client[a]! - this.#client[b]! || this.#clock[a]! - this.#clock[b]!
+    const touched: Char[] = []
+    for (const { client, clock, length, from } of news) {
       for (let i = 0; i < length; i++) {
         const char = this.#char(client, clock + i)
-        const from = this.#char(source.client, source.clock + i)
-        let up: Char | null = from
-        while (up && up !== char) up = up.from
-        if (char.from || up) continue // no honest app writes this
-        char.from = from
-        from.copies.push(char)
+        const source = this.#char(from.client, from.clock + i)
+        const root = this.#rootOf(source)
+        if (this.#isCopy[char] || root === char) continue // no honest app writes this
+        this.#isCopy[char] = true
+        const [best, other] = [this.#best[root]!, this.#best[char]!]
+        if (compare(other, best) < 0) this.#best[root] = other
+        this.#up[char] = root
+        // Two rings become one.
+        const next = this.#next[char]!
+        this.#next[char] = this.#next[root]!
+        this.#next[root] = next
         touched.push(char)
       }
-    }
-    if (!touched.length) return touched
-    const place = new Map<Y.Item, number>()
-    for (let item = this.#text._start; item; item = item.right) place.set(item, place.size)
-    const placeOf = (char: Char) => place.get(itemAt(store, char.client, char.clock))!
-    const isBefore = (a: Char, b: Char) => {
-      const [x, y] = [placeOf(a), placeOf(b)]
-      return x === y ? a.clock < b.clock : x < y
-    }
-    for (const root of new Set(touched.map(rootOf))) {
-      root.best = [...allOf(root)].reduce((a, b) => (isBefore(b, a) ? b : a))
     }
     return touched
   }
@@ -144,10 +167,10 @@ export class Copies {
     const seen = new Set<Char>()
     const out: Ids = new Map()
     for (const char of touched) {
-      const kept = keptOf(char)
+      const kept = this.#keptOf(char)
       if (seen.has(kept)) continue
       seen.add(kept)
-      for (const other of allOf(kept)) if (other !== kept && this.#alive(other)) add(out, other)
+      for (const other of this.#treeOf(kept)) if (other !== kept && this.#isAlive(other)) add(out, this.#idOf(other))
     }
     return out
   }
@@ -167,9 +190,9 @@ export class Copies {
     const going = new Set<Char>()
     for (const id of idsOf(step.insertions)) {
       const char = this.#find(id)
-      if (!char) continue
-      const kept = keptOf(char)
-      if (kept !== char && this.#alive(kept)) add(insertions, kept)
+      if (char === undefined) continue
+      const kept = this.#keptOf(char)
+      if (kept !== char && this.#isAlive(kept)) add(insertions, this.#idOf(kept))
       going.add(kept)
     }
     if (insertions.size) step.insertions = Y.mergeDeleteSets([step.insertions, deleteSet(insertions)])
@@ -177,8 +200,8 @@ export class Copies {
     const once = new Map<Char, Char>()
     for (const id of idsOf(step.deletions)) {
       const char = this.#find(id)
-      if (!char) continue
-      const kept = keptOf(char)
+      if (char === undefined) continue
+      const kept = this.#keptOf(char)
       if (char === kept || !once.has(kept)) once.set(kept, char)
     }
     const deletions: Ids = new Map()
@@ -191,8 +214,8 @@ export class Copies {
           for (let i = 0; i < item.length; i++) {
             const id = { client, clock: clock + i }
             const char = item instanceof Y.Item && item.countable ? this.#find(id) : undefined
-            const kept = char && keptOf(char)
-            if (!kept || (once.get(kept) === char && (going.has(kept) || !this.#alive(kept)))) add(deletions, id)
+            const kept = char === undefined ? undefined : this.#keptOf(char)
+            if (kept === undefined || (once.get(kept) === char && (going.has(kept) || !this.#isAlive(kept)))) add(deletions, id)
           }
         }),
       'prepare',
@@ -214,7 +237,7 @@ export class Copies {
       const fromAt = (i: number): Id => {
         const own = { client: id.client, clock: id.clock + i }
         const char = this.#find(own)
-        return char ? keptOf(char) : own
+        return char === undefined ? own : this.#idOf(this.#keptOf(char))
       }
       for (let i = 0, end; i < item.length; i = end) {
         const first = fromAt(i)

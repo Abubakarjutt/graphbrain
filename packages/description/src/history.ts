@@ -11,50 +11,59 @@ export const historyRow = (rows: string[]): string =>
 /** One row in place of many, without deleted text, for the devices. Never merge it back into history: its gaps would replace the text there. */
 export const deviceRow = (rows: string[]): string => encodeRow(Y.encodeStateAsUpdate(loadDescription(rows)))
 
-/** What a piece of the text says: a letter, or a mention, which is one character. */
-function says(content: unknown, i: number): string | null {
-  if (content instanceof Y.ContentString) return content.str[i]!
+/** What a piece of the text says: letters, or a mention, which is one character. */
+function says(content: unknown): string | null {
+  if (content instanceof Y.ContentString) return content.str
   if (content instanceof Y.ContentEmbed && isMention(content.embed)) return mentionText(content.embed)
   return null
 }
 
+/** `length` counts characters. A mention has one, whatever it says. */
 type Piece = { client: number; clock: number; length: number; text: string }
 
-/** Every character in the rows by its id, `client:clock`, and the ids that a row says were deleted. */
+const end = ({ clock, length }: Piece) => clock + length
+/** Only a piece of letters is ever cut. */
+const cut = (piece: Piece, from: number, to: number): Piece =>
+  from === piece.clock && to === end(piece)
+    ? piece
+    : { ...piece, clock: from, length: to - from, text: piece.text.slice(from - piece.clock, to - piece.clock) }
+
+/**
+ * The text in the rows, each character once, and what the rows say was deleted. In pieces, never by the
+ * character: a few bytes can say that a million were deleted.
+ */
 function read(rows: string[]) {
-  const typed = new Map<string, string>()
-  const deleted = new Set<string>()
-  for (const row of rows) {
-    const { structs, ds } = Y.decodeUpdate(decodeRow(row))
+  const updates = rows.map((row) => Y.decodeUpdate(decodeRow(row)))
+  const all: Piece[] = []
+  for (const { structs } of updates) {
     for (const struct of structs) {
-      const content = 'content' in struct ? struct.content : null
-      if (says(content, 0) === null) continue
-      for (let i = 0; i < struct.length; i++) typed.set(`${struct.id.client}:${struct.id.clock + i}`, says(content, i)!)
+      const text = 'content' in struct ? says(struct.content) : null
+      if (text !== null) all.push({ ...struct.id, length: struct.length, text })
     }
-    for (const [client, ranges] of ds.clients)
-      for (const { clock, len } of ranges) for (let i = 0; i < len; i++) deleted.add(`${client}:${clock + i}`)
   }
-  return { typed, deleted }
+  const typed: Piece[] = []
+  for (const piece of all.sort((a, b) => a.client - b.client || a.clock - b.clock)) {
+    const last = typed.at(-1)
+    const from = last?.client === piece.client ? Math.max(end(last), piece.clock) : piece.clock
+    if (from < end(piece)) typed.push(cut(piece, from, end(piece)))
+  }
+  return { typed, deleted: Y.mergeDeleteSets(updates.map(({ ds }) => ds)) }
 }
 /** Characters typed one after the other, together. */
-function pieces(typed: [id: string, text: string][]): Piece[] {
-  const out: Piece[] = []
-  const chars = typed.map(([id, text]) => {
-    const [client, clock] = id.split(':').map(Number) as [number, number]
-    return { client, clock, text }
-  })
-  for (const { client, clock, text } of chars.sort((a, b) => a.client - b.client || a.clock - b.clock)) {
+function joined(pieces: Piece[]): Piece[] {
+  const out: (Piece & { texts: string[] })[] = []
+  for (const piece of pieces) {
     const last = out.at(-1)
-    if (last?.client === client && last.clock + last.length === clock) {
-      last.text += text
-      last.length++
-    } else out.push({ client, clock, length: 1, text })
+    if (last?.client === piece.client && end(last) === piece.clock) {
+      last.texts.push(piece.text)
+      last.length += piece.length
+    } else out.push({ ...piece, texts: [piece.text] })
   }
-  return out
+  return out.map(({ texts, ...piece }) => ({ ...piece, text: texts.join('') }))
 }
 
 /** All text ever typed that the rows still have, deleted or not. */
-export const everTyped = (rows: string[]): string[] => pieces([...read(rows).typed]).map(({ text }) => text)
+export const everTyped = (rows: string[]): string[] => joined(read(rows).typed).map(({ text }) => text)
 
 export type LostText = { text: string; line: string | null; client: number }
 
@@ -69,17 +78,44 @@ export function lostText(rows: string[]): LostText[] {
   const { typed, deleted } = read(rows)
   const { store } = loadRows(rows, true)
   const itemAt = (client: number, clock: number) => {
-    const structs = store.clients.get(client)
-    return structs && clock < Y.getState(store, client) ? structs[Y.findIndexSS(structs, clock)] : undefined
+    const structs = store.clients.get(client)!
+    return structs[Y.findIndexSS(structs, clock)]!
   }
-  const gone = [...typed].filter(([id]) => {
-    const [client, clock] = id.split(':').map(Number) as [number, number]
-    return !deleted.has(id) && itemAt(client, clock)?.deleted
-  })
-  return pieces(gone).map(({ text, client, clock }) => {
+  const gone: Piece[] = []
+  for (const piece of typed) {
+    const ranges = deleted.clients.get(piece.client) ?? []
+    let at = piece.clock
+    // Behind the state it waits for a missing row.
+    const to = Math.min(end(piece), Y.getState(store, piece.client))
+    let n = firstBehind(ranges, at)
+    while (at < to) {
+      const range = ranges[n]
+      if (range && range.clock <= at) {
+        at = range.clock + range.len
+        n++
+        continue
+      }
+      const item = itemAt(piece.client, at)
+      const next = Math.min(to, item.id.clock + item.length, range?.clock ?? Infinity)
+      if (item.deleted) gone.push(cut(piece, at, next))
+      at = next
+    }
+  }
+  return joined(gone).map(({ text, client, clock }) => {
     const item = itemAt(client, clock)
     return { text, client, line: item instanceof Y.Item ? lineAround(item) : null }
   })
+}
+
+/** The first range that ends behind this clock. They are sorted and do not overlap. */
+function firstBehind(ranges: { clock: number; len: number }[], clock: number): number {
+  let [low, high] = [0, ranges.length]
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (ranges[middle]!.clock + ranges[middle]!.len <= clock) low = middle + 1
+    else high = middle
+  }
+  return low
 }
 
 /** The text of the line an item is in, with what was deleted from it. */
@@ -89,7 +125,7 @@ function lineAround(item: Y.Item): string | null {
   while (first.left && !isEnd(first.left)) first = first.left
   let line = ''
   for (let i: Y.Item | null = first; i && !isEnd(i); i = i.right)
-    if (i.countable) for (let n = 0; n < i.length; n++) line += says(i.content, n) ?? ''
+    line += says(i.content) ?? ''
   return line || null
 }
 
