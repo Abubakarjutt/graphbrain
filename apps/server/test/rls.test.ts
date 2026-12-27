@@ -357,11 +357,13 @@ describe('privileges', () => {
   const tables = [
     ...['orgs', 'profiles', 'memberships', 'departments', 'department_members'],
     ...['department_closure', 'invitations', 'audit_events', 'applied_transactions'],
-    ...['write_rejections', 'department_people', 'project_people', ...PROJECT_TABLES],
+    ...['write_rejections', 'department_people', 'project_people', 'files_to_delete'],
+    ...PROJECT_TABLES,
   ]
 
   const serverOnly = [
     ...['department_closure', 'applied_transactions', 'department_people', 'project_people'],
+    'files_to_delete',
   ]
 
   // The complete list. Anything a client may not write must not appear here.

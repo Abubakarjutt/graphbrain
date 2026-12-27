@@ -13,15 +13,3 @@ export async function ageAudit(sql: Sql, now: Date): Promise<number> {
   const { count } = await sql`update audit_events set synced = false where synced and at < ${cutoff}`
   return count
 }
-
-/** Runs it now and then daily, until the returned function is called. */
-export function startAgeAudit(sql: Sql): () => void {
-  const run = () =>
-    ageAudit(sql, new Date()).catch((error: unknown) => {
-      // The next run catches up.
-      console.error('Ageing the audit log failed.', error)
-    })
-  void run()
-  const timer = setInterval(run, DAY_MS)
-  return () => clearInterval(timer)
-}

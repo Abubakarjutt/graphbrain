@@ -3,7 +3,7 @@ import postgres from 'postgres'
 import { createApp } from './app'
 import { createTokenVerifier } from './auth'
 import { readEnv } from './env'
-import { startAgeAudit } from './jobs/ageAudit'
+import { ageAudit } from './jobs/ageAudit'
 import { ageProjects } from './jobs/ageProjects'
 import { startDaily } from './jobs/daily'
 import { startEmailUnread } from './jobs/emailUnread'
@@ -33,7 +33,7 @@ const server = serve(
 )
 
 const stopJobs = [
-  startAgeAudit(sql),
+  startDaily('Ageing the audit log', () => ageAudit(sql, new Date())),
   startEmailUnread(sql, sendMail, env.appUrl),
   startDaily('Ageing task history and notifications', () => ageProjects(sql, new Date())),
   startDaily('Emptying the bin', () => emptyBin(sql, removeFiles, new Date())),

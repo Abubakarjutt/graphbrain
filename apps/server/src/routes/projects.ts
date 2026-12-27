@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { AppDeps } from '../app'
 import { requireUser, type AuthEnv } from '../auth'
 import { ApiError, forbidden, notFound } from '../errors'
+import { deleteFiles, recordFiles } from '../jobs/deleteFiles'
 import { asMember, isUuid, readBody } from '../request'
 import { findTarget } from './people'
 
@@ -35,7 +36,7 @@ export function projectRoutes({ sql, verifyToken, removeFiles }: AppDeps) {
   routes.delete('/orgs/:orgId/projects/:id', signedIn, async (c) => {
     const { orgId, id } = c.req.param()
     const { confirmName } = await readBody(c, confirmation)
-    await asMember(sql, orgId, c.get('userId'), async (tx, actor) => {
+    const paths = await asMember(sql, orgId, c.get('userId'), async (tx, actor) => {
       // Before looking, so that others learn nothing about which ids exist.
       if (!canDeleteProject({ orgRole: actor.role })) throw forbidden()
       if (!isUuid(id)) throw notFound()
@@ -45,20 +46,15 @@ export function projectRoutes({ sql, verifyToken, removeFiles }: AppDeps) {
       if (confirmName.trim() !== project.name.trim()) {
         throw new ApiError(400, 'name_mismatch', 'This is not the name of the project.')
       }
-      // A locked task takes no new file, and new tasks wait for the company lock.
-      await tx`select from tasks where org_id = ${orgId} and project_id = ${id} for update`
-      const files = await tx<{ path: string }[]>`
-        select path from attachments where org_id = ${orgId} and project_id = ${id}`
+      // New tasks wait for the company lock.
+      const tasks = await tx<{ id: string }[]>`
+        select id from tasks where org_id = ${orgId} and project_id = ${id}`
+      const files = await recordFiles(tx, tasks.map((task) => task.id))
       await tx`delete from projects where org_id = ${orgId} and id = ${id}`
-      try {
-        // Before the commit: when it fails the rows stay, and with them the paths for
-        // another try.
-        await removeFiles(files.map((file) => file.path))
-      } catch (error) {
-        console.error('Cannot remove the files of a project:', error)
-        throw new ApiError(503, 'files_failed', 'The files could not be deleted. Try again.')
-      }
+      return files
     })
+    // The project is gone, so the answer does not wait for storage.
+    void deleteFiles(sql, removeFiles, paths)
     return c.body(null, 204)
   })
 

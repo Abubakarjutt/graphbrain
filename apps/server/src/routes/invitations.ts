@@ -100,8 +100,9 @@ async function join(tx: TransactionSql, invitation: Invitation, userId: string):
   if (!can(inviter.role, 'people.deactivate', { role: existing.role })) {
     throw forbidden('Ask an admin of this company to invite you again.')
   }
-  await tx`update memberships set status = 'active', role = ${role} where id = ${existing.id}`
-  // They come back with the department of the invitation only.
+  // They come back with the role and department of the invitation only.
+  await tx`update memberships set status = 'active', role = ${role}, can_manage_projects = false
+    where id = ${existing.id}`
   await tx`delete from department_members where org_id = ${orgId} and membership_id = ${existing.id}`
   return existing.id
 }

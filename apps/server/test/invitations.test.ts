@@ -340,6 +340,17 @@ describe('POST /invitations/:token/accept', () => {
     ])
   })
 
+  it('does not bring back the permission to manage projects', async () => {
+    const former = await addMember(orgId, 'member')
+    await sql`update memberships set can_manage_projects = true where id = ${former.membershipId}`
+    await sql`update memberships set status = 'deactivated' where id = ${former.membershipId}`
+    const { token } = await invite(former.email, 'member')
+    expect((await accept(token, former)).status).toBe(200)
+    const [row] = await sql`select status, can_manage_projects from memberships
+      where id = ${former.membershipId}`
+    expect(row).toEqual({ status: 'active', can_manage_projects: false })
+  })
+
   it('reactivates a former admin for an admin but not for HR', async () => {
     const hr = await addMember(orgId, 'hr')
     const former = await addMember(orgId, 'admin', 'deactivated')

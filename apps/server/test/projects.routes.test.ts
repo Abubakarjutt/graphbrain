@@ -45,6 +45,11 @@ const pathsOf = async (projectId: string) =>
   (await sql`select path from attachments where project_id = ${projectId} order by path`).map(
     (row) => row.path as string,
   )
+/** Paths of deleted rows whose files are not removed yet. */
+const recorded = async (org: string) =>
+  (await sql`select path from files_to_delete where starts_with(path, ${org}) order by path`).map(
+    (row) => row.path as string,
+  )
 const exists = async (table: string, id: string) =>
   (await sql`select from ${sql(table)} where id = ${id}`).length === 1
 
@@ -80,13 +85,27 @@ describe('PATCH /orgs/:orgId/members/:id/manage-projects', () => {
     expect(await allowed(actor.membershipId)).toBe(false)
   })
 
-  it('is never given to a guest, but can be taken from one', async () => {
+  it('is never given to a guest', async () => {
     const guest = await addMember(orgId, 'guest')
     expect(await allow(admin, guest.membershipId)).toMatchObject(refused(409, 'guest'))
     expect(await allowed(guest.membershipId)).toBe(false)
-    await sql`update memberships set can_manage_projects = true where id = ${guest.membershipId}`
     expect(await allow(admin, guest.membershipId, false)).toEqual(done)
+    // The database keeps to it as well, whoever writes.
+    await sql`update memberships set can_manage_projects = true where id = ${guest.membershipId}`
     expect(await allowed(guest.membershipId)).toBe(false)
+    const [check] = await sql`select convalidated from pg_constraint
+      where conname = 'memberships_guest_no_projects'`
+    expect(check).toEqual({ convalidated: true })
+  })
+
+  it('is lost by becoming a guest, and does not come back with another role', async () => {
+    const member = await addMember(orgId, 'member')
+    await allow(admin, member.membershipId)
+    for (const role of ['guest', 'member']) {
+      const path = `/orgs/${orgId}/members/${member.membershipId}/role`
+      expect(await call('PATCH', path, admin.token, { role })).toEqual(done)
+      expect(await allowed(member.membershipId), role).toBe(false)
+    }
   })
 
   it('tells the admins when a project is left without a manager', async () => {
@@ -134,6 +153,7 @@ describe('DELETE /orgs/:orgId/projects/:id', () => {
     expect(paths).toHaveLength(2)
 
     expect(await remove(admin, project.id)).toEqual(done)
+    await vi.waitFor(async () => expect(await recorded(orgId)).toEqual([]))
     expect(removed.sort()).toEqual(paths)
     for (const table of PROJECT_TABLES) {
       const column = table === 'projects' ? 'id' : 'project_id'
@@ -186,18 +206,39 @@ describe('DELETE /orgs/:orgId/projects/:id', () => {
     expect(removed).toEqual([])
   })
 
-  it('keeps the rows when the files cannot be removed, so that trying again works', async () => {
+  it('does not wait for storage, and holds no lock meanwhile', async () => {
     const project = await addProject(orgId, admin, [])
+    const other = await addProject(orgId, admin, [])
+    const paths = await pathsOf(project.id)
+    let finish = () => {}
+    const slow = testApp({ removeFiles: () => new Promise((resolve) => (finish = resolve)) })
+    expect(await remove(admin, project.id, 'Website', orgId, slow.call)).toEqual(done)
+    expect(await exists('projects', project.id)).toBe(false)
+    expect(await recorded(orgId)).toEqual(paths)
+    // Needs the lock of the same company.
+    expect(await remove(admin, other.id)).toEqual(done)
+    finish()
+    await vi.waitFor(async () => expect(await recorded(orgId)).toEqual([]))
+  })
+
+  it('remembers files that cannot be removed, for the daily job', async () => {
+    const project = await addProject(orgId, admin, [])
+    const paths = await pathsOf(project.id)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = testApp({
-      removeFiles: () => Promise.reject(new Error('storage is down')),
-    })
-    const answer = await remove(admin, project.id, 'Website', orgId, broken.call)
-    log.mockRestore()
-    expect(answer).toMatchObject(refused(503, 'files_failed'))
-    expect(await pathsOf(project.id)).toHaveLength(1)
-    expect(await remove(admin, project.id)).toEqual(done)
-    expect(removed).toHaveLength(1)
+    try {
+      const broken = testApp({ removeFiles: () => Promise.reject(new Error('storage is down')) })
+      expect(await remove(admin, project.id, 'Website', orgId, broken.call)).toEqual(done)
+      await vi.waitFor(() => expect(log).toHaveBeenCalled())
+    } finally {
+      log.mockRestore()
+    }
+    expect(await exists('projects', project.id)).toBe(false)
+    expect(await recorded(orgId)).toEqual(paths)
+
+    const later: string[] = []
+    await emptyBin(sql, async (some) => void later.push(...some), new Date(0))
+    expect(later).toEqual(expect.arrayContaining(paths))
+    expect(await recorded(orgId)).toEqual([])
   })
 })
 
@@ -245,22 +286,37 @@ describe('the daily jobs', () => {
       for (const id of [recent.task, recent.subtask]) expect(await exists('tasks', id)).toBe(true)
     })
 
-    it('goes on with other companies when files cannot be removed, and tries again', async () => {
-      const { person, orgId: otherOrg } = await outsider()
-      const theirs = await addProject(otherOrg, person, [])
+    it('deletes the rows when files cannot be removed, and tries those again', async () => {
+      const paths = await pathsOf(project.id)
       await bin(project.task, 31)
-      await bin(theirs.task, 31)
       const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-      await empty(async (paths) => {
-        if (paths.some((path) => path.startsWith(orgId))) throw new Error('storage is down')
-      })
+      await empty(() => Promise.reject(new Error('storage is down')))
       expect(log).toHaveBeenCalled()
       log.mockRestore()
-      expect(await exists('tasks', theirs.task)).toBe(false)
-      expect(await pathsOf(project.id)).toHaveLength(1)
-
-      expect(await empty()).toHaveLength(1)
       expect(await exists('tasks', project.task)).toBe(false)
+      expect(await recorded(orgId)).toEqual(paths)
+
+      expect(await empty()).toEqual(paths)
+      expect(await recorded(orgId)).toEqual([])
+      expect(await empty()).toEqual([])
+    })
+
+    it('leaves a task that is restored while it waits', async () => {
+      await bin(project.task, 31)
+      let emptied: Promise<string[]> | undefined
+      await sql.begin(async (tx) => {
+        const [row] = await tx`select lock_org(${orgId}), pg_backend_pid() as pid`
+        emptied = empty()
+        await vi.waitFor(async () => {
+          const waiting = await sql`select from pg_stat_activity
+            where ${row!.pid} = any (pg_blocking_pids(pid))`
+          expect(waiting).toHaveLength(1)
+        })
+        await tx`update tasks set deleted_at = null where id = ${project.task}`
+      })
+      expect(await emptied).toEqual([])
+      expect(await exists('tasks', project.task)).toBe(true)
+      expect(await pathsOf(project.id)).toHaveLength(1)
     })
   })
 
@@ -340,7 +396,11 @@ describe('removeFiles', () => {
   it('removes these files from storage, and passes over one that is not there', async () => {
     const [gone, also, kept] = [newPath(), newPath(), newPath()]
     for (const path of [gone, also, kept]) await upload(path)
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await createFileRemover(supabaseUrl, secretKey)([gone, newPath(), also])
+    // Counts only, no paths.
+    expect(log.mock.calls).toEqual([['Storage removed 2 of 3 files.']])
+    log.mockRestore()
     expect(await stored(gone)).toBe(false)
     expect(await stored(also)).toBe(false)
     expect(await stored(kept)).toBe(true)
@@ -361,8 +421,11 @@ describe('removeFiles', () => {
   it('asks for at most 1,000 at a time, and for nothing when there is nothing', async () => {
     const batches: number[] = []
     const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
-      batches.push((JSON.parse(init!.body as string) as { prefixes: string[] }).prefixes.length)
-      return new Response('[]')
+      const { prefixes } = JSON.parse(init!.body as string) as { prefixes: string[] }
+      batches.push(prefixes.length)
+      // A redirect would take the key along to wherever it points.
+      expect(init!.redirect).toBe('error')
+      return Response.json(prefixes)
     })
     try {
       const removeFiles = createFileRemover(supabaseUrl, secretKey)

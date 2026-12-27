@@ -45,7 +45,7 @@ type Who =
   | 'unpermitted' // has the role on the project, not the permission
   | 'member'
   | 'guest'
-  | 'guestManager' // has the role and the permission, which count for nothing
+  | 'guestManager' // has the role, which counts for nothing
   | 'permitted' // has the permission, on no project
   | 'colleague'
   | 'hr'
@@ -77,7 +77,6 @@ beforeAll(async () => {
   }
   people.guest = await addMember(orgId, 'guest')
   people.guestManager = await addMember(orgId, 'guest')
-  await allow(people.guestManager)
   people.hr = await addMember(orgId, 'hr')
   newcomer = await addMember(orgId, 'member')
   await sql`update memberships set status = 'deactivated'
