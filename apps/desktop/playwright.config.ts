@@ -18,6 +18,7 @@ export default defineConfig({
     env: {
       DATABASE_URL: STACK.databaseUrl,
       SUPABASE_URL: STACK.supabaseUrl,
+      SUPABASE_SECRET_KEY: STACK.secretKey,
       SMTP_URL: STACK.smtpUrl,
       MAIL_FROM: 'Graphbrain <invites@example.com>',
       APP_URL: 'http://127.0.0.1:55374',

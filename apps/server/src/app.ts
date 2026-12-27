@@ -8,13 +8,16 @@ import type { SendMail } from './mail'
 import { invitationRoutes } from './routes/invitations'
 import { orgRoutes } from './routes/orgs'
 import { peopleRoutes } from './routes/people'
+import { projectRoutes } from './routes/projects'
 import { syncRoutes } from './routes/sync'
+import type { RemoveFiles } from './storage'
 
 export type AppDeps = {
   /** Connected as the owner of the tables. */
   sql: Sql
   verifyToken: VerifyToken
   sendMail: SendMail
+  removeFiles: RemoveFiles
   now: () => Date
   /** Where the web app runs, without a trailing slash. Invitation links start with it. */
   appUrl: string
@@ -45,6 +48,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', orgRoutes(deps))
   app.route('/', invitationRoutes(deps))
   app.route('/', peopleRoutes(deps))
+  app.route('/', projectRoutes(deps))
   app.route('/', syncRoutes(deps))
 
   app.notFound((c) => c.json({ code: 'not_found', message: 'There is nothing here.' }, 404))

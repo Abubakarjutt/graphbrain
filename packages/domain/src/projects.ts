@@ -46,7 +46,7 @@ export function canRemoveAttachment(a: Actor, uploaderId: string): boolean {
 }
 
 /** Permanently. */
-export function canDeleteProject(a: Actor): boolean {
+export function canDeleteProject(a: Pick<Actor, 'orgRole'>): boolean {
   return a.orgRole === 'admin'
 }
 

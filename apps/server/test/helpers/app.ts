@@ -11,14 +11,16 @@ export const DESKTOP_ORIGIN = 'app://graphbrain'
 /** The link in an invitation mail. */
 export const linkIn = (mail: Mail) => /https:\/\/\S+/.exec(mail.text)![0]
 
-/** The app on the test database, with mail kept in `sent` and a clock tests can set. */
+/** The app on the test database, with mail kept in `sent`, removed files in `removed` and a clock tests can set. */
 export function testApp(overrides: Partial<AppDeps> = {}) {
   const sent: Mail[] = []
+  const removed: string[] = []
   const clock = { now: new Date() }
   const app = createApp({
     sql,
     verifyToken: createTokenVerifier(supabaseUrl),
     sendMail: async (mail) => void sent.push(mail),
+    removeFiles: async (paths) => void removed.push(...paths),
     now: () => clock.now,
     appUrl: APP_URL,
     desktopOrigin: DESKTOP_ORIGIN,
@@ -46,7 +48,7 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     return { status: res.status, body: text ? JSON.parse(text) : null }
   }
 
-  return { app, call, sent, clock }
+  return { app, call, sent, removed, clock }
 }
 
 export type Person = Awaited<ReturnType<typeof createUser>> & { membershipId: string }

@@ -10,6 +10,9 @@ export const mailUrl = 'http://127.0.0.1:55324'
 // The publishable key every local `supabase start` uses, not a secret.
 const SUPABASE_KEY =
   process.env.TEST_SUPABASE_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
+// The secret key every local `supabase start` uses. It opens nothing but such a stack.
+export const secretKey =
+  process.env.TEST_SUPABASE_SECRET_KEY ?? 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz'
 
 /** Connects as the table owner, which row-level security does not apply to. */
 export const sql = postgres(databaseUrl, { onnotice: () => {} })

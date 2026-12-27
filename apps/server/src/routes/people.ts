@@ -8,7 +8,7 @@ import { forbidden, notFound } from '../errors'
 import { asMember, isUuid, readBody, roleSchema } from '../request'
 
 /** The member to change, once the actor's right to do so is certain. */
-async function findTarget(
+export async function findTarget(
   tx: TransactionSql,
   actor: Role,
   action: Action,

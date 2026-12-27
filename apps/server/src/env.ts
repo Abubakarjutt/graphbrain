@@ -6,6 +6,9 @@ const withoutSlash = (value: string) => value.replace(/\/+$/, '')
 const schema = z.object({
   DATABASE_URL: url(/^postgres(ql)?$/),
   SUPABASE_URL: url(/^https?$/).transform(withoutSlash),
+  SUPABASE_SECRET_KEY: z
+    .string({ error: 'missing' })
+    .regex(/^sb_secret_\S+$/, { error: 'must be a secret key, which starts with sb_secret_' }),
   APP_URL: url(/^https?$/).transform(withoutSlash),
   DESKTOP_ORIGIN: z
     .string()
@@ -28,6 +31,7 @@ export function readEnv(source: Record<string, string | undefined>) {
   return {
     databaseUrl: data.DATABASE_URL,
     supabaseUrl: data.SUPABASE_URL,
+    supabaseSecretKey: data.SUPABASE_SECRET_KEY,
     appUrl: data.APP_URL,
     desktopOrigin: data.DESKTOP_ORIGIN,
     smtpUrl: data.SMTP_URL,

@@ -9,6 +9,7 @@ const api = (port: number, appUrl: string) => ({
   env: {
     DATABASE_URL: STACK.databaseUrl,
     SUPABASE_URL: STACK.supabaseUrl,
+    SUPABASE_SECRET_KEY: STACK.secretKey,
     SMTP_URL: STACK.smtpUrl,
     MAIL_FROM: 'Graphbrain <invites@example.com>',
     APP_URL: appUrl,

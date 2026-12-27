@@ -9,6 +9,8 @@ export const STACK = {
   powerSyncUrl: 'http://127.0.0.1:55328',
   smtpUrl: 'smtp://127.0.0.1:55325',
   publishableKey: 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH',
+  // The same on every local Supabase, so no secret. For the server only.
+  secretKey: 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
 }
 export const API_PORT = 55387
 export const PAGE_URL = 'http://localhost:55373'

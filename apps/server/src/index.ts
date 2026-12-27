@@ -4,12 +4,17 @@ import { createApp } from './app'
 import { createTokenVerifier } from './auth'
 import { readEnv } from './env'
 import { startAgeAudit } from './jobs/ageAudit'
+import { ageProjects } from './jobs/ageProjects'
+import { startDaily } from './jobs/daily'
 import { startEmailUnread } from './jobs/emailUnread'
+import { emptyBin } from './jobs/emptyBin'
 import { createMailer } from './mail'
+import { createFileRemover } from './storage'
 
 const env = readEnv(process.env)
 const sql = postgres(env.databaseUrl)
 const sendMail = createMailer(env.smtpUrl, env.mailFrom)
+const removeFiles = createFileRemover(env.supabaseUrl, env.supabaseSecretKey)
 
 const server = serve(
   {
@@ -17,6 +22,7 @@ const server = serve(
       sql,
       verifyToken: createTokenVerifier(env.supabaseUrl),
       sendMail,
+      removeFiles,
       now: () => new Date(),
       appUrl: env.appUrl,
       desktopOrigin: env.desktopOrigin,
@@ -26,13 +32,16 @@ const server = serve(
   ({ port }) => console.log(`Listening on http://localhost:${port}`),
 )
 
-const stopAgeAudit = startAgeAudit(sql)
-const stopEmailUnread = startEmailUnread(sql, sendMail, env.appUrl)
+const stopJobs = [
+  startAgeAudit(sql),
+  startEmailUnread(sql, sendMail, env.appUrl),
+  startDaily('Ageing task history and notifications', () => ageProjects(sql, new Date())),
+  startDaily('Emptying the bin', () => emptyBin(sql, removeFiles, new Date())),
+]
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
-    stopAgeAudit()
-    stopEmailUnread()
+    for (const stop of stopJobs) stop()
     server.close(() => void sql.end({ timeout: 5 }).then(() => process.exit(0)))
   })
 }
