@@ -1,11 +1,12 @@
 import type { CommonPowerSyncDatabase } from '@powersync/common'
 import { useSyncExternalStore } from 'react'
 import { createStore, type Store } from './browser'
+import { FILE_WAITS } from './queue'
 
 export type SyncState =
   | { kind: 'synced' }
   | { kind: 'syncing' }
-  /** `pending` is how many saved changes wait to be uploaded. */
+  /** `pending` is how many saved changes and files wait to be uploaded. */
   | { kind: 'offline'; pending: number }
   /**
    * Only the person can solve this. `count` is the number of refused changes not
@@ -35,9 +36,11 @@ export function syncStateOf(facts: Facts): SyncState {
 }
 
 const COUNTS = `select
-  (select count(distinct tx_id) from ps_crud) as pending,
+  (select count(distinct tx_id) from ps_crud)
+    + (select count(*) from pending_files f where ${FILE_WAITS}) as pending,
   (select count(*) from write_rejections where dismissed_at is null)
-    + (select count(*) from unsent_changes where dismissed_at is null) as refused`
+    + (select count(*) from unsent_changes where dismissed_at is null)
+    + (select count(*) from pending_files where error is not null and dismissed_at is null) as refused`
 
 /** Keeps `store` up to date until stopped. Call `update` when what `ask` answers changes. */
 export function watchSyncState(
@@ -84,7 +87,7 @@ export function watchSyncState(
   })
   const stopTables = db.onChange(
     { onChange: run },
-    { tables: ['ps_crud', 'write_rejections', 'unsent_changes'] },
+    { tables: ['ps_crud', 'write_rejections', 'unsent_changes', 'pending_files'] },
   )
   run()
   return {

@@ -1,6 +1,7 @@
 import { SyncStreamConnectionMethod, type CommonPowerSyncDatabase } from '@powersync/common'
 import { createContext, use, useSyncExternalStore } from 'react'
 import { Api } from './api'
+import { browserBlobs, type BlobStore } from './blobs'
 import { browserLock, createStore, isFirefox, isWebKit, type Lock, type Store } from './browser'
 import type { Config } from './config'
 import { Connector } from './connector'
@@ -16,12 +17,14 @@ import {
   openOrRecover,
   recover,
   removeDb,
+  userOf,
   requestPersistentStorage,
   soundsDamaged,
   type OpenedDb,
   type Recovery,
   type StorageStatus,
 } from './db'
+import { createFiles, type Files } from './files'
 import { clearForSignOut, countUnsent, signOutMark, type Lost } from './queue'
 import { AccountUnreadableError, Session, type Account, type TokenStore } from './session'
 import { syncStateStore, watchSyncState, type SyncState } from './status'
@@ -58,7 +61,7 @@ export type DataState =
 export type SignOutResult = {
   done: boolean
   /**
-   * Changes that only exist on this device: queued, or set aside and not dismissed.
+   * Changes and files that only exist on this device: queued, or set aside and not dismissed.
    * When done, they were discarded. Null if they could not be counted.
    */
   pending: number | null
@@ -78,6 +81,7 @@ export type DataClientDeps = {
   open?: (userId: string, generation: number) => CommonPowerSyncDatabase
   remove?: (file: string) => Promise<boolean>
   list?: () => Promise<string[]>
+  blobs?: (userId: string) => BlobStore
   storageStatus?: (db: CommonPowerSyncDatabase) => Promise<StorageStatus>
   fetch?: typeof fetch
   lock?: Lock
@@ -87,6 +91,7 @@ export type DataClientDeps = {
 type OpenAccount = Omit<OpenedDb, 'signedOut'> & {
   userId: string
   connector: Connector
+  files: Files
   connected: boolean
   storage: StorageStatus | null
   watch: ReturnType<typeof watchSyncState>
@@ -118,6 +123,7 @@ export class DataClient {
       open: openDb,
       remove: removeDb,
       list: listDbs,
+      blobs: browserBlobs,
       storageStatus: requestPersistentStorage,
       lock: browserLock,
       online: () => navigator.onLine !== false,
@@ -128,6 +134,11 @@ export class DataClient {
     const shared = { session: deps.session, ...(deps.fetch ? { fetch: deps.fetch } : {}) }
     this.api = new Api({ apiUrl: deps.config.apiUrl, ...shared })
     this.photos = new Photos({ ...deps.config, ...shared })
+  }
+
+  /** Files of tasks, of whoever is signed in. Another object whenever `state` has another `db`. */
+  get files(): Files | null {
+    return this.#account?.files ?? null
   }
 
   /** Needs no network. Resolves when the local data can be read, or nobody is signed in. */
@@ -160,6 +171,7 @@ export class DataClient {
   /** Call when the network comes or goes. */
   networkChanged() {
     this.#account?.connector.retrySoon()
+    this.#account?.files.networkChanged()
     void this.#account?.watch.update()
   }
 
@@ -193,7 +205,11 @@ export class DataClient {
         if (!discardPending) return { done: false, pending: null }
         // Whose files they are is not known, so all of them go.
         await this.#close()
-        await this.#deps.lock('databases', async () => this.#forget(key, await this.#deps.list(), null))
+        await this.#deps.lock('databases', async () => {
+          const files = await this.#deps.list()
+          const users = files.map(userOf).filter((id) => id !== null)
+          await this.#forget(key, [...files, ...users.map(contentsOf)], null)
+        })
         return { done: true, pending: null }
       }
       if (!account) return { done: true, pending: 0 }
@@ -267,7 +283,8 @@ export class DataClient {
   async #filesOf(userId: string, generation: number | null): Promise<string[]> {
     const listed = await this.#deps.list().catch(() => [])
     const known = Array.from({ length: (generation ?? 0) + 1 }, (_, n) => dbFilename(userId, n))
-    return [...new Set([...known, ...listed.filter((file) => generationOf(userId, file) !== null)])]
+    const databases = listed.filter((file) => generationOf(userId, file) !== null)
+    return [...new Set([...known, ...databases, contentsOf(userId)])]
   }
 
   /**
@@ -279,7 +296,11 @@ export class DataClient {
     const { session } = this
     const left: string[] = []
     for (const file of session.filesToDelete) {
-      if (!(await this.#deps.remove(file).catch(() => false))) left.push(file)
+      const userId = file.startsWith(CONTENTS) ? file.slice(CONTENTS.length) : null
+      const removed = userId
+        ? this.#deps.blobs(userId).clear().then(() => true)
+        : this.#deps.remove(file)
+      if (!(await removed.catch(() => false))) left.push(file)
     }
     session.setFilesToDelete(left)
     return left
@@ -430,12 +451,24 @@ export class DataClient {
       ...(this.#deps.fetch ? { fetch: this.#deps.fetch } : {}),
     })
     const { db } = opened
+    // Left by an earlier sign-out of the same person. From now on `files` removes what no row
+    // has, and deleting all of it would take what they add.
+    if (session.filesToDelete.includes(contentsOf(userId))) {
+      session.setFilesToDelete(session.filesToDelete.filter((file) => file !== contentsOf(userId)))
+    }
+    const files = createFiles({
+      ...{ db, userId, session, lock, blobs: this.#deps.blobs(userId) },
+      supabaseUrl: this.#deps.config.supabaseUrl,
+      publishableKey: this.#deps.config.publishableKey,
+      ...(this.#deps.fetch ? { fetch: this.#deps.fetch } : {}),
+    })
     const watch = watchSyncState(db, this.syncState, {
       blocked: () => session.signInNeeded || connector.updateRequired,
       online: this.#deps.online,
     })
     const stops = [
       watch.stop,
+      files.stop,
       connector.subscribe(() => {
         this.#publish()
         void watch.update()
@@ -458,6 +491,7 @@ export class DataClient {
       ...opened,
       userId,
       connector,
+      files,
       connected: false,
       watch,
       storage: null,
@@ -570,6 +604,10 @@ export class DataClient {
 }
 
 const logError = (error: unknown) => console.error('The local data client failed:', error)
+
+/** In `session.filesToDelete`, the contents of somebody's files, which no database holds. */
+const CONTENTS = 'graphbrain-files-'
+const contentsOf = (userId: string) => CONTENTS + userId
 
 const RETRY_DELAYS_MS = [250, 750]
 const MAX_REPLACEMENTS = 3

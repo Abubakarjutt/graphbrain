@@ -30,6 +30,10 @@ export function generationOf(userId: string, file: string): number | null {
   return rest ? Number(rest[1] ?? 0) : null
 }
 
+/** Whose database file it is, of any generation. */
+export const userOf = (file: string): string | null =>
+  /^graphbrain-(.+?)(?:-\d{1,6})?\.db$/.exec(file)?.[1] ?? null
+
 /**
  * True for what SQLite says when the file itself is damaged. Only a reason to look with
  * `isDamaged`, because the text may come from elsewhere. Not "not a database" alone,

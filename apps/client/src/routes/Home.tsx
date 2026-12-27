@@ -14,7 +14,8 @@ import { timezoneLabel } from '../lib/timezones'
 type Invitation = { id: string; email: string; role: keyof typeof ROLE_NAMES; expires_at: string }
 const REFUSED = `select 1 as id,
     (select count(*) from write_rejections where dismissed_at is null)
-    + (select count(*) from unsent_changes where dismissed_at is null) as n`
+    + (select count(*) from unsent_changes where dismissed_at is null)
+    + (select count(*) from pending_files where error is not null and dismissed_at is null) as n`
 
 /** Your own profile, and what waits for you or for the server. */
 export function Home() {

@@ -12,6 +12,7 @@ import { dbFilename, type StorageStatus } from '../src/data/db'
 import { Session } from '../src/data/session'
 import { syncStateStore, type SyncState } from '../src/data/status'
 import { API_URL, AUTH_URL, fakeBackend, grant, memoryLocks, memoryStorage, memoryTokenStore } from './backend'
+import { memoryBlobs } from './blobs'
 import { device } from './db'
 
 // jsdom has no modal dialogs, popovers or scrolling. e2e/ tests what browsers do with them.
@@ -83,6 +84,7 @@ export async function setupApp({ storageStatus = 'persistent' }: { storageStatus
   const storage = memoryStorage()
   const tokens = memoryTokenStore()
   const lock = memoryLocks()
+  const blobs = memoryBlobs()
   const session = new Session({
     authUrl: AUTH_URL,
     publishableKey: 'key',
@@ -100,6 +102,7 @@ export async function setupApp({ storageStatus = 'persistent' }: { storageStatus
     open: (userId, generation) => writes.watch(disk.open(dbFilename(userId, generation))),
     remove: async (file) => (await disk.remove(file), true),
     list: () => disk.list(),
+    blobs: blobs.of,
     storageStatus: async () => storageStatus,
     fetch: backend.fetch,
   })
@@ -112,6 +115,7 @@ export async function setupApp({ storageStatus = 'persistent' }: { storageStatus
   }
   return {
     client,
+    blobs,
     session,
     backend,
     clock,

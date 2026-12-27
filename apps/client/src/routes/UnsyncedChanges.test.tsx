@@ -16,6 +16,9 @@ const retitle = (title: string) => ({ op: 'PATCH', table: 'memberships', id: 'p1
 async function open(path: string, more: Row[] = [], storageStatus?: StorageStatus) {
   const app = await setupApp({ storageStatus })
   await app.signIn()
+  for (const [table, { id }] of more) {
+    if (table === 'pending_files') await app.blobs.of('ann').put(id!, new Blob(['x']))
+  }
   await app.receive([...company(), person('p1', 'Sunniva Aldergate', 'Engineer'), ...more])
   const page = app.open(`/c/halden-works${path}`)
   await screen.findByRole('navigation', { name: 'Main' })
@@ -213,5 +216,54 @@ describe('storage that may not last', () => {
     const { client } = await open('')
     await waitFor(() => expect(client.state.get()).toMatchObject({ storage: 'persistent' }))
     expect(screen.queryByText(/Your browser/)).toBeNull()
+  })
+})
+
+describe('files of tasks', () => {
+  const file = (id: string, name: string, error: string | null = null): Row => [
+    'pending_files',
+    { id, name, error, created_at: '2026-12-01' },
+  ]
+
+  it('lists what waits and what was refused, by name', async () => {
+    const { user, client, db } = await open('/unsynced', [
+      file('f1', 'plan.pdf'),
+      file('f2', 'photo.jpg', 'It is larger than the server takes.'),
+    ])
+    await waitFor(() => expect(client.syncState.get()).toEqual({ kind: 'attention', count: 1 }))
+    await screen.findByText('plan.pdf')
+    const [refused, waits] = screen.getAllByRole('listitem')
+    for (const said of ['photo.jpg', 'File not attached', 'It is larger than the server takes.']) {
+      expect(refused!.textContent).toContain(said)
+    }
+    for (const said of ['plan.pdf', 'File to upload']) expect(waits!.textContent).toContain(said)
+
+    await user.click(within(refused!).getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(screen.queryByText('photo.jpg')).toBeNull())
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    await screen.findByText('photo.jpg')
+    expect(await db().getAll('select id from pending_files where dismissed_at is null')).toHaveLength(2)
+  })
+
+  it('names a file whose row waits, once, and one that is removed', async () => {
+    const { db } = await open('/unsynced', [
+      ['attachments', { id: 'f3', name: 'old.txt' }],
+      file('f1', 'plan.pdf'),
+    ])
+    await act(async () => {
+      await db().execute("insert into attachments (id, name) values ('f1', 'plan.pdf')")
+      await db().execute("delete from attachments where id = 'f3'")
+    })
+    await screen.findByText('File removed')
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(items).toEqual(['plan.pdfFile attached', 'old.txtFile removed'])
+  })
+
+  it('are in the question before signing out', async () => {
+    const { user } = await open('', [file('f1', 'plan.pdf'), file('f2', 'photo.jpg', 'No.')])
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out and lose changes?' })
+    expect(dialog.textContent).toContain('2 changes only exist on this device.')
+    for (const name of ['plan.pdf', 'photo.jpg']) expect(await within(dialog).findByText(name)).toBeTruthy()
   })
 })

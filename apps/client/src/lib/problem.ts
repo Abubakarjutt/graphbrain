@@ -1,4 +1,5 @@
 import { ApiError, isUnreachable, UnreachableError } from '../data/api'
+import { FileError } from '../data/files'
 import {
   AccountUnreadableError,
   AuthError,
@@ -34,6 +35,7 @@ export function problemText(error: unknown): string {
   }
   if (
     error instanceof ApiError ||
+    error instanceof FileError ||
     error instanceof LinkError ||
     error instanceof OtherAccountError ||
     error instanceof SignInNeededError ||

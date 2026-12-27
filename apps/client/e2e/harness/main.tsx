@@ -5,7 +5,9 @@ import {
   useDataState,
   useSyncState,
   writeChanges,
+  type Attachment,
   type DataState,
+  type TaskOfFile,
 } from '../../src'
 import type { Config } from '../../src/data/config'
 
@@ -25,11 +27,25 @@ function openDb() {
   return state.db
 }
 
+function files() {
+  if (!client.files) throw new Error('Nobody is signed in.')
+  return client.files
+}
+
 const app = {
   session: client.session,
   signIn: (email: string, password: string) => client.session.signIn(email, password),
   signOut,
   query: (sql: string) => openDb().getAll<Record<string, unknown>>(sql),
+  addFile: (task: TaskOfFile, name: string, content: string) =>
+    files().add(task, new File([content], name, { type: 'text/plain' })),
+  /** Its content, or why not. */
+  readFile: (file: Attachment) =>
+    files().open(file).then(
+      (blob) => blob.text(),
+      (error: Error) => `(${error.message})`,
+    ),
+  fileState: (id: string) => files().state(id),
   /** One transaction. */
   async addDepartments(orgId: string, names: string[]) {
     await writeChanges(openDb(), async (tx) => {

@@ -50,16 +50,26 @@ export function writeChanges<T>(
   })
 }
 
+/**
+ * For rows `f` of pending_files: the content can be uploaded. While its attachments row is
+ * queued, storage would refuse it, and that change is counted and listed already.
+ */
+export const FILE_WAITS = `f.error is null and f.dismissed_at is null and not exists (
+  select 1 from ps_crud where data ->> 'type' = 'attachments' and data ->> 'id' = f.id
+    and data ->> 'op' = 'PUT')`
+
 /** How many saved changes wait to be uploaded. One writeChanges is one. */
 export async function pendingChanges(db: Pick<Transaction, 'get'>): Promise<number> {
   const { n } = await db.get<{ n: number }>('select count(distinct tx_id) as n from ps_crud')
   return n
 }
 
-/** Changes that exist only on this device: queued, or set aside and not dismissed. */
+/** Changes and files that exist only on this device: queued, or set aside and not dismissed. */
 export async function countUnsent(db: Pick<Transaction, 'get'>): Promise<number> {
   const { n } = await db.get<{ n: number }>(
-    'select count(*) as n from unsent_changes where dismissed_at is null',
+    `select (select count(*) from unsent_changes where dismissed_at is null)
+      + (select count(*) from pending_files f
+        where (f.error is not null and f.dismissed_at is null) or (${FILE_WAITS})) as n`,
   )
   return n + (await pendingChanges(db))
 }
@@ -158,6 +168,12 @@ export async function setAside(db: CommonPowerSyncDatabase, upload: Upload, reas
 type QueuedRow = { id: number; tx_id: number; data: string }
 type UnsentRow = Record<'id' | 'reason' | 'payload' | 'created_at' | 'dismissed_at', string | null>
 
+const FILE_COLUMNS = [
+  ...['id', 'org_id', 'project_id', 'task_id', 'name', 'size', 'mime_type', 'path'],
+  ...['error', 'created_at', 'dismissed_at'],
+]
+type FileRow = Record<string, string | number | null>
+
 /** `all`: none of the changes that were not uploaded yet could be read. */
 export type Lost = false | 'partly' | 'all'
 
@@ -165,6 +181,7 @@ export type RescuedQueue = {
   queue: QueuedRow[]
   uploadIds: { id: string; client_tx_id: string }[]
   unsent: UnsentRow[]
+  files: FileRow[]
   lost: Lost
 }
 
@@ -187,6 +204,14 @@ export async function rescueQueue(db: { database: DBAdapter }): Promise<RescuedQ
     )
     .catch(() => null)
 
+  const files = await database
+    .getAll<FileRow>(
+      `select id, ${FILE_COLUMNS.slice(1).map((name) => `data ->> '${name}' as ${name}`).join(', ')}
+        from ps_data_local__pending_files`,
+    )
+    // A database from before there were files.
+    .catch((error: unknown) => (/no such table/.test(String(error)) ? [] : null))
+
   const aside = [...transactionsOf(rows)]
     .filter(([txId]) => incomplete.has(txId))
     .map(([, part]): UnsentRow => {
@@ -206,7 +231,11 @@ export async function rescueQueue(db: { database: DBAdapter }): Promise<RescuedQ
     queue: rows.filter((row) => !incomplete.has(row.tx_id)),
     uploadIds: uploadIds ?? [],
     unsent: [...(unsent ?? []), ...aside],
-    lost: unreadable && rows.length === 0 ? 'all' : (unreadable || !uploadIds || !unsent) && 'partly',
+    files: files ?? [],
+    lost:
+      unreadable && rows.length === 0
+        ? 'all'
+        : (unreadable || !uploadIds || !unsent || !files) && 'partly',
   }
 }
 
@@ -305,6 +334,12 @@ export async function restoreQueue(db: CommonPowerSyncDatabase, rescued: Rescued
       `insert into unsent_changes (id, reason, payload, created_at, dismissed_at)
         values (?, ?, ?, ?, ?)`,
       [id, reason, payload, created_at, dismissed_at],
+    )
+  }
+  for (const file of rescued.files) {
+    await db.execute(
+      `insert into pending_files (${FILE_COLUMNS.join(', ')}) values (${FILE_COLUMNS.map(() => '?').join(', ')})`,
+      FILE_COLUMNS.map((name) => file[name] ?? null),
     )
   }
 }

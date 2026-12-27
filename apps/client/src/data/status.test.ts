@@ -42,6 +42,11 @@ describe('watchSyncState', () => {
     await vi.waitFor(() => expect(store.get()).toEqual({ kind: 'attention', count: 1 }))
     await db.execute("update unsent_changes set dismissed_at = 'now' where id = 'x'")
     await vi.waitFor(() => expect(store.get()).toEqual({ kind: 'offline', pending: 2 }))
+    // A file, until it is uploaded or refused.
+    await db.execute("insert into pending_files (id) values ('f')")
+    await vi.waitFor(() => expect(store.get()).toEqual({ kind: 'offline', pending: 3 }))
+    await db.execute("update pending_files set error = 'No.'")
+    await vi.waitFor(() => expect(store.get()).toEqual({ kind: 'attention', count: 1 }))
     watch.stop()
   })
 

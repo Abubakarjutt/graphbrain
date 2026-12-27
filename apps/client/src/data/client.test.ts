@@ -10,6 +10,7 @@ import {
   memoryStorage,
   memoryTokenStore,
 } from '../../test/backend'
+import { memoryBlobs } from '../../test/blobs'
 import { addDepartment, device, queued, rootPage } from '../../test/db'
 import { createStore } from './browser'
 import { DataClient } from './client'
@@ -33,6 +34,7 @@ async function setup() {
   const storage = memoryStorage()
   const lock = memoryLocks()
   const removed: string[] = []
+  const blobs = memoryBlobs()
   function tab() {
     const session = new Session({
       authUrl: AUTH_URL,
@@ -59,6 +61,7 @@ async function setup() {
         return !(await disk.list()).includes(file)
       },
       list: () => disk.list(),
+      blobs: blobs.of,
       storageStatus: async () => 'persistent',
       fetch: backend.fetch,
       lock,
@@ -66,7 +69,7 @@ async function setup() {
     clients.push(client)
     return { session, client }
   }
-  return { ...tab(), tab, disk, backend, clock, removed, storage, tokens, lock }
+  return { ...tab(), tab, disk, backend, clock, removed, storage, tokens, lock, blobs }
 }
 
 function openDb(client: DataClient): CommonPowerSyncDatabase {
@@ -206,6 +209,72 @@ describe('signOut', () => {
     expect(await client.signOut({ discardPending: false })).toEqual({ done: false, pending: 1 })
     await db.execute("update unsent_changes set dismissed_at = 'now'")
     expect(await client.signOut({ discardPending: false })).toEqual({ done: true, pending: 0 })
+  })
+
+  describe('with files of tasks', () => {
+    async function withFile() {
+      const context = await setup()
+      const { client, session } = context
+      await session.adopt(grant('ann'))
+      await client.start()
+      const db = openDb(client)
+      await db.execute(`insert into memberships (id, org_id, user_id, role, status)
+        values ('me', 'org', 'ann', 'member', 'active')`)
+      await (await nextUpload(db))!.complete()
+      await client.files!.add({ id: 't', org_id: 'org', project_id: 'p' }, new File(['x'], 'a.txt'))
+      await context.blobs.of('bob').put('theirs', new Blob(['y']))
+      return { ...context, db }
+    }
+
+    it('asks before one that is not uploaded is lost', async () => {
+      const { client, db, blobs } = await withFile()
+      await (await nextUpload(db))!.complete() // the row, but not the content
+      expect(await client.signOut({ discardPending: false })).toEqual({ done: false, pending: 1 })
+      expect(blobs.content.size).toBe(2)
+      expect(await client.signOut({ discardPending: true })).toEqual({ done: true, pending: 1 })
+      expect([...blobs.content.keys()]).toEqual(['bob/theirs'])
+      expect(client.files).toBeNull()
+    })
+
+    it('deletes them later when that fails', async () => {
+      const { client, blobs, tab } = await withFile()
+      blobs.problems.clear = new Error('busy')
+      await expect(client.signOut({ discardPending: true })).rejects.toThrow('could not be deleted')
+      expect(client.state.get()).toEqual({ phase: 'signed_out' })
+      expect(blobs.content.size).toBe(2)
+      blobs.problems.clear = null
+      await tab().client.start()
+      expect([...blobs.content.keys()]).toEqual(['bob/theirs'])
+    })
+
+    it('never takes what the same person adds after signing in again', async () => {
+      const { client, session, blobs, tab } = await withFile()
+      blobs.problems.clear = new Error('busy')
+      await client.signOut({ discardPending: true }).catch(() => {})
+      await session.adopt(grant('ann'))
+      await vi.waitFor(() => expect(client.state.get().phase).toBe('open'))
+      await blobs.of('ann').put('new', new Blob(['z']))
+      blobs.problems.clear = null
+      await tab().client.start()
+      expect([...blobs.content.keys()]).toContain('ann/new')
+    })
+
+    it('also when nobody can read whose they are', async () => {
+      const { client, session, blobs, storage } = await withFile()
+      storage.setItem('graphbrain.account', '{')
+      await client.signOut({ discardPending: true, signIn: session.signInKey })
+      expect([...blobs.content.keys()]).toEqual(['bob/theirs'])
+    })
+
+    it('keeps them when the app stops, and when the record of who is signed in is gone', async () => {
+      const { client, blobs, storage, tab } = await withFile()
+      await client.stop()
+      storage.removeItem('graphbrain.account')
+      const { client: next } = tab()
+      await next.start()
+      expect(next.state.get().phase).toBe('signed_out')
+      expect(blobs.content.size).toBe(2)
+    })
   })
 
   it('leaves nothing for the next person', async () => {

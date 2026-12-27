@@ -1,6 +1,6 @@
 import { column, Schema, Table } from '@powersync/common'
 
-const { text } = column
+const { integer, text } = column
 const times = { created_at: text, updated_at: text }
 
 /**
@@ -75,6 +75,25 @@ export const appSchema = new Schema({
     },
     { indexes: { org: ['org_id', 'at'] } },
   ),
+  /** Files of tasks. The content is not in the database, see files.ts. */
+  attachments: new Table(
+    {
+      org_id: text,
+      project_id: text,
+      task_id: text,
+      uploader_membership_id: text,
+      name: text,
+      size: integer,
+      mime_type: text,
+      path: text,
+      ...times,
+    },
+    {
+      indexes: { task: ['task_id'] },
+      // So that a queued removal still tells the name. Not uploaded.
+      trackPrevious: true,
+    },
+  ),
   /** Changes the server refused. `payload` is the transaction as it was sent. */
   write_rejections: new Table({
     user_id: text,
@@ -96,6 +115,25 @@ export const appSchema = new Schema({
    */
   unsent_changes: new Table(
     { reason: text, payload: text, created_at: text, dismissed_at: text },
+    { localOnly: true },
+  ),
+  /**
+   * Files whose content only this device has, by attachment id, with what the row needs to be
+   * written again. `error` says why the content was refused, and then it waits for the person.
+   */
+  pending_files: new Table(
+    {
+      org_id: text,
+      project_id: text,
+      task_id: text,
+      name: text,
+      size: integer,
+      mime_type: text,
+      path: text,
+      error: text,
+      created_at: text,
+      dismissed_at: text,
+    },
     { localOnly: true },
   ),
   /** The clientTxId of a transaction that may have been sent. The id is its first ps_crud id. */

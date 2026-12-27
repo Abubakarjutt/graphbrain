@@ -100,6 +100,9 @@ describe('rescueQueue and restoreQueue', () => {
       await tx.execute("update departments set name = 'm' where id = 'a'")
     })
     await addDepartment(old, 'b')
+    await old.execute(`insert into pending_files (id, org_id, name, size, error, created_at)
+      values ('file', 'o', 'plan.pdf', 5, 'No.', '2026-12-01')`)
+    const [file] = await old.getAll('select * from pending_files')
     const sent = (await nextUpload(old))!.body // perhaps applied, but never confirmed
 
     const fresh = disk.open('new.db')
@@ -112,9 +115,18 @@ describe('rescueQueue and restoreQueue', () => {
     const next = (await nextUpload(fresh))!
     expect(next.body.ops.map((op) => op.id)).toEqual(['b'])
     expect(await fresh.getAll('select reason from unsent_changes')).toEqual([{ reason: 'invalid' }])
+    expect(await fresh.getAll('select * from pending_files')).toEqual([file])
     expect(await queued(fresh)).toEqual(['b', 'c'])
   })
-  it.each(['upload_ids', 'unsent_changes'])('keeps the queue when only %s is damaged', async (table) => {
+  it('loses nothing in a database from before there were files', async () => {
+    const old = (await device()).open()
+    await addDepartment(old, 'a')
+    await old.execute('drop view pending_files')
+    await old.execute('drop table ps_data_local__pending_files')
+    expect(await rescueQueue(old)).toMatchObject({ files: [], lost: false })
+  })
+
+  it.each(['upload_ids', 'unsent_changes', 'pending_files'])('keeps the queue when only %s is damaged', async (table) => {
     const disk = await device()
     const old = disk.open('old.db')
     await addDepartment(old, 'a')

@@ -1,5 +1,6 @@
 import type { WriteOp } from '@graphbrain/domain'
 import { useMemo } from 'react'
+import { FILE_WAITS } from '../data/queue'
 import { useRows } from './rows'
 import { timezoneLabel } from './timezones'
 
@@ -86,6 +87,11 @@ export function changesOf(op: Op, key: string, known: Known): Change[] {
       },
     ]
   }
+  if (table === 'attachments') {
+    const [done, refused] =
+      op.op === 'DELETE' ? ['File removed', 'File not removed'] : ['File attached', 'File not attached']
+    return [{ key, name: text(data.name) ?? text(op.old?.name) ?? 'A file', done: () => done, refused: () => refused }]
+  }
   const about =
     table === 'departments'
       ? { departmentId: id }
@@ -139,14 +145,19 @@ const REFUSED = `select id, message as reason, payload, created_at, 0 as onlyHer
       else 'The server could not read it.' end,
     payload, created_at, 1
   from unsent_changes where dismissed_at is null
+  union all
+  select id, error, json_object('ops', json_array(json_object(
+      'op', 'PUT', 'table', 'attachments', 'id', id, 'data', json_object('name', name)))), created_at, 1
+  from pending_files where error is not null and dismissed_at is null
   order by created_at desc, id`
+const FILES = `select f.id, f.name from pending_files f where ${FILE_WAITS} order by f.created_at, f.id`
 const LINKS = 'select id, department_id, membership_id from department_members'
 const MINE = `select m.id from memberships m join profiles p on p.id = m.user_id where m.status = 'active' order by m.id`
 
 type Link = { id: string; department_id: string; membership_id: string }
 
 export type Changes = {
-  /** What waits for upload, by transaction: one for each time something was saved. */
+  /** What waits for upload, by transaction: one for each time something was saved. Then files. */
   waiting: Waiting[]
   /** The same without the transactions. */
   queued: Change[]
@@ -161,10 +172,11 @@ const NOT_READ: Changes = { waiting: [], queued: [], refusals: [], ready: false 
 export function useChanges(): Changes {
   const queued = useRows<{ id: number; tx_id: number; data: string }>(QUEUED)
   const refused = useRows<{ id: string; reason: string; payload: string; onlyHere: number }>(REFUSED)
+  const files = useRows<{ id: string; name: string }>(FILES)
   const links = useRows<Link>(LINKS)
   const mine = useRows<{ id: string }>(MINE)
   return useMemo(() => {
-    if (!queued || !refused || !links || !mine) return NOT_READ
+    if (!queued || !refused || !files || !links || !mine) return NOT_READ
     const byId = new Map(links.map((row) => [row.id, row]))
     const known: Known = { mine: mine.map(({ id }) => id), link: (id) => byId.get(id) }
     const waiting = new Map<number, Waiting>()
@@ -174,8 +186,12 @@ export function useChanges(): Changes {
       one.changes.push(...changesOf({ ...rest, table: type }, String(id), known))
       waiting.set(tx_id, one)
     }
+    const contents = files.map(({ id, name }): Waiting => {
+      const words = { done: () => 'File to upload', refused: () => 'File not uploaded' }
+      return { id, changes: [{ key: id, name, ...words }] }
+    })
     return {
-      waiting: [...waiting.values()],
+      waiting: [...waiting.values(), ...contents],
       queued: [...waiting.values()].flatMap(({ changes }) => changes),
       refusals: refused.map(({ id, reason, payload, onlyHere }) => ({
         id,
@@ -185,7 +201,7 @@ export function useChanges(): Changes {
       })),
       ready: true,
     }
-  }, [queued, refused, links, mine])
+  }, [queued, refused, files, links, mine])
 }
 
 /** The server cuts what is nested too deep, and older versions may have sent something else. */

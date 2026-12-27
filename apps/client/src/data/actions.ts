@@ -286,7 +286,7 @@ export const updateCompany = (
 
 // Refused changes --------------------------------------------------------------------
 
-/** The person has seen it. `id` is from write_rejections or unsent_changes. */
+/** The person has seen it. `id` is from write_rejections, unsent_changes or pending_files. */
 export const dismissRefusal = (db: CommonPowerSyncDatabase, id: string): Promise<void> =>
   setDismissed(db, id, new Date().toISOString())
 
@@ -296,4 +296,6 @@ const setDismissed = (db: CommonPowerSyncDatabase, id: string, at: string | null
   writeChanges(db, async (tx) => {
     await tx.execute('update write_rejections set dismissed_at = ? where id = ?', [at, id])
     await tx.execute('update unsent_changes set dismissed_at = ? where id = ?', [at, id])
+    // files.ts discards it at the next start.
+    await tx.execute('update pending_files set dismissed_at = ? where id = ?', [at, id])
   })
