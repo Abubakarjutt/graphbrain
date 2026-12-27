@@ -14,12 +14,13 @@ export async function filesOf(tx: TransactionSql, taskIds: string[]): Promise<st
 }
 
 /**
- * Removes recorded files from storage, except those that a row has again. Never throws: what
- * stays recorded is for the next daily run. Not for use inside a transaction, because
- * storage can be slow.
+ * Removes recorded files from storage, except those that a row has. Never throws: what stays
+ * recorded is for the next daily run. Not for use inside a transaction, because storage can
+ * be slow.
  *
  * A path is forgotten a day after its row was deleted, and removed again until then. Storage
  * asks for the row only when an upload starts, so one can still end after the first removal.
+ * While a path is recorded, the database takes no new row for it.
  */
 export async function deleteFiles(
   sql: Sql,
@@ -34,8 +35,9 @@ export async function deleteFiles(
       const held = rows.map((row) => row.path)
       const gone = some.filter((path) => !held.includes(path))
       if (gone.length > 0) await removeFiles(gone)
-      await sql`delete from files_to_delete where path = any (${some}::text[])
-        and (path = any (${held}::text[]) or created_at < now() - interval '1 day')`
+      // Not the held ones: their rows can be deleted at this moment.
+      await sql`delete from files_to_delete where path = any (${gone}::text[])
+        and created_at < now() - interval '1 day'`
     } catch (error) {
       console.error(`Cannot remove ${some.length} files from storage:`, error)
     }

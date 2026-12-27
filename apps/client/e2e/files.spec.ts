@@ -95,7 +95,7 @@ test('a file added offline survives a restart, uploads later, and leaves at sign
 
   net.plug()
   await expect(sync(page)).toHaveText('synced')
-  expect(await page.evaluate((id) => window.app.fileState(id), file!.id)).toBe('ready')
+  await expect.poll(() => page.evaluate((id) => window.app.fileState(id), file!.id)).toBe('ready')
   expect(await inStorage(file!.path)).toBe(1)
   expect(await kept(page)).toBe(1)
   expect(await page.evaluate(() => window.app.signOut({ discardPending: false }))).toEqual({ done: true, pending: 0 })

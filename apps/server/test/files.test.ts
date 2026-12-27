@@ -137,6 +137,39 @@ describe('adding a file to a task', () => {
     expect(await send(member, [newFile(member)])).toEqual(rejected('project_archived'))
   })
 
+  it('takes the id of a removed file from nobody', async () => {
+    const id = await attached(guest)
+    expect((await upload(guest, pathOf(id))).status).toBe(200)
+    await sql`delete from attachments where id = ${id}`
+    for (const by of [member, guest, manager]) {
+      const again = newFile(by, {}, id)
+      expect(await send(by, [again])).toEqual(rejected('not_found'))
+      const direct = as(by.id, (tx) => tx`insert into attachments ${tx({ id, ...again.data })}`)
+      await expect(direct).rejects.toMatchObject({ message: 'not_found' })
+      expect(await read(by, pathOf(id))).toBeNull()
+    }
+    // Nor within the transaction that removes it.
+    const op = newFile(member)
+    expect(await send(member, [op, remove(op.id), op])).toEqual(rejected('not_found'))
+  })
+
+  it('waits for a removal of the same id that has not ended, and then refuses', async () => {
+    const id = await attached(member)
+    let insert: Promise<unknown> = Promise.resolve()
+    await sql.begin(async (tx) => {
+      await tx`delete from attachments where id = ${id}`
+      insert = as(member.id, (own) => own`insert into attachments ${own({ id, ...newFile(member, {}, id).data })}`)
+      insert.catch(() => {})
+      await vi.waitFor(async () => {
+        const waits = await sql`select from pg_stat_activity
+          where wait_event_type = 'Lock' and query like 'insert into attachments%'`
+        expect(waits).toHaveLength(1)
+      }, 5000)
+    })
+    await expect(insert).rejects.toMatchObject({ message: 'not_found' })
+    expect(await row(id)).toBeUndefined()
+  })
+
   it('takes only the path of the row', async () => {
     const id = randomUUID()
     const paths = [
@@ -238,19 +271,28 @@ describe('the files of rows that are gone', () => {
     }
   })
 
-  it('are kept and forgotten while a row still has them', async () => {
+  it('are kept while a row still has them, and stay recorded', async () => {
     const [held, gone] = [await attached(member), await attached(member)].map((id) => pathOf(id))
     await sql`delete from attachments where path = ${gone!}`
-    await sql`insert into files_to_delete (path) values (${held!})`
+    await sql`insert into files_to_delete (path, created_at) values (${held!}, now() - interval '2 days')`
     const removed: string[] = []
     await deleteFiles(sql, async (paths) => void removed.push(...paths), [held!, gone!])
     expect(removed).toEqual([gone])
-    expect(await recorded(held!)).toBe(false)
+    // Forgetting it could forget a row that was deleted a moment ago.
+    expect(await recorded(held!)).toBe(true)
     // Nothing left to ask for.
-    await sql`insert into files_to_delete (path) values (${held!})`
     const none = vi.fn(async () => {})
     await deleteFiles(sql, none, [held!])
     expect(none).not.toHaveBeenCalled()
+  })
+
+  it('stay recorded when the row goes while others are removed', async () => {
+    const [old, late] = [await attached(member), await attached(member)].map((id) => pathOf(id))
+    await sql`delete from attachments where path = ${old!}`
+    await sql`update files_to_delete set created_at = now() - interval '2 days' where path = ${old!}`
+    const meanwhile = async () => void (await sql`delete from attachments where path = ${late!}`)
+    await deleteFiles(sql, meanwhile, [old!, late!])
+    expect([await recorded(old!), await recorded(late!)]).toEqual([false, true])
   })
 
   it('are removed again for a day, because an upload may still have been on its way', async () => {
@@ -350,5 +392,50 @@ describe('the bucket', () => {
       expect(await stored(path)).toBe(true)
       expect(await read(member, path)).toBe('file')
     }
+  })
+
+  // Whoever has such an address needs no permission any more when they use it.
+  it.each(['false', 'true'])('gives no address to upload to, with x-upsert %s', async (upsert) => {
+    const path = pathOf(await attached(member))
+    const headers = { 'x-upsert': upsert }
+    for (const when of ['before the upload', 'after it']) {
+      const res = await object('POST', `upload/sign/task-files/${path}`, member, { headers })
+      expect(await res.json(), when).toMatchObject({ statusCode: '403' })
+      if (when === 'before the upload') expect((await upload(member, path)).status).toBe(200)
+    }
+    expect(await read(member, path)).toBe('file')
+  })
+
+  it('takes a file in no other way than the app sends it', async () => {
+    const [from, to] = [await attached(member), await attached(member)].map((id) => pathOf(id))
+    await upload(member, from!)
+    const copy = { bucketId: 'task-files', sourceKey: from, destinationKey: to }
+    const json = { body: JSON.stringify(copy), headers: { 'content-type': 'application/json' } }
+    expect((await object('POST', 'copy', member, json)).ok).toBe(false)
+    const base64 = (value: string) => Buffer.from(value).toString('base64')
+    const resumable = await fetch(`${supabaseUrl}/storage/v1/upload/resumable`, {
+      method: 'POST',
+      headers: {
+        ...{ authorization: `Bearer ${member.token}`, 'tus-resumable': '1.0.0', 'upload-length': '4' },
+        'upload-metadata': `bucketName ${base64('task-files')},objectName ${base64(to!)}`,
+      },
+    })
+    expect(resumable.status).toBe(403)
+    expect(await stored(to!)).toBe(false)
+    expect((await upload(member, to!)).status).toBe(200)
+  })
+
+  it('lists nothing, and gives no address that outlives the permission to read', async () => {
+    const path = pathOf(await attached(member))
+    await upload(member, path)
+    const json = (body: object) => ({
+      ...{ body: JSON.stringify(body), headers: { 'content-type': 'application/json' } },
+    })
+    const folder = path.slice(0, path.lastIndexOf('/'))
+    const list = await object('POST', 'list/task-files', member, json({ prefix: folder }))
+    expect(await list.json()).toEqual([])
+    const signed = await object('POST', `sign/task-files/${path}`, member, json({ expiresIn: 31_536_000 }))
+    expect(signed.ok).toBe(false)
+    expect(await read(member, path)).toBe('file')
   })
 })
