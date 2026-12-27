@@ -4,8 +4,10 @@ import { createApp } from './app'
 import { createTokenVerifier } from './auth'
 import { readEnv } from './env'
 import { ageAudit } from './jobs/ageAudit'
+import { ageHistory } from './jobs/ageHistory'
 import { ageProjects } from './jobs/ageProjects'
-import { startDaily } from './jobs/daily'
+import { compactUpdates } from './jobs/compactUpdates'
+import { startDaily, startEvery } from './jobs/daily'
 import { startEmailUnread } from './jobs/emailUnread'
 import { emptyBin } from './jobs/emptyBin'
 import { createMailer } from './mail'
@@ -36,6 +38,8 @@ const stopJobs = [
   startDaily('Ageing the audit log', () => ageAudit(sql, new Date())),
   startEmailUnread(sql, sendMail, env.appUrl),
   startDaily('Ageing task history and notifications', () => ageProjects(sql, new Date())),
+  startDaily('Removing old deleted text', () => ageHistory(sql, new Date())),
+  startEvery(60_000, 'Compacting descriptions', () => compactUpdates(sql, new Date())),
   startDaily('Emptying the bin', () => emptyBin(sql, removeFiles, new Date())),
 ]
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import {
+  agedRow,
   asSeen,
+  compact,
   Copies,
   decodeRow,
   deviceRow,
@@ -16,6 +18,7 @@ import {
   mentionsIn,
   mentionsOf,
   plainText,
+  snapshotOf,
   textOf,
   type UndoStep,
 } from '.'
@@ -228,5 +231,164 @@ describe('history', () => {
     const seen = asSeen(historyRow([start, ...device.rows]), snapshot)
     expect(plainText(seen)).toBe('alpha bravo')
     expect(formats(seen)).toEqual(before)
+  })
+})
+
+/** What every character is, by its id: a letter, an object, formatting, or null where only its place is left. */
+function contents(doc: Y.Doc): Map<string, string | null> {
+  const out = new Map<string, string | null>()
+  for (const [client, structs] of doc.store.clients)
+    for (const struct of structs)
+      for (let i = 0; i < struct.length; i++) {
+        const content = struct instanceof Y.Item ? struct.content : null
+        const gone = !content || content instanceof Y.ContentDeleted
+        const what = content instanceof Y.ContentString ? content.str[i] : JSON.stringify(content)
+        out.set(`${client}.${struct.id.clock + i}`, gone ? null : what!)
+      }
+  return out
+}
+const whole = (row: string) => loadDescription([row], { keepDeleted: true })
+const deletedIn = (snapshot: Uint8Array, id: string) => {
+  const [client, clock] = id.split('.').map(Number)
+  return Y.isDeleted(Y.decodeSnapshot(snapshot).ds, Y.createID(client!, clock!))
+}
+
+describe('removing text that was deleted before a version', () => {
+  it('leaves what was deleted since, the later versions and the current text', () => {
+    const device = new Device(written(['alpha bravo charlie delta']))
+    const start = encodeRow(Y.encodeStateAsUpdate(device.doc))
+    device.edit((t) => t.delete(6, 3)) // the first half of bravo
+    const old = historyRow([start, ...device.rows])
+    device.edit((t) => t.delete(6, 3)) // and the rest, which Yjs keeps together with it
+    const next = historyRow([start, ...device.rows])
+    device.edit((t) => t.delete(0, 6))
+    const last = historyRow([start, ...device.rows])
+
+    const aged = agedRow(last, snapshotOf(old))
+    expect(everTyped([aged]).join('|')).not.toContain('bra')
+    expect(everTyped([aged]).join('|')).toContain('vo')
+    expect(everTyped([aged]).join('|')).toContain('alpha')
+    expect(plainText(asSeen(aged, snapshotOf(old)))).toBe('alpha vo charlie delta')
+    expect(plainText(asSeen(aged, snapshotOf(next)))).toBe('alpha charlie delta')
+    expect(plainText(loadDescription([aged]))).toBe('charlie delta')
+  })
+
+  it('does no other harm, whatever people do, also offline', () => {
+    const runs = Number(process.env.RUNS ?? 150)
+    const first = Number(process.env.SEED ?? 1)
+    const seen = { removed: 0, kept: 0, late: 0, copies: 0 }
+    for (let seed = first; seed < first + runs; seed++) {
+      let state = seed
+      const roll = (n: number) => {
+        state = (state + 0x6d2b79f5) | 0
+        let t = Math.imul(state ^ (state >>> 15), 1 | state)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) % n
+      }
+      const start = written(['alpha bravo charlie'], ['delta echo'])
+      const people = [0, 1, 2].map(() => new Device(start))
+      const sent = [0, 0, 0] // of each person's rows, how many the server has
+      const got = [0, 0, 0] // of the server's rows, how many each person has
+      const server = [...start]
+      let stored = 0 // of the server's rows, how many are in the history
+      let aged: string | null = null
+      let kept: string | null = null // the same, never aged
+      let versions: { snapshot: Uint8Array; text: unknown }[] = []
+      let limit: Uint8Array | null = null
+
+      const send = (n: number) => {
+        server.push(...people[n]!.rows.slice(sent[n]))
+        sent[n] = people[n]!.rows.length
+      }
+      const compact = () => {
+        const news = server.slice(stored)
+        stored = server.length
+        aged = historyRow([...(aged ? [aged] : []), ...news])
+        kept = historyRow([...(kept ? [kept] : []), ...news])
+        versions.push({ snapshot: snapshotOf(aged), text: formats(loadDescription(server)) })
+        // Text of somebody who was offline can build on what is removed by now.
+        if (limit) seen.late++
+      }
+      const check = () => {
+        const now = formats(loadDescription(server.slice(0, stored)))
+        expect(formats(loadDescription([aged!])), `seed ${seed}`).toEqual(now)
+        expect(formats(loadDescription([deviceRow([aged!])])), `seed ${seed}`).toEqual(now)
+        for (const { snapshot, text } of versions) expect(formats(asSeen(aged!, snapshot)), `seed ${seed}`).toEqual(text)
+        const [have, all] = [contents(whole(aged!)), contents(whole(kept!))]
+        expect([...have.keys()].sort()).toEqual([...all.keys()].sort())
+        for (const [id, what] of all) {
+          const old = limit !== null && deletedIn(limit, id)
+          expect(have.get(id), `seed ${seed}, ${id}`).toBe(old ? null : what)
+          if (old) seen.removed++
+          else if (what !== null && deletedIn(versions.at(-1)!.snapshot, id)) seen.kept++
+        }
+      }
+      for (let step = 0; step < 60; step++) {
+        const n = roll(3)
+        const one = people[n]!
+        const { length } = one.text
+        const at = roll(length + 1)
+        const size = Math.min(length - at, 1 + roll(6))
+        const what = roll(12)
+        if (what < 4) one.edit((t) => t.insert(at, `w${step} `))
+        else if (what < 7 && size) one.edit((t) => t.delete(at, size))
+        else if (what === 7 && size) one.edit((t) => t.format(at, size, { bold: roll(2) ? true : null }))
+        else if (what === 8) one.edit((t) => t.insertEmbed(at, roll(2) ? { l: `n${step}` } : { m: 'id-ann', n: 'Ann' }))
+        else if (what > 8 && one.undoer.undoStack.length) one.undo()
+        // The third is offline most of the time.
+        if (roll(n === 2 ? 25 : 3) === 0) {
+          one.receive(...server.slice(got[n]))
+          send(n)
+          got[n] = server.length
+        }
+        if (roll(6) === 0) compact()
+        if (versions.length > 3 && roll(3) === 0) {
+          const cut = 1 + roll(versions.length - 2)
+          limit = versions[cut - 1]!.snapshot
+          versions = versions.slice(cut)
+          aged = agedRow(aged!, limit)
+          check()
+        }
+      }
+      for (const n of [0, 1, 2]) send(n)
+      compact()
+      check()
+      seen.copies += loadDescription([aged!]).getMap('copies').size
+    }
+    if (process.env.RUNS) console.log(seen)
+    for (const count of Object.values(seen)) expect(count).toBeGreaterThan(runs)
+  }, 600_000)
+
+  it('keeps rows that wait for a missing one', () => {
+    const start = written(['alpha bravo'])
+    const device = new Device(start).edit((t) => t.delete(0, 6))
+    const old = historyRow([...start, ...device.rows])
+    device.edit((t) => t.insert(5, ' one')).edit((t) => t.insert(9, ' two'))
+    const [, missing, waiting] = device.rows
+    const aged = agedRow(historyRow([old, waiting!]), snapshotOf(old))
+    expect(plainText(loadDescription([aged]))).toBe('bravo')
+    expect(plainText(loadDescription([aged, missing!]))).toBe('bravo one two')
+    expect(plainText(loadDescription([deviceRow([aged]), missing!]))).toBe('bravo one two')
+    expect(everTyped([aged]).join()).not.toContain('alpha')
+  })
+})
+
+describe('compact', () => {
+  const start = written(['alpha bravo'])
+  const device = new Device(start).edit((t) => t.delete(0, 6)).edit((t) => t.insert(5, ' charlie'))
+  it('gives what the server stores: all text, the text now, and a version of it', () => {
+    const first = compact(null, start)
+    const { history, device: row, snapshot, lost } = compact(first.history, device.rows)
+    for (const word of ['alpha', 'charlie']) expect(everTyped([history]).join()).toContain(word)
+    expect(everTyped([row]).join()).not.toContain('alpha')
+    expect(plainText(loadDescription([row]))).toBe('bravo charlie')
+    expect(plainText(asSeen(history, snapshot))).toBe('bravo charlie')
+    expect(plainText(asSeen(history, first.snapshot))).toBe('alpha bravo')
+    expect(lost).toEqual([])
+  })
+  it('leaves out a row that cannot be read, but fails for such a history, whose text would be lost', () => {
+    expect(plainText(loadDescription([compact(null, [...start, 'BBB=']).device]))).toBe('alpha bravo')
+    expect(() => compact('BBB=', start)).toThrow()
+    expect(() => agedRow('BBB=', compact(null, start).snapshot)).toThrow()
   })
 })

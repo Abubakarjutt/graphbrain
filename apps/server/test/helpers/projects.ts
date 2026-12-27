@@ -13,6 +13,12 @@ export const CONTENT = [
 ] as const
 export const PROJECT_TABLES = ['projects', 'project_members', ...CONTENT, 'notifications'] as const
 
+/** Text that people deleted from descriptions. For the server only. */
+export const HISTORY_TABLES = [
+  ...['description_history', 'description_versions', 'description_lost_text'],
+  'description_clients',
+]
+
 export async function insertRow(
   table: string,
   values: Record<string, unknown>,

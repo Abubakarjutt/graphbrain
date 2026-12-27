@@ -6,10 +6,10 @@ import { decodeRow, encodeRow } from './rows'
 
 /** One row in place of many, with the text that people deleted. It stays on the server. */
 export const historyRow = (rows: string[]): string =>
-  encodeRow(Y.encodeStateAsUpdate(loadDescription(rows, { keepDeleted: true })))
+  encodeDoc(loadDescription(rows, { keepDeleted: true }))
 
 /** One row in place of many, without deleted text, for the devices. Never merge it back into history: its gaps would replace the text there. */
-export const deviceRow = (rows: string[]): string => encodeRow(Y.encodeStateAsUpdate(loadDescription(rows)))
+export const deviceRow = (rows: string[]): string => encodeDoc(loadDescription(rows))
 
 /** What a piece of the text says: letters, or a mention, which is one character. */
 function says(content: unknown): string | null {
@@ -33,7 +33,13 @@ const cut = (piece: Piece, from: number, to: number): Piece =>
  * character: a few bytes can say that a million were deleted.
  */
 function read(rows: string[]) {
-  const updates = rows.map((row) => Y.decodeUpdate(decodeRow(row)))
+  const updates = rows.flatMap((row) => {
+    try {
+      return Y.decodeUpdate(decodeRow(row))
+    } catch {
+      return [] // Loading leaves it out too.
+    }
+  })
   const all: Piece[] = []
   for (const { structs } of updates) {
     for (const struct of structs) {
@@ -129,9 +135,48 @@ function lineAround(item: Y.Item): string | null {
   return line || null
 }
 
+/** A whole document as one row, such as that of `asSeen`. */
+export const encodeDoc = (doc: Y.Doc): string => encodeRow(Y.encodeStateAsUpdate(doc))
+
 /** The description as somebody saw it, from its history row and the small snapshot taken then. */
 export function asSeen(history: string, snapshot: Uint8Array): Y.Doc {
   const seen = new Y.Doc()
   keepFormatting(textOf(seen))
   return Y.createDocFromSnapshot(loadDescription([history], { keepDeleted: true }), Y.decodeSnapshot(snapshot), seen)
+}
+
+/** What `asSeen` needs to show the description as it is in this history row. */
+export const snapshotOf = (history: string): Uint8Array =>
+  Y.encodeSnapshot(Y.snapshot(loadDescription([history], { keepDeleted: true })))
+
+/**
+ * The history row without the text that was already deleted at that snapshot. Where it stood is kept, so
+ * later snapshots and late rows still fit. Text deleted since then stays.
+ */
+export function agedRow(history: string, snapshot: Uint8Array): string {
+  mustLoad(history)
+  const doc = loadDescription([history], { keepDeleted: true })
+  const { ds } = Y.decodeSnapshot(snapshot)
+  doc.transact((tr) => {
+    // Yjs keeps text together that was deleted at different times, and would remove all of it.
+    Y.iterateDeletedStructs(tr, ds, () => {})
+    Y.tryGc(ds, doc.store, () => true)
+  })
+  return encodeDoc(doc)
+}
+
+/** Throws if it cannot be read. Loading skips such a row, and what is left would then replace the history. */
+function mustLoad(history: string) {
+  Y.applyUpdate(new Y.Doc(), decodeRow(history))
+}
+
+/**
+ * What to store in place of the history row, or null, and the rows from people since then: the new history
+ * row, the row for devices, the version of this moment, and what was lost. Without the old row for devices.
+ */
+export function compact(history: string | null, rows: string[]) {
+  if (history !== null) mustLoad(history)
+  const all = history === null ? rows : [history, ...rows]
+  const whole = historyRow(all)
+  return { history: whole, device: deviceRow([whole]), snapshot: snapshotOf(whole), lost: lostText(all) }
 }

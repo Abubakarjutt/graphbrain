@@ -74,7 +74,13 @@ async function incoming(ctx: WriteContext, { org_id, project_id, task_id }: Row)
       select data, author_membership_id as author from task_updates
       where org_id = ${org_id} and project_id = ${project_id} and task_id = ${task_id}
       order by created_at, id`
-    description = new Incoming(rows)
+    // The row that the server compacted no longer says whose client ids are in it.
+    const owners = await ctx.asOwner(
+      () => ctx.tx<{ client: string; owner: string }[]>`
+        select client_id as client, membership_id as owner from description_clients
+        where org_id = ${org_id} and project_id = ${project_id} and task_id = ${task_id}`,
+    )
+    description = new Incoming(rows, owners.map(({ client, owner }) => [Number(client), owner]))
     descriptions.set(task_id, description)
   }
   return description

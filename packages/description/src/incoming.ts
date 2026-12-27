@@ -12,6 +12,15 @@ export type Fit = 'fits' | 'known' | 'misses' | 'invalid'
 /** The author is null for the row that replaces many. */
 export type StoredRow = { data: string; author: string | null }
 
+/** The Yjs client ids under which this row brings something new. None if it cannot be read. */
+export function clientsIn(row: string): number[] {
+  try {
+    return [...new Set(Y.decodeUpdate(decodeRow(row)).structs.map(({ id }) => id.client))]
+  } catch {
+    return [] // Loading leaves it out too.
+  }
+}
+
 /** Characters that one row can add or delete. Far more than anybody types between two rows. */
 const MOST = 1_000_000
 
@@ -33,21 +42,20 @@ const total = (lengths: number[]) => lengths.reduce((sum, length) => sum + lengt
 export class Incoming {
   #doc: Y.Doc
   #rows = new Set<string>()
-  /** Who wrote first under a Yjs client id. Each open description has its own. */
-  #owners = new Map<number, string>()
+  /** Who wrote first under a Yjs client id. Each open description has its own. Null: nobody. */
+  #owners: Map<number, string | null>
   #copies: Map<string, unknown>
   #copied = 0
 
-  /** The oldest row first. */
-  constructor(rows: StoredRow[]) {
+  /**
+   * The oldest row first. `owners`: whose the client ids in the row without an author are. With that
+   * list nobody can go on under an id that is missing from it.
+   */
+  constructor(rows: StoredRow[], owners?: Iterable<[client: number, author: string]>) {
+    this.#owners = new Map(owners)
     for (const { data, author } of rows) {
       this.#rows.add(data)
-      if (author === null) continue
-      try {
-        this.#own(Y.decodeUpdate(decodeRow(data)).structs, author)
-      } catch {
-        // Loading leaves it out too.
-      }
+      if (author !== null || owners) this.#own(clientsIn(data), author)
     }
     this.#doc = loadRows(rows.map((row) => row.data), false)
     // Rows that wait already say nothing about the next one.
@@ -73,7 +81,7 @@ export class Incoming {
       const { pendingStructs, pendingDs } = this.#doc.store
       if (pendingStructs || pendingDs) return 'misses'
       if (!this.#isText(structs)) return 'invalid'
-      this.#own(structs, author)
+      this.#own(structs.map(({ id }) => id.client), author)
       this.#rows.add(row)
       return this.#newCopies(structs)
     } catch {
@@ -90,7 +98,7 @@ export class Incoming {
       if (id.client !== last) {
         // Yjs writes the highest first, and relies on it when it merges.
         if (id.client > last) return 'invalid'
-        if ((this.#owners.get(id.client) ?? author) !== author) return 'invalid'
+        if (this.#owners.has(id.client) && this.#owners.get(id.client) !== author) return 'invalid'
         last = id.client
         clock = Y.getState(this.#doc.store, last)
       }
@@ -102,8 +110,8 @@ export class Incoming {
     return missing ? 'misses' : 'fits'
   }
 
-  #own(structs: Structs, author: string) {
-    for (const { client } of structs.map(({ id }) => id)) {
+  #own(clients: number[], author: string | null) {
+    for (const client of clients) {
       if (!this.#owners.has(client)) this.#owners.set(client, author)
     }
   }

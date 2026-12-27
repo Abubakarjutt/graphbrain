@@ -293,7 +293,7 @@ class LineBinding { receive(update: Uint8Array, origin: unknown): void; readonly
 
 ### Task 12b: Version history
 
-**Files:** Create `supabase/migrations/20261227000006_stage2a_history.sql`, `jobs/compactUpdates.ts`, `jobs/ageHistory.ts`, `routes/history.ts`; modify `app.ts`, `index.ts`, the table lists in `streams.test.ts`; tests `history.test.ts`, `compactUpdates.test.ts`.
+**Files:** Create `supabase/migrations/20261227000013_stage2a_history.sql`, `jobs/compactUpdates.ts`, `jobs/ageHistory.ts`, `routes/history.ts`; modify `app.ts`, `index.ts`, the table lists in `streams.test.ts`; tests `history.test.ts`, `compactUpdates.test.ts`.
 
 Tables, all with `org_id`, `project_id`, `task_id`, deleted with the task, RLS on, no client grants, in no stream:
 
@@ -315,7 +315,7 @@ Tables, all with `org_id`, `project_id`, `task_id`, deleted with the task, RLS o
 
 `ageHistory(sql, now)`: daily, removes text deleted over 90 days ago from the history row, and versions and lost text older than that.
 
-Routes, online only: `GET /orgs/:orgId/tasks/:id/history` (versions and lost text), `GET …/history/:versionId` (that version's document), for anyone who can read the task **(proposed)**; `DELETE …/history`, admins only, keeps the current text **(proposed)**.
+Routes, online only: `GET /orgs/:orgId/tasks/:id/history` (versions and lost text), `GET …/history/:versionId` (that version's document), for anyone who can read the task, except guests; `DELETE …/history`, admins only, keeps the current text.
 
 - [ ] First prove the 90 days: one history row holds deletions of every age, and no proof has removed only the old ones. Try using the version from 90 days ago to decide what was already deleted. **Stop and report if newer deletions, versions or the current text are damaged.**
 - [ ] Ask the user to confirm the two proposed rules before building the routes.

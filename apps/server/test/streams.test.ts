@@ -7,7 +7,7 @@ import { ageAudit } from '../src/jobs/ageAudit'
 import { addMember, type Person } from './helpers/app'
 import { as, readable } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
-import { addProject, CONTENT, type TestProject } from './helpers/projects'
+import { addProject, CONTENT, HISTORY_TABLES, type TestProject } from './helpers/projects'
 import { syncAs, type Device } from './helpers/syncClient'
 
 const roles = ['admin', 'hr', 'finance', 'member', 'guest'] as const
@@ -322,6 +322,12 @@ describe('columns', () => {
 })
 
 describe('the streams', () => {
+  it('have nothing of the history of descriptions', async () => {
+    const file = new URL('../../../infra/powersync/sync-streams.yaml', import.meta.url)
+    const text = await readFile(file, 'utf8')
+    for (const table of HISTORY_TABLES) expect(text).not.toContain(table)
+  })
+
   type Stream = { auto_subscribe?: boolean; with?: Record<string, string>; queries: string[] }
 
   it('are what the service of both local stacks serves', async () => {

@@ -2,6 +2,8 @@ import * as encoding from 'lib0/encoding'
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import {
+  agedRow,
+  clientsIn,
   decodeRow,
   deviceRow,
   encodeRow,
@@ -14,6 +16,7 @@ import {
   mentionsIn,
   MOST_COPIES,
   plainText,
+  snapshotOf,
   textOf,
 } from '.'
 
@@ -56,6 +59,26 @@ function crafted(lengths: number[], deletions: [client: number, clock: number, l
     ;[deletions[0]![0], deletions.length].forEach(write)
     for (const [, clock, length] of deletions) [clock, length].forEach(write)
   }
+  return encodeRow(encoding.toUint8Array(out))
+}
+
+/** A few bytes that say: here `length` characters were, twice, and the second are copies of the first. */
+function hollow(client: number, length: number, marked: number, text = '') {
+  const out = encoding.createEncoder()
+  const write = (n: number) => encoding.writeVarUint(out, n)
+  ;[1, 2, client, 0].forEach(write)
+  encoding.writeUint8(out, text ? 4 : 1) // letters, or deleted ones
+  write(1)
+  encoding.writeVarString(out, 'lines')
+  if (text) encoding.writeVarString(out, text)
+  else write(2 * length)
+  encoding.writeUint8(out, 8 | 32) // a value in a map
+  write(1)
+  encoding.writeVarString(out, 'copies')
+  encoding.writeVarString(out, `${client.toString(36)}.${length.toString(36)}`)
+  write(1)
+  encoding.writeAny(out, [marked, client, 0])
+  write(0)
   return encodeRow(encoding.toUint8Array(out))
 }
 
@@ -128,26 +151,6 @@ describe('Incoming', () => {
     const repeated = Array.from({ length: 100 }, (): [number, number, number] => [7, 0, 900_000])
     expect(after(...base).take(crafted([], repeated), 'ann')).toBe('invalid')
   })
-
-  /** A few bytes that say: here `length` characters were, twice, and the second are copies of the first. */
-  function hollow(client: number, length: number, marked: number, text = '') {
-    const out = encoding.createEncoder()
-    const write = (n: number) => encoding.writeVarUint(out, n)
-    ;[1, 2, client, 0].forEach(write)
-    encoding.writeUint8(out, text ? 4 : 1) // letters, or deleted ones
-    write(1)
-    encoding.writeVarString(out, 'lines')
-    if (text) encoding.writeVarString(out, text)
-    else write(2 * length)
-    encoding.writeUint8(out, 8 | 32) // a value in a map
-    write(1)
-    encoding.writeVarString(out, 'copies')
-    encoding.writeVarString(out, `${client.toString(36)}.${length.toString(36)}`)
-    write(1)
-    encoding.writeAny(out, [marked, client, 0])
-    write(0)
-    return encodeRow(encoding.toUint8Array(out))
-  }
 
   it('refuses copies of text the row does not send', () => {
     expect(hollow(1000, 499_990, 499_990).length).toBeLessThan(70)
@@ -382,4 +385,63 @@ describe('changed bytes', () => {
     if (process.env.ROWS) console.log(count)
     for (const kind of ['fits', 'misses', 'invalid'] as const) expect(count[kind]).toBeGreaterThan(runs / 50)
   }, 600_000)
+})
+
+describe('Incoming, once the server compacted the rows', () => {
+  /** As the server stores it: one row by nobody, and who had which client id. */
+  const compacted = (rows: string[], owners: [number, string][]) =>
+    new Incoming([{ data: deviceRow(rows), author: null }], owners)
+
+  it('still knows whose client id it is, and lets nobody use one without an owner', () => {
+    const ann = device()
+    const first = ann.edit((text) => text.insert(0, 'Hello'))
+    const next = ann.edit((text) => text.insert(5, ' world'))
+    const { clientID } = ann.doc
+    expect(clientsIn(first)).toEqual([clientID])
+    expect(clientsIn(ann.edit((text) => text.delete(0, 1)))).toEqual([]) // only deletes
+    const owners: [number, string][] = [[clientID, 'ann']]
+    expect(compacted([first], owners).take(next, 'bob')).toBe('invalid')
+    expect(compacted([first], owners).take(next, 'ann')).toBe('fits')
+    expect(compacted([first], []).take(next, 'bob')).toBe('invalid')
+    expect(compacted([first], owners).take(device().edit((text) => text.insert(0, 'Hi')), 'bob')).toBe('fits')
+  })
+
+  it('counts copies as before, also with deleted text removed, and after more rounds', () => {
+    const part = MOST_COPIES / 5
+    const row = (n: number, size: number) => hollow(1000 + n, size, size, 'x'.repeat(2 * size))
+    const rows = [0, 1, 2, 3].map((n) => row(n, part))
+    const owners = rows.flatMap((one) => clientsIn(one).map((client): [number, string] => [client, 'ann']))
+    const history = historyRow(rows)
+    const again = historyRow([history])
+    const aged = agedRow(again, snapshotOf(again))
+    for (const stored of [rows, [again], [aged]]) {
+      // Exactly what is left fits, and not one more.
+      const incoming = compacted(stored, owners)
+      expect(incoming.take(row(8, part), 'ann')).toBe('fits')
+      expect(incoming.take(hollow(5, 1, 1, 'xx'), 'ann')).toBe('invalid')
+      expect(compacted(stored, owners).take(row(8, part + 1), 'ann')).toBe('invalid')
+    }
+  }, 60_000)
+
+  it('goes on although the compacted row has more than one row from people may have', () => {
+    const people = [1, 2, 3].map((client) => {
+      const one = device()
+      one.doc.clientID = client
+      return one
+    })
+    const rows = people.flatMap((one) => [
+      one.edit((text) => text.insert(0, 'x'.repeat(900_000))),
+      one.edit((text) => text.delete(0, 900_000)),
+    ])
+    const incoming = compacted(rows, [1, 2, 3].map((client) => [client, 'ann']))
+    expect(incoming.take(people[0]!.edit((text) => text.insert(0, 'Hello')), 'ann')).toBe('fits')
+  })
+})
+
+describe('lostText', () => {
+  it('goes on when a row cannot be read', () => {
+    const first = device().edit((text) => text.insert(0, 'Hello'))
+    expect(lostText(['BBB=', first, 'no update'])).toEqual([])
+    expect(clientsIn('BBB=')).toEqual([])
+  })
 })

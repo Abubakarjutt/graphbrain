@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { addMember, type Person } from './helpers/app'
 import { withClaims } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
+import { HISTORY_TABLES } from './helpers/projects'
 
 type Db = Sql | TransactionSql
 
@@ -930,6 +931,17 @@ describe('new tables', () => {
       unnest(array['select', 'insert', 'update', 'delete', 'truncate']) p
       where has_table_privilege(r, 'public.' || t, p) and (p = 'truncate' or r = 'anon')`
     expect([...rows]).toEqual([])
+  })
+
+  it('with deleted text are closed to every API role', async () => {
+    const rows = await sql`select t, r, p from unnest(${HISTORY_TABLES}::text[]) t,
+      unnest(array['anon', 'authenticated', 'service_role', 'powersync_role']) r,
+      unnest(array['select', 'insert', 'update', 'delete', 'truncate']) p
+      where has_table_privilege(r, 'public.' || t, p)`
+    expect([...rows]).toEqual([])
+    const open = await sql`select relname from pg_class
+      where relname = any (${HISTORY_TABLES}) and not relrowsecurity`
+    expect([...open]).toEqual([])
   })
 
   it('order positions by character code', async () => {

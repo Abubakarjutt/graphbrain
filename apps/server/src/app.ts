@@ -5,6 +5,7 @@ import type { Sql } from 'postgres'
 import type { VerifyToken } from './auth'
 import { ApiError, toApiError } from './errors'
 import type { SendMail } from './mail'
+import { historyRoutes } from './routes/history'
 import { invitationRoutes } from './routes/invitations'
 import { orgRoutes } from './routes/orgs'
 import { peopleRoutes } from './routes/people'
@@ -49,6 +50,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', invitationRoutes(deps))
   app.route('/', peopleRoutes(deps))
   app.route('/', projectRoutes(deps))
+  app.route('/', historyRoutes(deps))
   app.route('/', syncRoutes(deps))
 
   app.notFound((c) => c.json({ code: 'not_found', message: 'There is nothing here.' }, 404))

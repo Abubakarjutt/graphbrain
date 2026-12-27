@@ -125,8 +125,8 @@ A **member** can also:
 - Deleted text is kept for 90 days and then removed for good. A version cannot be rebuilt without it, so versions go back 90 days too.
 - If text ever disappears without anybody deleting it, the server notices and lists it in the history with its line, author and time. It does not notice doubled text.
 - Deleted text stays on the server. Devices have it only until the next compaction, or when somebody opens the history.
-- Anyone who can read the task can see its history, guests on the project included **(proposed)**.
-- An admin can purge the history of a task, for example after a password was pasted in. The current text stays **(proposed)**.
+- Anyone who can read the task can see its history, except guests.
+- An admin can purge the history of a task, for example after a password was pasted in. The current text stays.
 
 ## 8. Attachments
 

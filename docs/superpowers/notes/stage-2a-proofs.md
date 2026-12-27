@@ -571,3 +571,19 @@ Any web page can imitate a mention. What is pasted stays one only if its id belo
 - The list needs "@" at the start of a line or after a space.
 - An app version from before mentions would take one for a line's end.
 - A person has to try: VoiceOver with the list, composing a name in Safari, a click on a mention on a phone.
+
+## Proof 12b: removing only text deleted over 90 days ago (2026-12-28)
+
+One history row holds deletions of every age, and Yjs does not keep when something was deleted.
+
+**Result: passes.** The snapshot of the newest version from over 90 days ago names what was deleted by then. That text is taken out of the history row and only its place stays, as Yjs does it for devices.
+
+Yjs keeps text together that one person typed and others deleted at different times. It has to be split first (`Y.iterateDeletedStructs`), or text deleted yesterday goes along with its neighbour from last year.
+
+Tested in `packages/description/src/description.test.ts`, 5,000 random runs (`RUNS=5000 SEED=1000`), three people with undo, bold, mentions and one of them mostly offline, removing several times in each run:
+
+- Every character deleted by then is gone, and every other one is still there, compared by id with a history that was never cleaned.
+- The current text, the row for devices and all later versions stay the same, with their formatting.
+- Rows of somebody who was offline, on text that is removed by now, give what they would have given.
+
+The time of a deletion is that of the version that first shows it, so usually up to an hour after it reached the server. The job runs daily.

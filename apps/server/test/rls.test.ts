@@ -3,7 +3,7 @@ import type { TransactionSql } from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { as, attempt, DENIED, type Run } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
-import { PROJECT_TABLES } from './helpers/projects'
+import { HISTORY_TABLES, PROJECT_TABLES } from './helpers/projects'
 
 const roles = ['admin', 'hr', 'finance', 'member', 'guest'] as const
 type Role = (typeof roles)[number]
@@ -358,12 +358,13 @@ describe('privileges', () => {
     ...['orgs', 'profiles', 'memberships', 'departments', 'department_members'],
     ...['department_closure', 'invitations', 'audit_events', 'applied_transactions'],
     ...['write_rejections', 'department_people', 'project_people', 'files_to_delete'],
+    ...HISTORY_TABLES,
     ...PROJECT_TABLES,
   ]
 
   const serverOnly = [
     ...['department_closure', 'applied_transactions', 'department_people', 'project_people'],
-    'files_to_delete',
+    ...['files_to_delete', ...HISTORY_TABLES],
   ]
 
   // The complete list. Anything a client may not write must not appear here.
