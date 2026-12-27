@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { Person, type SeedLine } from '../../test/editor/person'
 import { copiedText, Copier } from './copy'
 import { linkTarget } from './links'
-import { checkMentions, matching } from './mentions'
+import { matching } from './mentions'
 import { flatten } from './paste'
 
 /** What other apps get, without the notes to this editor. */
@@ -110,6 +110,15 @@ describe('what a page may bring', () => {
   ])('is formatting only: %s', (_, html) => {
     expect(lines(html)).toEqual(['text|a<b>c</b><span style="font-weight: 700;">e</span>'])
   })
+  it('keeps bold and italic that other elements have as a style', () => {
+    const styled =
+      '<font style="font-weight:bold;color:red" color=red>a</font><u style="font-style:italic">b</u><kbd>c</kbd>' +
+      '<a href="javascript:x" style="font-weight:700">d</a>'
+    const want =
+      '<span style="font-weight: bold;">a</span><span style="font-style: italic;">b</span>c' +
+      '<span style="font-weight: 700;">d</span>'
+    for (const html of [`<p>${styled}</p>`, marked(styled)]) expect(lines(html)).toEqual([`text|${want}`])
+  })
   it('is no structure of its own', () => {
     const slice = (value: string) => flatten(marked('x').replace('1 1 []', value)).match(/data-pm-slice="(.*?)"/)?.[1]
     expect(slice('1 0 [&quot;line&quot;,{&quot;kind&quot;:&quot;evil&quot;}]')).toBe('1 0 []')
@@ -190,7 +199,7 @@ describe('mentions', () => {
   it('keeps a pasted one only for somebody who may be mentioned, with their own name', () => {
     const mention = (id: string) => `<span data-type="mention" data-id="${id}" data-label="The Boss">@The Boss</span>`
     const div = document.createElement('div')
-    div.innerHTML = checkMentions(`<p>${mention('2')} ${mention('9')}</p>`, people)
+    div.innerHTML = flatten(`<p>${mention('2')} ${mention('9')}</p>`, people)
     const [known, unknown] = div.querySelectorAll('span')
     expect([known!.dataset.type, known!.dataset.label, known!.textContent]).toEqual([
       'mention',
@@ -198,5 +207,11 @@ describe('mentions', () => {
       '@Bob Baker',
     ])
     expect([unknown!.dataset.type, unknown!.textContent]).toEqual([undefined, '@The Boss'])
+  })
+  it('also where the HTML would mean something else if it were read a second time', () => {
+    // Read once, the mention is text in a <style>. Written out and read again, it is an element.
+    const hidden = '<span data-type="mention" data-id="9" data-label="Eve">@Eve</span>'
+    const html = `<i data-unknown></i><form><math><mtext></form><form><mglyph><style></math>${hidden}</style></mglyph></form></mtext></math>x`
+    expect(flatten(html, people)).not.toContain('mention')
   })
 })

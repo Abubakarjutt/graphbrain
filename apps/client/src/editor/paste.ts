@@ -1,6 +1,7 @@
 import { LINE, MAX_INDENT, type LineAttributes } from '@graphbrain/description'
-import { linkTarget } from './links'
 import { Fragment, Slice, type Schema } from '@tiptap/pm/model'
+import { linkTarget } from './links'
+import { checkMentions, type Person } from './mentions'
 
 /** Plain text, a line for each line. */
 export const plainLines = (text: string, schema: Schema, attrs: LineAttributes = LINE): Slice => {
@@ -23,18 +24,18 @@ const isCell = (el: globalThis.Node) => /^T[DH]$/.test(el.nodeName)
  * those counts as if they were not there. Anything new must be named here, or it does not get in.
  */
 function inlineCopy(el: globalThis.Node): HTMLElement | null {
-  if (!(el instanceof HTMLElement) || !/^(A|B|STRONG|I|EM|CODE|SPAN)$/.test(el.nodeName)) return null
-  const copy = el.ownerDocument.createElement(el.localName)
+  if (!(el instanceof HTMLElement)) return null
   // Google Docs has its bold and italic here, and a <b> around everything that is not bold.
-  for (const name of ['font-weight', 'font-style']) {
+  const styles = ['font-weight', 'font-style'].flatMap((name) => {
     const value = el.style.getPropertyValue(name)
-    if (value) copy.style.setProperty(name, value)
-  }
-  if (el.nodeName === 'A') {
-    const target = linkTarget(el.getAttribute('href') ?? '')
-    if (!target) return null
-    copy.setAttribute('href', target)
-  }
+    return value ? [[name, value] as const] : []
+  })
+  const target = el.nodeName === 'A' ? linkTarget(el.getAttribute('href') ?? '') : null
+  const isKnown = target !== null || /^(B|STRONG|I|EM|CODE|SPAN)$/.test(el.nodeName)
+  if (!isKnown && !styles.length) return null // of the others only these styles count
+  const copy = el.ownerDocument.createElement(isKnown ? el.localName : 'span')
+  for (const [name, value] of styles) copy.style.setProperty(name, value)
+  if (target !== null) copy.setAttribute('href', target)
   // Those that are left have been through `checkMentions`.
   if (el.nodeName === 'SPAN' && el.dataset.type === 'mention') {
     for (const name of ['data-type', 'data-id', 'data-label']) copy.setAttribute(name, el.getAttribute(name) ?? '')
@@ -57,11 +58,12 @@ function inlineCopies(nodes: Iterable<globalThis.Node>): globalThis.Node[] {
 type Context = { attrs: LineAttributes; lists: number }
 
 /** Any HTML as a list of lines, each a <p> with the kind, indent and tick as data attributes. */
-export function flatten(html: string): string {
+export function flatten(html: string, people: Person[] = []): string {
   // All of this stays in the parser's own document. In the page's, an <img onerror> runs its script at once,
   // even if it is never shown.
   const page = new DOMParser().parseFromString(html, 'text/html')
   const { body } = page
+  checkMentions(body, people)
   const out = page.createElement('div')
   let line: HTMLElement | null = null
   const start = (attrs: LineAttributes) => {

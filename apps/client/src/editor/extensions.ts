@@ -23,7 +23,7 @@ export const editorExtensions = (options: { binding: LineBinding; people: () => 
   // Two people can make the same word code and bold, so the two must go together.
   Code.extend({ excludes: '' }),
   Node.create({ name: 'doc', topNode: true, content: 'line+' }),
-  Line,
+  Line.configure({ people: options.people }),
   LinkClicks,
   ...mentionExtensions(options.people),
   CoEditing.configure({ binding: options.binding }),

@@ -720,6 +720,11 @@ foreign('in a list and in code', `<ul><li>${span('id-Ann', '@Ann')}</li></ul><pr
   'bullet|[@Ann]',
   'code|@Ann x',
 ])
+foreign(
+  'hidden from the first reading of the HTML',
+  `<i data-unknown></i><form><math><mtext></form><form><mglyph><style></math>${span('id-Eve', '@Eve')}</style></mglyph></form></mtext></math><p>hi</p>`,
+  ['text|hi'],
+)
 foreign('an imitated object of a newer app', `<p>a <span data-unknown='{"m":"id-Eve"}'>b</span></p>`, ['text|a b'])
 keys(
   'plain text that looks like one stays text; pasted into code too',

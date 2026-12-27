@@ -1,6 +1,6 @@
 import { Node } from '@tiptap/core'
 import { Mention, type MentionOptions } from '@tiptap/extension-mention'
-import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
+import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import type { SuggestionOptions, SuggestionProps } from '@tiptap/suggestion'
 import { META } from './binding'
 import { shown } from './placed'
@@ -147,13 +147,11 @@ function opening() {
 
 /**
  * Pasted or dropped HTML. Any page can imitate a mention. It is one only if it names somebody who may be
- * mentioned here, and then with that person's own name. Otherwise it is the text that it shows.
+ * mentioned here, and then with that person's own name. Otherwise it is the text that it shows. This changes the
+ * elements that `flatten` goes on to read: HTML written out and read again can be other elements.
  */
-export function checkMentions(html: string, people: Person[]): string {
-  const { body } = new DOMParser().parseFromString(html, 'text/html')
-  const found = body.querySelectorAll<HTMLElement>('[data-type=mention], [data-unknown]')
-  if (!found.length) return html
-  for (const el of found) {
+export function checkMentions(body: HTMLElement, people: Person[]) {
+  for (const el of body.querySelectorAll<HTMLElement>('[data-type=mention], [data-unknown]')) {
     const person = el.matches('span[data-type=mention]') ? people.find(({ id }) => id === el.dataset.id) : undefined
     el.removeAttribute('data-unknown')
     if (person) {
@@ -161,7 +159,6 @@ export function checkMentions(html: string, people: Person[]): string {
       el.textContent = `@${person.name}`
     } else el.removeAttribute('data-type')
   }
-  return body.innerHTML
 }
 
 /**
@@ -183,10 +180,6 @@ export const mentionExtensions = (people: () => Person[]) => [
     // line for example, and then somebody who has left must stay a mention. `checkMentions` checks what
     // comes from outside.
     parseHTML: () => [{ tag: 'span[data-type="mention"][data-id][data-label]' }],
-    addProseMirrorPlugins() {
-      const check = new Plugin({ props: { transformPastedHTML: (html) => checkMentions(html, people()) } })
-      return [check, ...(this.parent?.() ?? [])]
-    },
   }).configure({
     deleteTriggerWithBackspace: true, // Backspace takes the whole mention
     renderText: ({ node }) => shown(node),

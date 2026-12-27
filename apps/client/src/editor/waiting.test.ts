@@ -65,6 +65,27 @@ it('past the limit, only until the first moment between two compositions', () =>
   vi.advanceTimersByTime(200)
   expect(a.has('yankee')).toBe(false)
 })
+it('nor when ProseMirror ends the composition and the browser does not say so', () => {
+  compose('start')
+  fromB(' zulu')
+  vi.advanceTimersByTime(200)
+  expect(a.has('zulu')).toBe(false)
+  const { state, view } = a.editor
+  view.dispatch(state.tr.setStoredMarks([state.schema.marks.bold!.create()])) // as a click on Bold does
+  expect(view.composing).toBe(false)
+  vi.advanceTimersByTime(200)
+  expect(a.has('zulu')).toBe(true)
+})
+it('and never takes the focus', () => {
+  document.body.append(a.editor.view.dom)
+  a.editor.view.dom.focus()
+  const blur = vi.fn()
+  a.editor.view.dom.addEventListener('blur', blur)
+  compose('start')
+  fromB(' zulu')
+  vi.advanceTimersByTime(MAX_WAIT * 3)
+  expect(blur).not.toHaveBeenCalled()
+})
 it('not after the editor is closed: the document then has everything, and nothing is held back', () => {
   compose('start')
   a.typeAfter('alpha', ' mine')

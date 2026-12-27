@@ -48,8 +48,13 @@ export const CoEditing = Extension.create<{ binding: LineBinding }>({
   addProseMirrorPlugins() {
     return [
       new Plugin({
+        view: () => ({ update: () => this.options.binding.check() }),
         props: {
           handleDOMEvents: {
+            input: (_, event) => {
+              if ((event as InputEvent).isComposing) this.options.binding.composes()
+              return false
+            },
             compositionend: () => {
               this.options.binding.composed()
               return false

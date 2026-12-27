@@ -5,6 +5,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import type { EditorView, NodeView } from '@tiptap/pm/view'
 import { META } from './binding'
 import { copiedText, Copier } from './copy'
+import type { Person } from './mentions'
 import { numbersOf } from './numbers'
 import { flatten, plainLines } from './paste'
 
@@ -128,7 +129,7 @@ const listRule = (find: RegExp, kind: LineKind) =>
 /** Tab indents, so there is another way out for people without a mouse: Escape, then Tab. */
 type Storage = { leaving: boolean }
 
-export const Line = Node.create<object, Storage>({
+export const Line = Node.create<{ people: () => Person[] }, Storage>({
   name: 'line',
   group: 'block',
   content: 'inline*',
@@ -155,6 +156,7 @@ export const Line = Node.create<object, Storage>({
   }),
   parseHTML: () => [{ tag: 'p[data-kind=code]', preserveWhitespace: 'full' }, { tag: 'p' }],
   renderHTML: ({ HTMLAttributes }) => ['p', HTMLAttributes, 0],
+  addOptions: () => ({ people: () => [] }),
   addStorage: () => ({ leaving: false }),
   addNodeView: () => (props) => lineView(props.node, props.view, props.getPos),
 
@@ -254,6 +256,7 @@ export const Line = Node.create<object, Storage>({
   addProseMirrorPlugins() {
     const { schema } = this.editor
     const { storage } = this
+    const { people } = this.options
     return [
       new Plugin({
         view: drawAround,
@@ -288,7 +291,7 @@ export const Line = Node.create<object, Storage>({
           },
           clipboardSerializer: new Copier(schema),
           clipboardTextSerializer: copiedText,
-          transformPastedHTML: flatten,
+          transformPastedHTML: (html) => flatten(html, people()),
           clipboardTextParser: (text, $context) =>
             plainLines(text, $context.doc.type.schema, $context.node(1)?.attrs as LineAttributes | undefined),
           handlePaste(view, event) {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inRoom, is, keys, L, PLAIN, REDO, Room, sleep, type, UNDO } from './room'
+import { count, inRoom, is, keys, L, PLAIN, REDO, Room, sleep, type, UNDO, type Someone } from './room'
 
 // What the proofs did not have: lists by typing, numbers, copying out, the look, the toolbar, the way out.
 
@@ -138,52 +138,110 @@ inRoom(
   },
 )
 
-inRoom(
-  'a composition that never ends does not hold remote changes for ever',
-  PLAIN,
-  async (room) => {
-    const { a } = room
-    await a.call('caret', 'bravo')
-    await a.compose('ni')
-    await room.fromB(...type('juliet', ' zulu'))
-    await sleep(300)
-    is('held', [await a.do(() => ed.binding.waiting), (await a.texts())[2]], [true, 'india juliet'])
-    await a.page.waitForFunction(() => !ed.binding.waiting)
-    is('let in', (await a.texts())[2], 'india juliet zulu')
-    await a.type('x')
-    await room.settle()
-    expect((await room.b.texts())[0]).toMatch(/^alpha bravo(ni)?x charlie delta$/)
-  },
-  { only: 'chromium', maxWait: 1000 },
-)
+/** Notes what must not happen to somebody who composes: a row let in, or the focus taken away. */
+const watch = (a: Someone) =>
+  a.do(() => {
+    const seen: string[] = []
+    ed.doc.on('update', (_: Uint8Array, origin: unknown) => {
+      if (origin === 'row') seen.push(ed.editor.view.composing ? 'row during' : 'row between')
+    })
+    ed.editor.view.dom.addEventListener('blur', () => seen.push('blur'))
+    Object.assign(globalThis, { seen })
+  })
+const seen = (a: Someone) => a.do(() => (globalThis as unknown as { seen: string[] }).seen)
 
 inRoom(
-  'somebody who goes on composing past the limit gets the changes of others in between, never during it',
+  'composing past the limit is left alone; the first moment without it lets the changes of others in',
   PLAIN,
   async (room) => {
     const { a } = room
     await a.call('caret', 'bravo')
-    await a.do(() => {
-      const during: string[] = []
-      ed.doc.on('update', (_: Uint8Array, origin: unknown) => {
-        if (origin === 'row') during.push(ed.editor.view.composing ? 'during' : 'between')
-      })
-      Object.assign(globalThis, { during })
-    })
+    await watch(a)
     await a.compose('n')
     await room.fromB(...type('juliet', ' zulu'))
     for (let i = 0; i < 15; i++) {
       await a.compose(i % 2 ? 'ni' : 'nih')
       await sleep(80)
     }
-    is('rows', await a.do(() => (globalThis as unknown as { during: string[] }).during), ['between'])
-    is('let in', (await a.texts())[2], 'india juliet zulu')
+    is('while composing', [await seen(a), (await a.texts())[2]], [[], 'india juliet'])
     await a.composed('你好')
     await a.type('x')
+    is('after', [await seen(a), (await a.texts())[2]], [['row between'], 'india juliet zulu'])
     await room.settle()
-    expect((await room.b.texts())[0]).toMatch(/^alpha bravo(n|ni|nih)?你好x charlie delta$/)
+    is('text', (await room.b.texts())[0], 'alpha bravo你好x charlie delta')
   },
   { only: 'chromium', maxWait: 500 },
+)
+inRoom(
+  'no key is lost around the limit',
+  PLAIN,
+  async (room) => {
+    const { a } = room
+    await a.call('caret', 'bravo')
+    await watch(a)
+    await a.compose('ni')
+    await room.fromB(...type('juliet', ' zulu'))
+    await a.composed('你')
+    let typed = ''
+    const next = () => (typed += String.fromCharCode(97 + (typed.length % 26))).at(-1)!
+    for (let round = 0; round < 8; round++) {
+      // The keys come right around the limit of 200 ms.
+      const char = next()
+      await a.compose(char)
+      await room.fromB(...type('india', '!'))
+      await sleep(150 + round * 10)
+      await a.cdp!.send('Input.insertText', { text: char })
+      for (let i = 0; i < 6; i++) await a.type(next())
+    }
+    await room.settle()
+    is('text', (await room.b.texts())[0], `alpha bravo你${typed} charlie delta`)
+    expect(await seen(a)).not.toContain('blur')
+  },
+  { only: 'chromium', maxWait: 200 },
+)
+// ProseMirror ends a composition itself for these, and the browser may never say that it ended.
+for (const [how, end, whole] of [
+  ['Bold is clicked', (a) => a.page.getByRole('button', { name: 'Bold', exact: true }).click(), true],
+  ['a command splits the line', (a) => a.do(() => void ed.editor.commands.splitLine()), false],
+] as [string, (a: Someone) => Promise<unknown>, boolean][])
+  inRoom(
+    `while composing, ${how}: the changes of others arrive soon`,
+    PLAIN,
+    async (room) => {
+      const { a } = room
+      await a.call('caret', 'bravo')
+      await watch(a)
+      await a.compose('ni')
+      await room.fromB(...type('juliet', ' zulu'))
+      is('held', (await a.texts()).at(-1), 'india juliet')
+      await end(a)
+      await sleep(400)
+      is('let in', [(await a.texts()).at(-1), await seen(a)], ['india juliet zulu', ['row between']])
+      await a.type('x')
+      await room.settle()
+      is('typed', count((await room.b.texts()).join(), 'x'), 2) // one is in foxtrot
+    },
+    { only: 'chromium', whole },
+  )
+
+inRoom(
+  'an edit beside the composed text does not end the composition',
+  PLAIN,
+  async (room) => {
+    const { a } = room
+    await a.call('caret', 'bravo')
+    await watch(a)
+    await a.compose('ni')
+    await room.fromB(...type('juliet', ' zulu'))
+    await a.page.getByRole('button', { name: 'Bulleted list', exact: true }).click()
+    await sleep(400)
+    is('held', [await seen(a), (await a.texts()).at(-1)], [[], 'india juliet'])
+    await a.compose('nihao')
+    await a.composed('你好')
+    await room.settle()
+    is('line', (await room.b.shape())[0], 'bullet|alpha bravo你好 charlie delta')
+  },
+  { only: 'chromium', whole: true },
 )
 
 test('closing the editor during a composition loses neither side', async ({ browser, browserName }) => {

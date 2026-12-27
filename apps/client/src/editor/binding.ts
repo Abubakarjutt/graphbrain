@@ -37,6 +37,7 @@ const SETTLE_MS = 60
 const MAX_WAIT_MS = 30_000
 /** After that any moment between two compositions will do. ProseMirror reads the text within 20 ms. */
 const SETTLE_LATE_MS = 25
+const CHECK_MS = 100
 
 type Attributes = Record<string, unknown>
 type Change = { retain?: number; delete?: number; insert?: unknown; attributes?: Attributes }
@@ -191,8 +192,10 @@ export class LineBinding {
   /** Rows that arrived while the person was composing. */
   #held: [update: Uint8Array, origin: unknown][] = []
   #settling: ReturnType<typeof setTimeout> | undefined
-  #limit: ReturnType<typeof setTimeout> | undefined
-  #overdue = false
+  #heldSince = 0
+  /** Where the browser composes, and what is there. */
+  #composed: { node: globalThis.Node; text: string | null } | null = null
+  #checking: ReturnType<typeof setInterval> | undefined
 
   constructor(text: Y.Text, { maxWait = MAX_WAIT_MS } = {}) {
     this.text = text
@@ -247,16 +250,18 @@ export class LineBinding {
    */
   receive(update: Uint8Array, origin: unknown) {
     this.#held.push([update, origin])
-    if (this.waiting) this.#limit ??= setTimeout(() => this.#endComposition(), this.#maxWait)
-    else this.#release()
+    if (!this.waiting) this.#release()
+    else if (!this.#checking) {
+      this.#heldSince = Date.now()
+      this.#checking = setInterval(() => this.check(), CHECK_MS)
+    }
   }
   get waiting(): boolean {
     return Boolean(this.#editor?.view.composing || this.#settling)
   }
   #release() {
-    clearTimeout(this.#limit)
-    this.#limit = undefined
-    this.#overdue = false
+    clearInterval(this.#checking)
+    this.#checking = undefined
     const held = this.#held.splice(0)
     if (!held.length) return
     const origin = held[0]![1]
@@ -265,33 +270,45 @@ export class LineBinding {
       this.#copies.settle(origin)
     }, origin)
   }
+  /** The input method wrote to the page. */
+  composes() {
+    const node = this.#focusNode()
+    this.#composed = node && { node, text: node.textContent }
+  }
+  #focusNode() {
+    return this.#editor!.view.dom.ownerDocument.getSelection()?.focusNode ?? null
+  }
+  /**
+   * After an edit that is not from the input method, such as a command that splits the line. If it moved the
+   * cursor out of the composed text, or changed that text, the browser has dropped the composition. It does
+   * not say so, and ProseMirror would think until the next one that this one goes on.
+   */
+  #endDropped() {
+    const { view } = this.#editor!
+    if (!view.composing || !this.#composed) return
+    const { node, text } = this.#composed
+    if (this.#focusNode() === node && node.textContent === text) return
+    view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+  }
   /** A composition ended. */
   composed() {
+    this.#composed = null
     clearTimeout(this.#settling)
+    const isLate = this.#checking && Date.now() - this.#heldSince > this.#maxWait
     this.#settling = setTimeout(
       () => {
         this.#settling = undefined
         if (!this.waiting) this.#release()
       },
-      this.#overdue ? SETTLE_LATE_MS : SETTLE_MS,
+      isLate ? SETTLE_LATE_MS : SETTLE_MS,
     )
   }
   /**
-   * Rows have waited too long. Without focus the browser ends the composition, with the text it has so far, and
-   * no other can begin before the rows are in. If it does not end, they go on waiting for a moment without one.
+   * ProseMirror ends a composition itself for some edits, such as a click on Bold, and the browser may never
+   * say that it ended. So the plugin calls this after every change, and it is looked at while rows are held.
    */
-  #endComposition() {
-    this.#overdue = true
-    this.#limit = setTimeout(() => this.#endComposition(), this.#maxWait)
-    const view = this.#editor?.view
-    if (!view?.composing) return // it is settling, or the next `composed` will do
-    const { dom } = view
-    if (dom.ownerDocument.activeElement !== dom) return
-    dom.blur()
-    setTimeout(() => {
-      // Not if the person has gone somewhere else by now.
-      if (this.#editor && dom.ownerDocument.activeElement === dom.ownerDocument.body) view.focus()
-    }, SETTLE_LATE_MS + 5)
+  check() {
+    if (this.#held.length && !this.waiting) this.composed()
   }
 
   #dispatch(tr: Transaction, state: EditorState) {
@@ -545,6 +562,7 @@ export class LineBinding {
       this.#marks(tr)
       this.#dispatch(tr, state)
     }
+    if (!transactions[0]!.getMeta('composition')) this.#endDropped()
   }
 
   #lineEnd(index: number, line: number, attrs: Attributes = {}) {
