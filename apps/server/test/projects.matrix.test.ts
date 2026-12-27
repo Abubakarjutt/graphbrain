@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import type { TransactionSql } from 'postgres'
+import type { RejectionCode, WriteOp } from '@graphbrain/domain'
+import type { Sql, TransactionSql } from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { applyTransaction, type WriteResult } from '../src/write/apply'
 import { addMember, type Person } from './helpers/app'
 import { as, attempt, DENIED, readable, withClaims } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
@@ -16,8 +18,9 @@ import { syncAs, type Device } from './helpers/syncClient'
 
 /*
  * Who may read and change what in a project: section 4 of
- * docs/superpowers/specs/2026-12-26-stage-2a-projects-design.md, for the sync streams and for
- * row-level security. Copied from the spec by hand, not taken from packages/domain.
+ * docs/superpowers/specs/2026-12-26-stage-2a-projects-design.md, for the sync streams, for
+ * row-level security, and for the write API as far as tasks go (the rest is in
+ * projects.write.test.ts). Copied from the spec by hand, not taken from packages/domain.
  */
 
 // Everybody but the outsider is in one company.
@@ -796,6 +799,164 @@ describe('writing through row-level security', () => {
         set can_manage_projects = true where id = ${people.member.membershipId}`)
       expect(result, who).toBe(DENIED)
     }
+  })
+})
+
+type ApiCell = {
+  by: readonly Who[]
+  /** For managers and members who are refused for another reason than their rights. */
+  otherwise?: Partial<Record<Who, RejectionCode>>
+  ops: (p: Prepared, me: Person) => WriteOp[]
+}
+const taskOp = (kind: WriteOp['op'], id: string, data?: Record<string, unknown>): WriteOp => ({
+  ...{ op: kind, table: 'tasks', id, data },
+})
+const change = (id: string, data: Record<string, unknown>) => taskOp('PATCH', id, data)
+const create = (p: Prepared, me: Person, data: Record<string, unknown> = {}) =>
+  taskOp('PUT', randomUUID(), {
+    ...{ org_id: orgId, project_id: p.id, title: 'New', status_id: p.todo, position: 'Z' },
+    ...{ created_by_membership_id: me.membershipId, ...data },
+  })
+const to = (person: Person | null) => ({ assignee_membership_id: person?.membershipId ?? null })
+const somebodyElse = (me: Person) => (me === people.member ? people.guest : people.member)
+const notOnIt = { admin: 'not_on_project' } as const
+
+const apiCells: Record<string, ApiCell> = {
+  'create a task for nobody': { by: all, ops: (p, me) => [create(p, me)] },
+  'create a task for themselves': {
+    ...{ by: inside, otherwise: notOnIt, ops: (p, me) => [create(p, me, to(me))] },
+  },
+  'create a task for somebody else': {
+    by: managers,
+    ops: (p, me) => [create(p, me, to(somebodyElse(me)))],
+  },
+  'create a task in the name of somebody else': {
+    by: nobody,
+    ops: (p, me) => [create(p, somebodyElse(me))],
+  },
+  'add a subtask for anybody to the task of the member': {
+    by: [...managers, 'member'],
+    ops: (p, me) => [create(p, me, { parent_id: p.task, ...to(people.guest) })],
+  },
+  'edit the text of the task of the member': {
+    by: [...managers, 'member'],
+    ops: (p) => [change(p.task, { title: 'New' })],
+  },
+  'edit the other fields of the task of the member': {
+    by: [...managers, 'member'],
+    ops: (p) => [
+      change(p.task, { status_id: p.done, priority: 'high', due_date: '2027-01-31', position: 'a' }),
+    ],
+  },
+  'reassign the task of the member': { by: managers, ops: (p) => [change(p.task, to(people.guest))] },
+  'unassign the task of the member': { by: managers, ops: (p) => [change(p.task, to(null))] },
+  'edit the text of a subtask of the member': {
+    by: [...managers, 'member', 'guest'], // the guest made it, and it is nobody's
+    ops: (p) => [change(p.subtask, { title: 'New' })],
+  },
+  'edit the other fields of a subtask of the member': {
+    by: [...managers, 'member'],
+    ops: (p) => [change(p.subtask, { priority: 'high' })],
+  },
+  'give a subtask of the member to somebody': {
+    by: [...managers, 'member'],
+    ops: (p, me) => [change(p.subtask, to(somebodyElse(me)))],
+  },
+  'edit the text of a task that is nobody’s': {
+    by: [...managers, 'guest'],
+    ops: (p) => [change(p.loose, { title: 'New' })],
+  },
+  // Row-level security lets the guest do this, who made it.
+  'edit the other fields of a task that is nobody’s': {
+    by: managers,
+    ops: (p) => [change(p.loose, { status_id: p.done })],
+  },
+  'pick up a task': {
+    ...{ by: inside, otherwise: notOnIt, ops: (p, me) => [change(p.loose, to(me))] },
+  },
+  'give a task that is nobody’s to somebody else': {
+    by: managers,
+    ops: (p, me) => [change(p.loose, to(somebodyElse(me)))],
+  },
+  'pick up a task that is somebody’s': {
+    by: ['manager', 'member'], // the member has it
+    otherwise: notOnIt,
+    ops: (p, me) => [change(p.task, to(me))],
+  },
+  'delete an untouched task': { by: [...managers, 'guest'], ops: (p) => [taskOp('DELETE', p.loose)] },
+  'delete a task somebody commented on': { by: managers, ops: (p) => [taskOp('DELETE', p.touched)] },
+  'delete a task somebody attached a file to': {
+    by: managers,
+    ops: (p) => [taskOp('DELETE', p.withFile)],
+  },
+  'delete a task somebody added a subtask to': {
+    by: managers,
+    ops: (p) => [taskOp('DELETE', p.withSubtask)],
+  },
+  'delete their task that somebody else made': { by: managers, ops: (p) => [taskOp('DELETE', p.given)] },
+  'delete a subtask of their task that somebody else made': {
+    by: managers,
+    ops: (p) => [taskOp('DELETE', p.managersSubtask)],
+  },
+  'delete a subtask they made and gave away': {
+    by: managers,
+    ops: (p) => [taskOp('DELETE', p.givenAway)],
+  },
+  'restore a task': { by: managers, ops: (p) => [change(p.binned, { deleted_at: null })] },
+  'move a task in the bin to another status': {
+    by: managers,
+    otherwise: { unpermitted: 'not_found', member: 'not_found', guest: 'not_found', guestManager: 'not_found' },
+    ops: (p) => [change(p.binnedOfMember, { status_id: p.done })],
+  },
+  'label a subtask of the member': {
+    by: [...managers, 'member'],
+    ops: (p) => [
+      {
+        ...{ op: 'PUT', table: 'task_labels', id: randomUUID() },
+        data: { org_id: orgId, project_id: p.id, task_id: p.subtask, label_id: p.label },
+      },
+    ],
+  },
+  'label a task that is nobody’s': {
+    by: managers,
+    ops: (p) => [
+      {
+        ...{ op: 'PUT', table: 'task_labels', id: randomUUID() },
+        data: { org_id: orgId, project_id: p.id, task_id: p.loose, label_id: p.label },
+      },
+    ],
+  },
+}
+
+describe('writing through the write API: tasks', () => {
+  /** What the API answers. Everything is undone, so all tests can use the same project. */
+  async function answer(who: Who, ops: WriteOp[]) {
+    let result: WriteResult | undefined
+    const undo = new Error('undo')
+    const run = sql.begin(async (tx) => {
+      const inside = { begin: (fn: (sp: TransactionSql) => Promise<unknown>) => tx.savepoint(fn) }
+      result = await applyTransaction(inside as unknown as Sql, people[who].id, {
+        ...{ clientTxId: randomUUID(), ops },
+      })
+      throw undo
+    })
+    await expect(run).rejects.toBe(undo)
+    return result!.applied ? 'applied' : result!.code
+  }
+  const onProject = (who: Who) => all.includes(who)
+
+  describe.each(Object.entries(apiCells))('%s', (_, { by, otherwise, ops }) => {
+    it.each(everybody)('%s', async (who) => {
+      const refusal = onProject(who) ? (otherwise?.[who] ?? 'forbidden') : 'not_found'
+      expect(await answer(who, ops(open, people[who]))).toBe(by.includes(who) ? 'applied' : refusal)
+    })
+
+    it('in an archived project', async () => {
+      for (const who of everybody) {
+        const refusal = onProject(who) ? 'project_archived' : 'not_found'
+        expect(await answer(who, ops(archived, people[who])), who).toBe(refusal)
+      }
+    })
   })
 })
 

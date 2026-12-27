@@ -19,6 +19,8 @@ import { projectLabels } from './handlers/projectLabels'
 import { projectMembers } from './handlers/projectMembers'
 import { projects } from './handlers/projects'
 import { projectStatuses } from './handlers/projectStatuses'
+import { taskLabels } from './handlers/taskLabels'
+import { tasks } from './handlers/tasks'
 import { writeRejections } from './handlers/writeRejections'
 
 export type WriteResult = { applied: true } | { applied: false; code: RejectionCode }
@@ -33,6 +35,8 @@ const handlers = new Map<string, Handler>([
   ['project_members', projectMembers],
   ['project_statuses', projectStatuses],
   ['project_labels', projectLabels],
+  ['tasks', tasks],
+  ['task_labels', taskLabels],
   ['write_rejections', writeRejections],
 ])
 
@@ -40,6 +44,7 @@ const handlers = new Map<string, Handler>([
 const COMPANY_TABLES = [
   ...['memberships', 'departments', 'department_members'],
   ...['projects', 'project_members', 'project_statuses', 'project_labels'],
+  ...['tasks', 'task_labels'],
 ]
 
 const opSchema = z.object({
@@ -68,6 +73,7 @@ const messages: Record<RejectionCode, string> = {
   project_archived: 'This project is archived.',
   last_manager: 'A project needs at least one manager.',
   last_status: 'A project needs a status for work not started and one for finished work.',
+  parent_deleted: 'The task above it is in the bin. Restore that one first.',
 }
 
 const ATTEMPTS = 3

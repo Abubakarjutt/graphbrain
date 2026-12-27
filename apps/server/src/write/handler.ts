@@ -3,11 +3,14 @@ import {
   canManageProject,
   canSeeProject,
   nameSchema,
+  taskRights,
   type Action,
   type Actor,
   type ProjectRole,
   type RejectionCode,
   type Role,
+  type TaskFacts,
+  type TaskRights,
 } from '@graphbrain/domain'
 import type { TransactionSql } from 'postgres'
 import { z } from 'zod'
@@ -242,4 +245,58 @@ export function keepStatuses(ctx: WriteContext, projectId: string) {
       if (kinds.length < 2) throw new Rejection('last_status')
     }),
   )
+}
+
+// Tasks --------------------------------------------------------------------------
+
+export type TaskRow = {
+  org_id: string
+  project_id: string
+  parent_id: string | null
+  title: string
+  status_id: string
+  priority: string
+  /** Such as 2027-01-31. */
+  due_date: string | null
+  assignee_membership_id: string | null
+  position: string
+  created_by_membership_id: string
+  deleted_at: Date | null
+  /** Of the parent. */
+  parent_assignee: string | null
+  parent_deleted: boolean
+}
+
+/** The task, also in the bin, if the user can see it. */
+export async function findTask({ tx }: WriteContext, id: string): Promise<TaskRow | undefined> {
+  const [row] = await tx<TaskRow[]>`
+    select t.org_id, t.project_id, t.parent_id, t.title, t.status_id, t.priority,
+      t.due_date::text as due_date, t.assignee_membership_id, t.position,
+      t.created_by_membership_id, t.deleted_at,
+      p.assignee_membership_id as parent_assignee, p.deleted_at is not null as parent_deleted
+    from tasks t left join tasks p on p.id = t.parent_id
+    where t.id = ${id}`
+  return row
+}
+
+export type TaskAccess = {
+  task: TaskRow
+  actor: Actor
+  facts: Omit<TaskFacts, 'touched'>
+  /** Without `delete`, which also depends on what others added to the task. */
+  rights: Omit<TaskRights, 'delete'>
+}
+
+/** The task, also in the bin, and what the user may do with it. Its project is not archived. */
+export async function taskAccess(ctx: WriteContext, id: string): Promise<TaskAccess> {
+  const task = await findTask(ctx, id)
+  if (!task) throw new Rejection('not_found')
+  const { actor } = await projectAccess(ctx, task.project_id)
+  const facts = {
+    assigneeId: task.assignee_membership_id,
+    createdById: task.created_by_membership_id,
+    parentAssigneeId: task.parent_assignee,
+    isSubtask: task.parent_id !== null,
+  }
+  return { task, actor, facts, rights: taskRights(actor, { ...facts, touched: true }) }
 }

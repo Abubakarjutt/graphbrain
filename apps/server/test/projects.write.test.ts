@@ -607,3 +607,47 @@ describe('email notifications', () => {
     expect(await send(admin, [set(0)])).toEqual(rejected('not_found'))
   })
 })
+
+describe('somebody active in two companies', () => {
+  it('has in each only the rights they have there', async () => {
+    const both = await permittedPerson()
+    const membershipId = randomUUID()
+    await sql`insert into memberships (id, org_id, user_id, role)
+      values (${membershipId}, ${foreignOrgId}, ${both.id}, 'member')`
+    const { manager, outsider } = people
+    const there = { ...both, membershipId }
+    const link: [Person, 'manager'] = [manager, 'manager']
+    const here = await addProject(orgId, manager, [link, [both, 'manager']])
+    const abroad = await addProject(foreignOrgId, outsider, [[outsider, 'manager'], [there]])
+    const rename = (id: string) => patch('projects', id, { name: 'New' })
+
+    expect(await send(both, [rename(here.id)])).toEqual(applied)
+    expect(await send(both, [rename(here.id), rename(abroad.id)])).toEqual(rejected('forbidden'))
+    const elsewhere = { org_id: foreignOrgId }
+    expect(await send(both, creation(both, randomUUID()))).toEqual(applied)
+    expect(await send(both, creation(there, randomUUID(), elsewhere))).toEqual(rejected('forbidden'))
+    // Their membership in one company counts for nothing in the other.
+    expect(await send(both, creation(there, randomUUID()))).toEqual(rejected('forbidden'))
+
+    // Each refusal belongs to the company of the operation that caused it.
+    const recorded = await sql`select org_id from write_rejections
+      where user_id = ${both.id} order by created_at`
+    expect(recorded.map((one) => one.org_id)).toEqual([foreignOrgId, foreignOrgId, orgId])
+  })
+})
+
+describe('looking something up as the owner', () => {
+  it('ends before the next operation, which sees only what the user may see', async () => {
+    const { manager, guest, colleague } = people
+    const hidden = await addProject(orgId, colleague, [[colleague]])
+    const link = await linkId(guest)
+    const gone = remove('project_members', link)
+    expect(await send(manager, [gone])).toEqual(applied)
+    // An id that is taken in a project they cannot see. As the owner the label would be found,
+    // and the answer would be `not_found`.
+    const taken = newLabel(project.id, {}, hidden.label as never)
+    expect(await send(manager, [taken])).toEqual(rejected('invalid'))
+    // The second removal looks in the audit log, as the owner.
+    expect(await send(manager, [gone, taken])).toEqual(rejected('invalid'))
+  })
+})

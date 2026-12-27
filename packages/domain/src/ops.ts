@@ -34,3 +34,4 @@ export type RejectionCode =
   | 'project_archived'
   | 'last_manager'
   | 'last_status'
+  | 'parent_deleted'
