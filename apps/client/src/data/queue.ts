@@ -58,16 +58,24 @@ export const FILE_WAITS = `f.error is null and f.dismissed_at is null and not ex
   select 1 from ps_crud where data ->> 'type' = 'attachments' and data ->> 'id' = f.id
     and data ->> 'op' = 'PUT')`
 
-/** How many saved changes wait to be uploaded. One writeChanges is one. */
+/** Writing a description makes a transaction every half second. For people it is one change. */
+export const QUEUED_COUNT = `(select count(distinct case when data ->> 'type' = 'task_updates'
+  then data ->> '$.data.task_id' else tx_id end) from ps_crud)`
+
+/** What was refused, and what builds on it, have the same key: for people it is one change. */
+export const REJECTION_KEY = 'coalesce(client_tx_id, id)'
+export const UNSENT_KEY = "case reason when 'earlier_refused' then payload ->> 'clientTxId' else id end"
+
+/** How many saved changes wait to be uploaded. */
 export async function pendingChanges(db: Pick<Transaction, 'get'>): Promise<number> {
-  const { n } = await db.get<{ n: number }>('select count(distinct tx_id) as n from ps_crud')
+  const { n } = await db.get<{ n: number }>(`select ${QUEUED_COUNT} as n`)
   return n
 }
 
 /** Changes and files that exist only on this device: queued, or set aside and not dismissed. */
 export async function countUnsent(db: Pick<Transaction, 'get'>): Promise<number> {
   const { n } = await db.get<{ n: number }>(
-    `select (select count(*) from unsent_changes where dismissed_at is null)
+    `select (select count(distinct ${UNSENT_KEY}) from unsent_changes where dismissed_at is null)
       + (select count(*) from pending_files f
         where (f.error is not null and f.dismissed_at is null) or (${FILE_WAITS})) as n`,
   )

@@ -8,35 +8,42 @@ import { companyPath, useCompanies } from '../lib/company'
 import { problemText } from '../lib/problem'
 import { useDb, useRows } from '../lib/rows'
 
-const NONE: Refusal[] = []
-
 type Named = { id: string; org_id: string; name: string }
 
 /**
  * Whom or what a change is about, in whichever company. Null until it is read. Departments
- * whose creation was refused are only in `refusals`.
+ * whose creation was refused are only in the changes.
  */
-function useSubjects(refusals: Refusal[] = NONE) {
+function useSubjects(lists: { changes: Change[] }[]) {
+  const taskIds = JSON.stringify([...new Set(lists.flatMap(({ changes }) => changes.flatMap(({ aboutId }) => aboutId ?? [])))].sort())
   const people = useRows<Named>(
     `select m.id, m.org_id, coalesce(p.full_name, m.full_name) as name
       from memberships m left join profiles p on p.id = m.user_id`,
   )
   const departments = useRows<Named>('select id, org_id, name from departments')
+  const inProjects = useRows<Named>(
+    `select id, org_id, name from projects union all select id, org_id, name from project_statuses
+      union all select id, org_id, name from project_labels
+      union all select id, org_id, title from tasks where id in (select value from json_each(?))`,
+    [taskIds],
+  )
   const companies = useCompanies()
   return useMemo(() => {
     if (!people || !departments) return null
+    const things = new Map(inProjects?.map((row) => [row.id, row]))
     const [person, department] = [people, departments].map((rows) => new Map(rows?.map((row) => [row.id, row])))
-    const refused = new Map(refusals.flatMap(({ changes }) => changes).map((change) => [change.name && change.departmentId, change.name]))
-    const names: Names = (id) => (id ? (person!.get(id)?.name ?? department!.get(id)?.name ?? refused.get(id)) : undefined)
+    const refused = new Map(lists.flatMap(({ changes }) => changes).map((change) => [change.name && change.departmentId, change.name]))
+    const names: Names = (id) => (id ? (person!.get(id)?.name ?? department!.get(id)?.name ?? things.get(id)?.name ?? refused.get(id)) : undefined)
     const subjectOf = (change: Change | undefined) => {
       const one = person!.get(change?.membershipId ?? '')
       const place = department!.get(change?.departmentId ?? '')
+      const thing = things.get(change?.aboutId ?? '')
       const row = one ?? place
-      const company = companies?.find(({ id }) => id === (row?.org_id ?? change?.companyId))
-      const settings = !row && company && can(company.role, 'org.editSettings') ? '/settings' : undefined
+      const company = companies?.find(({ id }) => id === (row?.org_id ?? thing?.org_id ?? change?.companyId))
+      const settings = !row && change?.companyId && company && can(company.role, 'org.editSettings') ? '/settings' : undefined
       const path = row ? `/${one ? 'people' : 'departments'}/${row.id}` : settings
       return {
-        name: one?.name ?? place?.name ?? change?.name ?? (change?.own ? 'Your profile' : row ? undefined : company?.name) ?? 'A change',
+        name: one?.name ?? place?.name ?? thing?.name ?? change?.name ?? (change?.own ? 'Your profile' : row ? undefined : company?.name) ?? 'A change',
         /** Null for those that are the same in all companies, or in one this person left. */
         company: change?.own ? null : (company?.name ?? null),
         page: company && path && companyPath(company, path),
@@ -44,7 +51,7 @@ function useSubjects(refusals: Refusal[] = NONE) {
       }
     }
     return { subjectOf, names }
-  }, [people, departments, companies, refusals])
+  }, [people, departments, inProjects, companies, lists])
 }
 
 type Subjects = NonNullable<ReturnType<typeof useSubjects>>
@@ -69,7 +76,7 @@ function WaitingItem({ waiting: { changes }, subjects }: { waiting: Waiting; sub
 
 /** What waits for upload. */
 export function QueuedChanges({ waiting, most = Infinity }: { waiting: Waiting[]; most?: number }) {
-  const subjects = useSubjects()
+  const subjects = useSubjects(waiting)
   if (waiting.length === 0 || !subjects) return null
   return (
     <ul className="changes">
@@ -83,7 +90,7 @@ export function QueuedChanges({ waiting, most = Infinity }: { waiting: Waiting[]
 
 /** What signing out would lose: what waits, and what the server could not even record. */
 export function LostChanges({ waiting, refusals }: { waiting: Waiting[]; refusals: Refusal[] }) {
-  const subjects = useSubjects(refusals)
+  const subjects = useSubjects(useMemo(() => [...waiting, ...refusals], [waiting, refusals]))
   if (!subjects) return null
   return (
     // Can be scrolled with the keyboard.
@@ -99,6 +106,7 @@ export function LostChanges({ waiting, refusals }: { waiting: Waiting[]; refusal
             <Where company={company} />
             <br />
             {changes.map((change) => change.refused(subjects.names)).join(', ') || 'Not saved'}
+            <Typed changes={changes} />
             <p>{reason}</p>
           </li>
         )
@@ -116,7 +124,7 @@ export function RefusedChanges({ refusals, onLeave }: { refusals: Refusal[]; onL
   const { subjectOf, names } = subjects
   return (
     <ul className="changes">
-      {refusals.map(({ id, changes, reason }) => {
+      {refusals.map(({ id, ids, changes, reason }) => {
         const { name, company, page, open } = subjectOf(changes[0])
         return (
           <li key={id}>
@@ -126,8 +134,10 @@ export function RefusedChanges({ refusals, onLeave }: { refusals: Refusal[]; onL
             <span className="changes-what">
               {changes.map((change) => change.refused(names)).join(', ') || 'Not saved'}
             </span>
+            <Typed changes={changes} />
             <p>{reason}</p>
             <div className="changes-actions">
+              <CopyTyped changes={changes} />
               {page && (
                 <Button
                   onClick={() => {
@@ -138,7 +148,7 @@ export function RefusedChanges({ refusals, onLeave }: { refusals: Refusal[]; onL
                   {open}
                 </Button>
               )}
-              <Button variant="quiet" onClick={() => dismiss(id)}>
+              <Button variant="quiet" onClick={() => dismiss(ids)}>
                 Dismiss
               </Button>
             </div>
@@ -149,13 +159,41 @@ export function RefusedChanges({ refusals, onLeave }: { refusals: Refusal[]; onL
   )
 }
 
+/** What was written, where the words do not have it. */
+const Typed = ({ changes }: { changes: Change[] }) =>
+  changes
+    .filter(({ long }) => long)
+    .map(({ key, text }) => (
+      <blockquote key={key} className="changes-text" tabIndex={0} aria-label="Your text">
+        {text}
+      </blockquote>
+    ))
+
+function CopyTyped({ changes }: { changes: Change[] }) {
+  const toast = useToast()
+  const typed = changes.flatMap(({ text }) => text ?? []).join('\n\n')
+  if (!typed) return null
+  return (
+    <Button
+      onClick={() =>
+        void navigator.clipboard.writeText(typed).then(
+          () => toast('Text copied'),
+          () => toast('Copying is not allowed in this browser'),
+        )
+      }
+    >
+      Copy text
+    </Button>
+  )
+}
+
 function useDismiss() {
   const db = useDb()
   const toast = useToast()
   const failed = (error: unknown) => toast(problemText(error))
-  const undo = (id: string) => void undoDismissal(db, id).catch(failed)
-  return (id: string) =>
-    void dismissRefusal(db, id).then(() => toast('Dismissed', { label: 'Undo', run: () => undo(id) }), failed)
+  const undo = (ids: string[]) => void undoDismissal(db, ...ids).catch(failed)
+  return (ids: string[]) =>
+    void dismissRefusal(db, ...ids).then(() => toast('Dismissed', { label: 'Undo', run: () => undo(ids) }), failed)
 }
 
 /** At the top of a panel: what is not uploaded yet, and what was refused, about this one. */
@@ -186,7 +224,7 @@ function Refused({ mine, all, about }: { mine: Refusal[]; all: Refusal[]; about:
   const dismiss = useDismiss()
   const names = useSubjects(all)?.names
   if (!names) return null
-  return mine.map(({ id, changes, reason }) => (
+  return mine.map(({ id, ids, changes, reason }) => (
     <div key={id} className="panel-note panel-note-bad" role="status">
       <Icon name="alert" />
       <span>
@@ -199,7 +237,7 @@ function Refused({ mine, all, about }: { mine: Refusal[]; all: Refusal[]; about:
         </b>{' '}
         {reason}
       </span>
-      <Button variant="quiet" onClick={() => dismiss(id)}>
+      <Button variant="quiet" onClick={() => dismiss(ids)}>
         Dismiss
       </Button>
     </div>

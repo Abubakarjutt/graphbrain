@@ -300,16 +300,19 @@ export const updateCompany = (
 
 // Refused changes --------------------------------------------------------------------
 
-/** The person has seen it. `id` is from write_rejections, unsent_changes or pending_files. */
-export const dismissRefusal = (db: CommonPowerSyncDatabase, id: string): Promise<void> =>
-  setDismissed(db, id, new Date().toISOString())
+/** The person has seen it. The ids are from write_rejections, unsent_changes or pending_files. */
+export const dismissRefusal = (db: CommonPowerSyncDatabase, ...ids: string[]): Promise<void> =>
+  setDismissed(db, ids, new Date().toISOString())
 
-export const undoDismissal = (db: CommonPowerSyncDatabase, id: string): Promise<void> => setDismissed(db, id, null)
+export const undoDismissal = (db: CommonPowerSyncDatabase, ...ids: string[]): Promise<void> =>
+  setDismissed(db, ids, null)
 
-const setDismissed = (db: CommonPowerSyncDatabase, id: string, at: string | null) =>
+const setDismissed = (db: CommonPowerSyncDatabase, ids: string[], at: string | null) =>
   writeChanges(db, async (tx) => {
-    await tx.execute('update write_rejections set dismissed_at = ? where id = ?', [at, id])
-    await tx.execute('update unsent_changes set dismissed_at = ? where id = ?', [at, id])
-    // files.ts discards it at the next start.
-    await tx.execute('update pending_files set dismissed_at = ? where id = ?', [at, id])
+    for (const id of ids) {
+      await tx.execute('update write_rejections set dismissed_at = ? where id = ?', [at, id])
+      await tx.execute('update unsent_changes set dismissed_at = ? where id = ?', [at, id])
+      // files.ts discards it at the next start.
+      await tx.execute('update pending_files set dismissed_at = ? where id = ?', [at, id])
+    }
   })

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { encodeRow, textOf } from '@graphbrain/description'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import * as Y from 'yjs'
 import { company, person, setOnline, setupApp } from '../../test/app'
 import { createDepartment, setTitle } from '../data/actions'
 import type { StorageStatus } from '../data/db'
@@ -265,5 +267,89 @@ describe('files of tasks', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Sign out and lose changes?' })
     expect(dialog.textContent).toContain('2 changes only exist on this device.')
     for (const name of ['plan.pdf', 'photo.jpg']) expect(await within(dialog).findByText(name)).toBeTruthy()
+  })
+})
+
+describe('projects', () => {
+  const inProject: Row[] = [
+    ['projects', { id: 'w', org_id: 'o1', name: 'Website', key: 'WEB' }],
+    ['tasks', { id: 't1', org_id: 'o1', project_id: 'w', title: 'Fix login' }],
+  ]
+  const rejected = (id: string, code: string, op: object, tx = id): Row => [
+    'write_rejections',
+    {
+      ...{ id, user_id: 'ann', client_tx_id: tx, reason_code: code, message: 'As the server says it.' },
+      ...{ created_at: `2026-12-0${id}`, payload: JSON.stringify({ clientTxId: tx, ops: [op] }) },
+    },
+  ]
+  /** A line, and a second one written right after it by the same person. */
+  function lines(...all: string[]) {
+    const doc = new Y.Doc()
+    return all.map((line, n) => {
+      const before = Y.encodeStateVector(doc)
+      doc.transact(() => {
+        textOf(doc).insert(textOf(doc).length, line)
+        textOf(doc).insertEmbed(textOf(doc).length, { l: `${line}-${n}` })
+      })
+      return encodeRow(Y.encodeStateAsUpdate(doc, before))
+    })
+  }
+  const update = (id: string, data: string) => ({ op: 'PUT', table: 'task_updates', id, data: { task_id: 't1', data } })
+
+  it('shows a refused comment with its text, says why, and copies it', async () => {
+    const comment = { op: 'PUT', table: 'comments', id: 'c1', data: { task_id: 't1', body: 'First line\nSecond' } }
+    const { user } = await open('/unsynced', [...inProject, rejected('1', 'project_archived', comment)])
+    const item = await screen.findByRole('listitem')
+    await waitFor(() => expect(item.textContent).toContain('Fix login'))
+    for (const said of ['Comment not added', 'First line\nSecond', 'The project is archived.']) {
+      expect(item.textContent).toContain(said)
+    }
+    await user.click(within(item).getByRole('button', { name: 'Copy text' }))
+    expect(await navigator.clipboard.readText()).toBe('First line\nSecond')
+  })
+
+  it('has no copy button where nothing was typed', async () => {
+    const bin = { op: 'PATCH', table: 'tasks', id: 't1', data: { deleted_at: '2026-12-01' } }
+    await open('/unsynced', [...inProject, rejected('1', 'forbidden', bin)])
+    await screen.findByText('Not moved to the bin')
+    expect(screen.queryByRole('button', { name: 'Copy text' })).toBeNull()
+  })
+
+  it('shows refused text of a description as one, with what was typed after it, and dismisses both', async () => {
+    const [mine, later] = lines('Typed offline', 'and then more')
+    const { user, client, db } = await open('/unsynced', [
+      ...inProject,
+      ['task_updates', { id: 'u0', task_id: 't1', data: lines('On the server')[0]! }],
+      rejected('1', 'forbidden', update('u1', mine!), 'tx1'),
+      [
+        'unsent_changes',
+        {
+          ...{ id: 'x', reason: 'earlier_refused', created_at: '2026-12-02' },
+          payload: JSON.stringify({ clientTxId: 'tx1', ops: [update('u2', later!)] }),
+        },
+      ],
+    ])
+    await waitFor(() => expect(client.syncState.get()).toEqual({ kind: 'attention', count: 1 }))
+    const item = await screen.findByRole('listitem')
+    expect(item.textContent).toContain('Description not changed')
+    expect(item.textContent).toContain('It may have been given to somebody else.')
+    await waitFor(() => expect(within(item).getByLabelText('Your text').textContent).toBe('Typed offline\nand then more'))
+    await user.click(within(item).getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(screen.queryByText('Description not changed')).toBeNull())
+    expect(await db().getAll('select id from unsent_changes where dismissed_at is null')).toEqual([])
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    await screen.findByText('Description not changed')
+  })
+
+  it('counts the rows of a description that wait as one change', async () => {
+    const { db, client } = await open('/unsynced', inProject)
+    await act(async () => {
+      for (const id of ['u1', 'u2', 'u3']) {
+        await db().execute("insert into task_updates (id, task_id, data) values (?, 't1', 'AAA=')", [id])
+      }
+    })
+    await screen.findByText('Description changed')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    await waitFor(() => expect(client.syncState.get()).toEqual({ kind: 'offline', pending: 1 }))
   })
 })

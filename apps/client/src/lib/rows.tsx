@@ -1,5 +1,6 @@
 import type { CommonPowerSyncDatabase, QueryParam } from '@powersync/common'
 import { createContext, use, useEffect, useState } from 'react'
+import { QUEUED_COUNT } from '../data/queue'
 
 export const DbContext = createContext<CommonPowerSyncDatabase | null>(null)
 
@@ -42,7 +43,7 @@ export function useRows<Row>(sql: string, parameters: QueryParam[] = []): readon
 
 /** How many saved changes wait to be uploaded. */
 export function usePendingCount(): number {
-  return useRows<{ n: number }>('select 1 as id, count(distinct tx_id) as n from ps_crud')?.[0]?.n ?? 0
+  return useRows<{ n: number }>(`select 1 as id, ${QUEUED_COUNT} as n`)?.[0]?.n ?? 0
 }
 
 /** Whether this device ever received everything. */
