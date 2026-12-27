@@ -47,7 +47,7 @@ export class Person {
   private constructor(
     readonly name: string,
     rows: string[],
-    id?: number,
+    { id, maxWait }: { id?: number; maxWait?: number },
   ) {
     if (id) this.doc.clientID = id // so that a random run can be repeated
     const text = keepFormatting(textOf(this.doc))
@@ -55,14 +55,14 @@ export class Person {
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
       if (origin !== 'row') this.#written.push(update)
     })
-    this.binding = new LineBinding(text)
+    this.binding = new LineBinding(text, { maxWait })
     this.editor = new Editor({
       element: document.createElement('div'),
       extensions: editorExtensions({ binding: this.binding, people: () => [] }),
     })
   }
-  static async open(name: string, { rows = [], id }: { rows?: string[]; id?: number } = {}) {
-    const person = new Person(name, rows, id)
+  static async open(name: string, { rows = [], ...options }: { rows?: string[]; id?: number; maxWait?: number } = {}) {
+    const person = new Person(name, rows, options)
     await tick() // Tiptap creates the editor after a moment
     return person
   }

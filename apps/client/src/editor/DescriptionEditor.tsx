@@ -11,7 +11,10 @@ import { Toolbar } from './Toolbar'
 export type DescriptionEditorProps = {
   /** Loaded with `keepFormatting`. What arrives later goes through the binding. */
   doc: Y.Doc
-  /** Called with a new binding for each `doc`. What it returns is called when the editor closes. */
+  /**
+   * Called with a new binding for each `doc`. While `binding.waiting`, send no rows. What it returns is called
+   * after the editor has closed: by then nothing waits, and everything still unsent must be sent or kept.
+   */
   onBinding: (binding: LineBinding) => void | (() => void)
   /** What it is, for screen readers. */
   label: string
@@ -41,9 +44,9 @@ export function DescriptionEditor({ doc, onBinding, label, people, editable }: D
     const close = latest.current.onBinding(binding)
     setEditor(created)
     return () => {
-      close?.()
       setEditor(null)
       created.destroy()
+      close?.()
     }
   }, [doc])
   useEffect(() => {

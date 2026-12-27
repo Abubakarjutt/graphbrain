@@ -153,3 +153,24 @@ inRoom(
     is('lines', await a.shape(), ['bullet|al😀[@Ann] charlie'])
   },
 )
+// Elements that load something run their handlers even outside the page, if they belong to its document.
+const HOSTILE = [
+  '<img src="x" onerror="hacked=1">',
+  '<video src="x" onerror="hacked=2">v</video>',
+  '<video><source src="x" onerror="hacked=3">v</video>',
+  '<audio src="x" onerror="hacked=4">v</audio>',
+  '<svg onload="hacked=5"><text>v</text></svg>',
+  '<b onclick="hacked=6"><img src="x" onerror="hacked=7">bold</b>',
+].join('')
+for (const [how, attributes] of [
+  ['a page', ''],
+  ['a page that says it was copied here', ' data-line data-kind="text" data-pm-slice="1 1 []"'],
+])
+  inRoom(`script in ${how} does not run`, L('text', 'one'), async ({ a }) => {
+    await a.call('caret', 'one')
+    await a.call('paste', { 'text/html': `<p${attributes}>x${HOSTILE}</p>` })
+    await sleep(500) // the errors come when loading has failed
+    is('script', await a.do(() => globalThis.hacked ?? null), null)
+    is('lines', await a.shape(), ['text|onex<bold:bold>'])
+    is('elements', await a.page.locator('.ProseMirror').locator('img, video, audio, svg').count(), 0)
+  })

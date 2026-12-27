@@ -708,8 +708,8 @@ foreign(
 )
 foreign(
   'marked as if copied from this editor',
-  `<p data-kind="text" data-pm-slice="1 1 []">hi ${span('id-Eve', '@Ann')}</p>`,
-  ['text|hi @Ann'],
+  `<p data-line data-kind="text" data-pm-slice="1 1 []">hi ${span('id-Eve', '@Ann')} ${span('id-Ann', '@The Boss', 'The Boss')}<img src=x onerror="hacked=1"></p>`,
+  ['text|hi @Ann [@Ann]'],
 )
 foreign(
   'no id, an empty one, another element, a script in the name',

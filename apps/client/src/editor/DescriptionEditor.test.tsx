@@ -64,6 +64,21 @@ it('shows the description, and writes nothing by opening it', async () => {
   expect(closed).toHaveBeenCalledTimes(before + 1)
 })
 
+it('tells whoever sends the rows that it closed only when nothing is held back any more', async () => {
+  const doc = description('alpha')
+  const other = new Y.Doc()
+  Y.applyUpdate(other, Y.encodeStateAsUpdate(doc))
+  textOf(other).insert(5, ' zulu')
+  const { binding, unmount, closed } = await open(doc)
+  editor().view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+  act(() => binding().receive(Y.encodeStateAsUpdate(other), 'row'))
+  expect([binding().waiting, plainText(doc)]).toEqual([true, 'alpha'])
+  let atClose: unknown
+  closed.mockImplementation(() => (atClose = [binding().waiting, plainText(doc)]))
+  unmount()
+  expect(atClose).toEqual([false, 'alpha zulu'])
+})
+
 it('formats what is selected, and shows what is on', async () => {
   const doc = description('alpha')
   const { binding } = await open(doc)
@@ -121,6 +136,27 @@ it('makes a link of the selection, not to an unsafe address, and removes it', as
   expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Address' }).value).toBe('https://example.com')
   await userEvent.click(button('Remove link'))
   expect(link()).toBeUndefined()
+})
+
+it('opens a link: from its form, by a click with Ctrl or Command, and for readers by a click', async () => {
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+  const doc = description('alpha')
+  textOf(doc).format(0, 5, { link: { href: 'example.com' } }) // a changed app could store this
+  const { setEditable } = await open(doc)
+  const link = () => screen.getByText('alpha', { selector: 'a' })
+  await userEvent.click(link())
+  expect(opened).not.toHaveBeenCalled()
+  link().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }))
+  expect(opened.mock.calls).toEqual([['https://example.com', '_blank', 'noopener,noreferrer']])
+  selectAll()
+  await userEvent.click(button('Link'))
+  await userEvent.click(button('Open link'))
+  expect(opened).toHaveBeenCalledTimes(2)
+  setEditable(false)
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+  link().dispatchEvent(click)
+  expect([opened.mock.calls.length, click.defaultPrevented]).toEqual([3, true]) // not opened by the browser as well
+  opened.mockRestore()
 })
 
 it('lets a reader look and not change, also when that changes while it is open', async () => {

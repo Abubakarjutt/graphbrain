@@ -1,4 +1,5 @@
 import { LINE, MAX_INDENT, type LineAttributes } from '@graphbrain/description'
+import { linkTarget } from './links'
 import { Fragment, Slice, type Schema } from '@tiptap/pm/model'
 
 /** Plain text, a line for each line. */
@@ -12,20 +13,59 @@ export const plainLines = (text: string, schema: Schema, attrs: LineAttributes =
 
 const BLOCK =
   /^(P|DIV|H[1-6]|LI|UL|OL|DL|DT|DD|PRE|BLOCKQUOTE|TABLE|THEAD|TBODY|TFOOT|TR|SECTION|ARTICLE|HEADER|FOOTER|MAIN|ASIDE|NAV|FIGURE|FIGCAPTION|DETAILS|SUMMARY|BODY|HR)$/
-const SKIP = /^(SCRIPT|STYLE|HEAD|TITLE|META|LINK|TEMPLATE|NOSCRIPT|SVG|BUTTON)$/i
+const SKIP =
+  /^(SCRIPT|STYLE|HEAD|TITLE|META|LINK|TEMPLATE|NOSCRIPT|SVG|MATH|BUTTON|IFRAME|OBJECT|VIDEO|AUDIO|CANVAS|SELECT|TEXTAREA)$/i
 const isList = (el: globalThis.Node | null) => /^(UL|OL)$/.test(el?.nodeName ?? '')
 const isCell = (el: globalThis.Node) => /^T[DH]$/.test(el.nodeName)
+
+/**
+ * An empty copy of an element inside a line, with only what the editor knows. Null for all others: what is in
+ * those counts as if they were not there. Anything new must be named here, or it does not get in.
+ */
+function inlineCopy(el: globalThis.Node): HTMLElement | null {
+  if (!(el instanceof HTMLElement) || !/^(A|B|STRONG|I|EM|CODE|SPAN)$/.test(el.nodeName)) return null
+  const copy = el.ownerDocument.createElement(el.localName)
+  // Google Docs has its bold and italic here, and a <b> around everything that is not bold.
+  for (const name of ['font-weight', 'font-style']) {
+    const value = el.style.getPropertyValue(name)
+    if (value) copy.style.setProperty(name, value)
+  }
+  if (el.nodeName === 'A') {
+    const target = linkTarget(el.getAttribute('href') ?? '')
+    if (!target) return null
+    copy.setAttribute('href', target)
+  }
+  // Those that are left have been through `checkMentions`.
+  if (el.nodeName === 'SPAN' && el.dataset.type === 'mention') {
+    for (const name of ['data-type', 'data-id', 'data-label']) copy.setAttribute(name, el.getAttribute(name) ?? '')
+  }
+  return copy
+}
+/** The same with everything in it. */
+function inlineCopies(nodes: Iterable<globalThis.Node>): globalThis.Node[] {
+  return [...nodes].flatMap((node) => {
+    if (node instanceof Text) return [node.cloneNode()]
+    if (SKIP.test(node.nodeName)) return []
+    const inside = inlineCopies(node.childNodes)
+    const copy = inlineCopy(node)
+    copy?.append(...inside)
+    return copy ? [copy] : inside
+  })
+}
 
 /** `lists` is how many lists it is in. */
 type Context = { attrs: LineAttributes; lists: number }
 
 /** Any HTML as a list of lines, each a <p> with the kind, indent and tick as data attributes. */
 export function flatten(html: string): string {
-  const { body } = new DOMParser().parseFromString(html, 'text/html')
-  const out = document.createElement('div')
+  // All of this stays in the parser's own document. In the page's, an <img onerror> runs its script at once,
+  // even if it is never shown.
+  const page = new DOMParser().parseFromString(html, 'text/html')
+  const { body } = page
+  const out = page.createElement('div')
   let line: HTMLElement | null = null
   const start = (attrs: LineAttributes) => {
-    line = out.appendChild(document.createElement('p'))
+    line = out.appendChild(page.createElement('p'))
     for (const [key, value] of Object.entries(attrs)) line.dataset[key] = String(value)
     return line
   }
@@ -35,22 +75,23 @@ export function flatten(html: string): string {
     // Copied from this editor. See copy.ts.
     for (const copied of own) {
       const { kind, indent, checked } = { ...LINE, ...copied.dataset } as LineAttributes
-      start({ kind, indent, checked }).append(...copied.childNodes)
+      start({ kind, indent, checked }).append(...inlineCopies(copied.childNodes))
     }
-    out.firstElementChild!.setAttribute(
-      'data-pm-slice',
-      body.querySelector('[data-pm-slice]')!.getAttribute('data-pm-slice')!,
-    )
+    // Whether the first and last line are whole. Its third part would be nodes to put around them; there are none.
+    const [, from = 1, to = 1] =
+      /^([01]) ([01]) /.exec(body.querySelector<HTMLElement>('[data-pm-slice]')!.dataset.pmSlice!) ?? []
+    out.firstElementChild!.setAttribute('data-pm-slice', `${from} ${to} []`)
     return out.innerHTML
   }
 
   /** Text, inside copies of the inline elements around it. */
   const text = (value: string, node: globalThis.Node, { attrs }: Context) => {
-    let el: globalThis.Node = document.createTextNode(value)
+    let el: globalThis.Node = page.createTextNode(value)
     for (let up = node.parentNode; up && up !== body; up = up.parentNode) {
       if (BLOCK.test(up.nodeName) || isCell(up) || attrs.kind === 'code') continue
-      const wrap = up.cloneNode(false)
-      wrap.appendChild(el)
+      const wrap = inlineCopy(up)
+      if (!wrap) continue
+      wrap.append(el)
       el = wrap
     }
     ;(line ?? start(attrs)).append(el)

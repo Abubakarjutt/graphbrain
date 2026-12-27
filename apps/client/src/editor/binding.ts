@@ -35,6 +35,8 @@ export const META = {
 const SETTLE_MS = 60
 /** Some Android keyboards compose all the time. Without a limit, nobody else's edits would ever arrive. */
 const MAX_WAIT_MS = 30_000
+/** After that any moment between two compositions will do. ProseMirror reads the text within 20 ms. */
+const SETTLE_LATE_MS = 25
 
 type Attributes = Record<string, unknown>
 type Change = { retain?: number; delete?: number; insert?: unknown; attributes?: Attributes }
@@ -224,13 +226,18 @@ export class LineBinding {
     })
     this.redraw()
   }
+  /**
+   * Done by the CoEditing extension when the editor closes. Afterwards the document has everything: what this
+   * person wrote, and the rows that were held. `waiting` is false for good, so what is unsent can be sent.
+   */
   destroy() {
     clearTimeout(this.#settling)
-    clearTimeout(this.#limit)
+    this.#settling = undefined
     this.text.unobserve(this.#onText)
     this.kinds.unobserve(this.#onKinds)
     this.undoer.destroy()
     this.#editor = null
+    this.#release()
   }
 
   // --- somebody else's edits ----------------------------------------------------
@@ -261,21 +268,30 @@ export class LineBinding {
   /** A composition ended. */
   composed() {
     clearTimeout(this.#settling)
-    this.#settling = setTimeout(() => {
-      this.#settling = undefined
-      if (this.#editor && (this.#overdue || !this.waiting)) this.#release()
-    }, SETTLE_MS)
+    this.#settling = setTimeout(
+      () => {
+        this.#settling = undefined
+        if (!this.waiting) this.#release()
+      },
+      this.#overdue ? SETTLE_LATE_MS : SETTLE_MS,
+    )
   }
-  /** Rows have waited too long. Without focus the browser ends the composition, with the text it has so far. */
+  /**
+   * Rows have waited too long. Without focus the browser ends the composition, with the text it has so far, and
+   * no other can begin before the rows are in. If it does not end, they go on waiting for a moment without one.
+   */
   #endComposition() {
-    if (!this.#editor) return
     this.#overdue = true
-    const { view } = this.#editor
-    if (view.composing) {
-      view.dom.blur()
-      view.focus()
-    }
-    this.composed()
+    this.#limit = setTimeout(() => this.#endComposition(), this.#maxWait)
+    const view = this.#editor?.view
+    if (!view?.composing) return // it is settling, or the next `composed` will do
+    const { dom } = view
+    if (dom.ownerDocument.activeElement !== dom) return
+    dom.blur()
+    setTimeout(() => {
+      // Not if the person has gone somewhere else by now.
+      if (this.#editor && dom.ownerDocument.activeElement === dom.ownerDocument.body) view.focus()
+    }, SETTLE_LATE_MS + 5)
   }
 
   #dispatch(tr: Transaction, state: EditorState) {
@@ -456,6 +472,7 @@ export class LineBinding {
    * attributes are done here: one goes back only if this person's change is still the one that counts.
    */
   step(what: 'undo' | 'redo') {
+    if (!this.#editor) return // closed meanwhile
     const { undoer } = this
     const doc = this.#doc
     const [stack, back, flag] =

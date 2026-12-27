@@ -3,7 +3,7 @@ import { DOMSerializer } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
 import { Person, type SeedLine } from '../../test/editor/person'
 import { copiedText, Copier } from './copy'
-import { linkTarget } from './extensions'
+import { linkTarget } from './links'
 import { checkMentions, matching } from './mentions'
 import { flatten } from './paste'
 
@@ -97,6 +97,42 @@ describe('copying out', () => {
     expect(div.innerHTML).toBe('<p data-kind="check" data-indent="0" data-checked="true">a</p>')
     person.close()
   })
+})
+
+describe('what a page may bring', () => {
+  const marked = (inner: string) => `<p data-line data-kind="text" data-pm-slice="1 1 []">${inner}</p>`
+  const hostile =
+    '<img src=x onerror=a()>a<video src=x onerror=a()>b<source onerror=a()></video><b onclick=a() class=c id=d>c</b>' +
+    '<iframe src=x>d</iframe><span style="font-weight:700;background:url(x)" onmouseover=a()>e</span><svg onload=a()></svg>'
+  it.each([
+    ['any page', `<p>${hostile}</p>`],
+    ['one that says it was copied here', marked(hostile)],
+  ])('is formatting only: %s', (_, html) => {
+    expect(lines(html)).toEqual(['text|a<b>c</b><span style="font-weight: 700;">e</span>'])
+  })
+  it('is no structure of its own', () => {
+    const slice = (value: string) => flatten(marked('x').replace('1 1 []', value)).match(/data-pm-slice="(.*?)"/)?.[1]
+    expect(slice('1 0 [&quot;line&quot;,{&quot;kind&quot;:&quot;evil&quot;}]')).toBe('1 0 []')
+    expect(slice('9 9 -7 []')).toBe('1 1 []')
+    expect(slice('x')).toBe('1 1 []')
+  })
+  it('is a link only to an address that is allowed, and stored whole', () => {
+    const links = '<a href="example.com/a" target=x>a</a><a href="javascript:a()">b</a><a href="/tasks">c</a>'
+    for (const html of [`<p>${links}</p>`, marked(links)]) {
+      expect(lines(html)).toEqual(['text|<a href="https://example.com/a">a</a>bc'])
+    }
+  })
+})
+
+it('has no formatting without a button', async () => {
+  const person = await Person.open('A')
+  expect(Object.keys(person.editor.schema.marks).sort()).toEqual(['bold', 'code', 'italic', 'link'])
+  // From a changed app: shown without it.
+  person.seed([{ text: 'alpha' }])
+  person.binding.text.format(0, 5, { underline: {}, strike: {} })
+  person.binding.redraw()
+  expect(person.shape()).toBe('p(alpha)')
+  person.close()
 })
 
 describe('links', () => {

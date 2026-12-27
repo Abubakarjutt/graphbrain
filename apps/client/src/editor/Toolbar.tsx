@@ -2,7 +2,7 @@ import type { LineKind } from '@graphbrain/description'
 import { Button, IconButton, Input, Popover, type IconName } from '@graphbrain/ui'
 import type { Editor } from '@tiptap/core'
 import { Fragment, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react'
-import { linkTarget } from './extensions'
+import { linkTarget, openLink } from './links'
 import { selectedLines } from './line'
 
 type Action = {
@@ -201,6 +201,11 @@ function LinkForm({ editor, open, anchor, onClose }: LinkFormProps) {
           error={error}
         />
         <div className="editor-link-foot">
+          {isLink && (
+            <Button variant="quiet" onClick={() => openLink(String(editor.getAttributes('link').href))}>
+              Open link
+            </Button>
+          )}
           {isLink && (
             <Button
               variant="quiet"

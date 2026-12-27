@@ -158,6 +158,52 @@ inRoom(
 )
 
 inRoom(
+  'somebody who goes on composing past the limit gets the changes of others in between, never during it',
+  PLAIN,
+  async (room) => {
+    const { a } = room
+    await a.call('caret', 'bravo')
+    await a.do(() => {
+      const during: string[] = []
+      ed.doc.on('update', (_: Uint8Array, origin: unknown) => {
+        if (origin === 'row') during.push(ed.editor.view.composing ? 'during' : 'between')
+      })
+      Object.assign(globalThis, { during })
+    })
+    await a.compose('n')
+    await room.fromB(...type('juliet', ' zulu'))
+    for (let i = 0; i < 15; i++) {
+      await a.compose(i % 2 ? 'ni' : 'nih')
+      await sleep(80)
+    }
+    is('rows', await a.do(() => (globalThis as unknown as { during: string[] }).during), ['between'])
+    is('let in', (await a.texts())[2], 'india juliet zulu')
+    await a.composed('你好')
+    await a.type('x')
+    await room.settle()
+    expect((await room.b.texts())[0]).toMatch(/^alpha bravo(n|ni|nih)?你好x charlie delta$/)
+  },
+  { only: 'chromium', maxWait: 500 },
+)
+
+test('closing the editor during a composition loses neither side', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright has no way to drive an input method here')
+  const room = await Room.open(browser, PLAIN)
+  const { a, b } = room
+  await a.call('caret', 'bravo')
+  await a.compose('ni')
+  await room.fromB(...type('juliet', ' zulu'))
+  is('nothing to send yet', await a.call('take'), null)
+  await a.do(() => ed.editor.destroy())
+  await room.sync(a)
+  await room.sync(b)
+  is('B has', await b.texts(), ['alpha bravoni charlie delta', 'echo foxtrot golf hotel', 'india juliet zulu'])
+  is('A has', await a.do(() => ed.text.toString().includes('zulu')), true)
+  is('errors', [await a.do(() => ed.errors), room.crash], [[], undefined])
+  await room.close()
+})
+
+inRoom(
   'the toolbar keeps the cursor in the text, and Undo takes back what it did',
   PLAIN,
   async (room) => {
