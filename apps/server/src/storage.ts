@@ -24,7 +24,7 @@ export function createFileRemover(supabaseUrl: string, secretKey: string): Remov
       })
       if (!res.ok) throw new Error(`Storage refused to remove files: ${res.status}`)
       const removed = (await res.json()) as unknown[]
-      // Usually a file that was never uploaded. Only counts, because paths hold ids.
+      // Usually a file that was never uploaded, or removed before. Only counts, because paths hold ids.
       if (removed.length < some.length) {
         console.warn(`Storage removed ${removed.length} of ${some.length} files.`)
       }

@@ -1,10 +1,11 @@
-import type { WriteTransaction } from '@graphbrain/domain'
+import type { WriteOp, WriteTransaction } from '@graphbrain/domain'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
 import type { AppDeps } from '../app'
 import { requireUser, type AuthEnv } from '../auth'
 import { ApiError } from '../errors'
+import { deleteFilesOfRows } from '../jobs/deleteFiles'
 import { readBody } from '../request'
 import { applyTransaction } from '../write/apply'
 
@@ -47,14 +48,24 @@ function limitPerUser() {
   }
 }
 
-export function syncRoutes({ sql, verifyToken }: AppDeps) {
+/** The rows of files that this deletes. The operations are still as they were sent. */
+const deletedFiles = ({ ops }: { ops: unknown[] }): string[] =>
+  (ops as (Partial<WriteOp> | null)[])
+    .filter((op) => op?.op === 'DELETE' && op.table === 'attachments')
+    .map((op) => String(op!.id).toLowerCase())
+
+export function syncRoutes({ sql, verifyToken, removeFiles }: AppDeps) {
   const routes = new Hono<AuthEnv>()
   const limited = limitPerUser()
 
   routes.post('/sync/transactions', requireUser(verifyToken), requireClientSchema, async (c) => {
     const tx = (await readBody(c, transaction)) as WriteTransaction
     const userId = c.get('userId')
-    return c.json(await limited(userId, () => applyTransaction(sql, userId, tx)))
+    const result = await limited(userId, () => applyTransaction(sql, userId, tx))
+    const files = result.applied ? deletedFiles(tx) : []
+    // The rows are gone, so the answer does not wait for storage.
+    if (files.length > 0) void deleteFilesOfRows(sql, removeFiles, files)
+    return c.json(result)
   })
 
   return routes

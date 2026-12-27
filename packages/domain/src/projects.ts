@@ -36,6 +36,9 @@ export function canDeleteComment(a: Actor, authorId: string): boolean {
   return canManageProject(a) || (a.projectRole !== null && a.membershipId === authorId)
 }
 
+/** The most that one file can have: 50 MB. The bucket and the table allow the same. */
+export const MAX_FILE_BYTES = 50 * 1024 * 1024
+
 /** To any task in the project. */
 export function canAttachFile(a: Actor): boolean {
   return canSeeProject(a)

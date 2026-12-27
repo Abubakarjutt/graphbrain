@@ -11,6 +11,7 @@ export {
   canManageProject,
   canRemoveAttachment,
   canSeeProject,
+  MAX_FILE_BYTES,
   taskRights,
   type Actor,
   type ProjectRole,

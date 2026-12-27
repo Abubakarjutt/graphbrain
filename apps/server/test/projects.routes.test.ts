@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import type { Role } from '@graphbrain/domain'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ageProjects } from '../src/jobs/ageProjects'
 import { startDaily } from '../src/jobs/daily'
 import { emptyBin } from '../src/jobs/emptyBin'
@@ -45,7 +45,7 @@ const pathsOf = async (projectId: string) =>
   (await sql`select path from attachments where project_id = ${projectId} order by path`).map(
     (row) => row.path as string,
   )
-/** Paths of deleted rows whose files are not removed yet. */
+/** Paths of rows deleted for less than a day, or whose files are not removed yet. */
 const recorded = async (org: string) =>
   (await sql`select path from files_to_delete where starts_with(path, ${org}) order by path`).map(
     (row) => row.path as string,
@@ -153,8 +153,7 @@ describe('DELETE /orgs/:orgId/projects/:id', () => {
     expect(paths).toHaveLength(2)
 
     expect(await remove(admin, project.id)).toEqual(done)
-    await vi.waitFor(async () => expect(await recorded(orgId)).toEqual([]))
-    expect(removed.sort()).toEqual(paths)
+    await vi.waitFor(() => expect(removed.sort()).toEqual(paths))
     for (const table of PROJECT_TABLES) {
       const column = table === 'projects' ? 'id' : 'project_id'
       const left = await sql`select from ${sql(table)} where ${sql(column)} = ${project.id}`
@@ -211,14 +210,17 @@ describe('DELETE /orgs/:orgId/projects/:id', () => {
     const other = await addProject(orgId, admin, [])
     const paths = await pathsOf(project.id)
     let finish = () => {}
-    const slow = testApp({ removeFiles: () => new Promise((resolve) => (finish = resolve)) })
+    const asked: string[] = []
+    const slow = testApp({
+      removeFiles: (some) => (asked.push(...some), new Promise((resolve) => (finish = resolve))),
+    })
     expect(await remove(admin, project.id, 'Website', orgId, slow.call)).toEqual(done)
     expect(await exists('projects', project.id)).toBe(false)
     expect(await recorded(orgId)).toEqual(paths)
     // Needs the lock of the same company.
     expect(await remove(admin, other.id)).toEqual(done)
+    await vi.waitFor(() => expect(asked).toEqual(paths))
     finish()
-    await vi.waitFor(async () => expect(await recorded(orgId)).toEqual([]))
   })
 
   it('remembers files that cannot be removed, for the daily job', async () => {
@@ -236,6 +238,8 @@ describe('DELETE /orgs/:orgId/projects/:id', () => {
     expect(await recorded(orgId)).toEqual(paths)
 
     const later: string[] = []
+    await sql`update files_to_delete set created_at = now() - interval '25 hours'
+      where path = any (${paths})`
     await emptyBin(sql, async (some) => void later.push(...some), new Date(0))
     expect(later).toEqual(expect.arrayContaining(paths))
     expect(await recorded(orgId)).toEqual([])
@@ -296,6 +300,8 @@ describe('the daily jobs', () => {
       expect(await exists('tasks', project.task)).toBe(false)
       expect(await recorded(orgId)).toEqual(paths)
 
+      await sql`update files_to_delete set created_at = now() - interval '25 hours'
+        where path = any (${paths})`
       expect(await empty()).toEqual(paths)
       expect(await recorded(orgId)).toEqual([])
       expect(await empty()).toEqual([])
@@ -365,21 +371,6 @@ describe('startDaily', () => {
 describe('removeFiles', () => {
   const BUCKET = 'task-files'
   const headers = { apikey: secretKey }
-  let ownBucket = false
-  beforeAll(async () => {
-    // Its migration belongs to a later task. Until then the test brings its own.
-    const rows = await sql`insert into storage.buckets (id, name, public)
-      values (${BUCKET}, ${BUCKET}, false) on conflict do nothing returning id`
-    ownBucket = rows.length === 1
-  })
-  afterAll(async () => {
-    if (!ownBucket) return
-    // A failed test can leave a file, and only an empty bucket can be deleted.
-    const left = await sql`select name from storage.objects where bucket_id = ${BUCKET}`
-    await createFileRemover(supabaseUrl, secretKey)(left.map((row) => row.name as string))
-    const res = await fetch(`${supabaseUrl}/storage/v1/bucket/${BUCKET}`, { method: 'DELETE', headers })
-    expect(res.status).toBe(200)
-  })
 
   const newPath = () => [1, 2, 3, 4].map(() => randomUUID()).join('/')
   const upload = async (path: string) => {

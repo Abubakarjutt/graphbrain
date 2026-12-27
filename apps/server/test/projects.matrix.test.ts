@@ -429,12 +429,18 @@ const addText = (tx: TransactionSql, p: Prepared, task: string, author: Person) 
   add(tx, 'task_updates', p, { task_id: task, data: 'AAA=', author_membership_id: author.membershipId })
 const addComment = (tx: TransactionSql, p: Prepared, author: Person) =>
   add(tx, 'comments', p, { task_id: p.task, body: 'Hi', author_membership_id: author.membershipId })
+const fileOf = (p: Prepared, task: string, uploader: Person, id: string) => ({
+  ...{ task_id: task, uploader_membership_id: uploader.membershipId, name: 'b.txt', size: 1 },
+  ...{ mime_type: 'text/plain', path: `${orgId}/${p.id}/${task}/${id}` },
+})
 const addFile = (tx: TransactionSql, p: Prepared, uploader: Person) => {
   const id = randomUUID()
-  return add(tx, 'attachments', p, {
-    ...{ id, task_id: p.task, uploader_membership_id: uploader.membershipId, name: 'b.txt', size: 1 },
-    ...{ mime_type: 'text/plain', path: `${orgId}/${p.id}/${p.task}/${id}` },
-  })
+  return add(tx, 'attachments', p, { id, ...fileOf(p, p.task, uploader, id) })
+}
+const attachTo = async (tx: TransactionSql, p: Prepared, task: string, uploader: Person) => {
+  const id = randomUUID()
+  await add(tx, 'attachments', p, { id, ...fileOf(p, task, uploader, id) })
+  return id
 }
 const edit = (tx: TransactionSql, id: string) => tx`update tasks set title = 'New', priority = 'high',
   due_date = '2027-01-31', position = 'a', description_mentions = '["x"]' where id = ${id}`
@@ -687,6 +693,20 @@ const cells: Record<string, Cell> = {
     by: [...managers, 'guest'],
     run: (tx, p) => tx`delete from attachments where id = ${p.file}`,
   },
+  'attach a file to a task in the bin': {
+    by: nobody,
+    run: (tx, p, me) => addFile(tx, { ...p, task: p.binned }, me),
+  },
+  'remove their own file from a task in the bin': {
+    by: nobody,
+    run: async (tx, p, me) => {
+      const id = await attachTo(tx, p, p.loose, me)
+      await tx`reset role`
+      await tx`update tasks set deleted_at = now() where id = ${p.loose}`
+      await tx`set local role authenticated`
+      return tx`delete from attachments where id = ${id}`
+    },
+  },
 
   'choose the number of a task': {
     by: nobody,
@@ -863,6 +883,15 @@ const write = (p: Prepared, task: string, by: Person) =>
   ofTask('task_updates', p, task, by, { data: 'AAA=' })
 const comment = (p: Prepared, task: string, by: Person) => ofTask('comments', p, task, by, { body: 'Hi' })
 
+const detach = (id: string): WriteOp => ({ op: 'DELETE', table: 'attachments', id })
+const attach = (p: Prepared, task: string, by: Person): WriteOp => {
+  const id = randomUUID()
+  return {
+    ...{ op: 'PUT', table: 'attachments', id },
+    data: { org_id: orgId, project_id: p.id, ...fileOf(p, task, by, id) },
+  }
+}
+
 const apiCells: Record<string, ApiCell> = {
   'create a task for nobody': { by: all, ops: (p, me) => [create(p, me)] },
   'create a task for themselves': {
@@ -1015,9 +1044,22 @@ const apiCells: Record<string, ApiCell> = {
     by: [...managers, 'guest'],
     ops: (p) => [{ op: 'DELETE', table: 'comments', id: p.comment }],
   },
+  'attach a file': { by: all, ops: (p, me) => [attach(p, p.task, me)] },
+  'attach a file to a task in the bin': {
+    ...{ by: nobody, otherwise: gone, ops: (p, me) => [attach(p, p.binned, me)] },
+  },
+  'attach a file in the name of somebody else': {
+    by: nobody,
+    ops: (p, me) => [attach(p, p.task, somebodyElse(me))],
+  },
+  'remove the file of the guest': {
+    by: [...managers, 'guest'],
+    // Nobody hears whether there is a file they cannot see.
+    ops: (p) => [{ op: 'PATCH', table: 'attachments', id: p.file, data: {} }, detach(p.file)],
+  },
 }
 
-describe('writing through the write API: tasks, comments and descriptions', () => {
+describe('writing through the write API: tasks, comments, descriptions and files', () => {
   /** What the API answers. Everything is undone, so all tests can use the same project. */
   async function answer(who: Who, ops: WriteOp[]) {
     let result: WriteResult | undefined

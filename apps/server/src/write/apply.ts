@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { asOwnerFor } from '../db'
 import { unauthorized } from '../errors'
 import { Rejection, uuid, type Handler, type WriteContext } from './handler'
+import { attachments } from './handlers/attachments'
 import { comments } from './handlers/comments'
 import { departmentMembers } from './handlers/departmentMembers'
 import { departments } from './handlers/departments'
@@ -42,6 +43,7 @@ const handlers = new Map<string, Handler>([
   ['task_labels', taskLabels],
   ['task_updates', taskUpdates],
   ['comments', comments],
+  ['attachments', attachments],
   ['notifications', notifications],
   ['write_rejections', writeRejections],
 ])
@@ -50,7 +52,7 @@ const handlers = new Map<string, Handler>([
 const COMPANY_TABLES = [
   ...['memberships', 'departments', 'department_members'],
   ...['projects', 'project_members', 'project_statuses', 'project_labels'],
-  ...['tasks', 'task_labels', 'task_updates', 'comments', 'notifications'],
+  ...['tasks', 'task_labels', 'task_updates', 'comments', 'attachments', 'notifications'],
 ]
 
 const opSchema = z.object({

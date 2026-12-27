@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { AppDeps } from '../app'
 import { requireUser, type AuthEnv } from '../auth'
 import { ApiError, forbidden, notFound } from '../errors'
-import { deleteFiles, recordFiles } from '../jobs/deleteFiles'
+import { deleteFiles, filesOf } from '../jobs/deleteFiles'
 import { asMember, isUuid, readBody } from '../request'
 import { findTarget } from './people'
 
@@ -49,7 +49,7 @@ export function projectRoutes({ sql, verifyToken, removeFiles }: AppDeps) {
       // New tasks wait for the company lock.
       const tasks = await tx<{ id: string }[]>`
         select id from tasks where org_id = ${orgId} and project_id = ${id}`
-      const files = await recordFiles(tx, tasks.map((task) => task.id))
+      const files = await filesOf(tx, tasks.map((task) => task.id))
       await tx`delete from projects where org_id = ${orgId} and id = ${id}`
       return files
     })
