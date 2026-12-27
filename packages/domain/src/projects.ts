@@ -55,7 +55,7 @@ export type TaskFacts = {
   createdById: string
   parentAssigneeId: string | null
   isSubtask: boolean
-  /** Somebody else has added a comment, a file or a subtask. */
+  /** Somebody else has added a comment, a file or a subtask, here or on a subtask, or has a subtask. */
   touched: boolean
 }
 

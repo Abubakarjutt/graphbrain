@@ -39,6 +39,10 @@ type Prepared = TestProject & {
   touched: string
   withFile: string
   withSubtask: string
+  /** The guest made these and a subtask of each. Somebody else has that, or added to it. */
+  subtaskGiven: string
+  subtaskWithComment: string
+  subtaskWithFile: string
   binned: string
   /** The member's, made by the manager and untouched. */
   given: string
@@ -102,12 +106,15 @@ async function prepare(): Promise<Prepared> {
   })
   const [file] = await sql`select id from attachments where project_id = ${project.id}`
   const [withFile, withSubtask] = [await task(), await task()]
-  const attachment = randomUUID()
-  await insertRow('attachments', {
-    ...{ ...below, id: attachment, task_id: withFile, name: 'c.txt', size: 1, mime_type: 'text/plain' },
-    uploader_membership_id: manager.membershipId,
-    path: `${orgId}/${project.id}/${withFile}/${attachment}`,
-  })
+  const attach = (task_id: string) => {
+    const id = randomUUID()
+    return insertRow('attachments', {
+      ...{ ...below, id, task_id, name: 'c.txt', size: 1, mime_type: 'text/plain' },
+      uploader_membership_id: manager.membershipId,
+      path: `${orgId}/${project.id}/${task_id}/${id}`,
+    })
+  }
+  await attach(withFile)
   const byManager = { created_by_membership_id: manager.membershipId }
   const ofMember = { assignee_membership_id: member.membershipId }
   await task({ ...byManager, parent_id: withSubtask })
@@ -118,11 +125,19 @@ async function prepare(): Promise<Prepared> {
     assignee_membership_id: guest.membershipId,
   })
   const binnedOfMember = await task({ ...ofMember, deleted_at: new Date() })
+  const [subtaskGiven, subtaskWithComment, subtaskWithFile] = [await task(), await task(), await task()]
+  await task({ parent_id: subtaskGiven, ...ofMember })
+  await insertRow('comments', {
+    ...{ ...below, task_id: await task({ parent_id: subtaskWithComment }), body: 'Seen' },
+    author_membership_id: manager.membershipId,
+  })
+  await attach(await task({ parent_id: subtaskWithFile }))
   const loose = await task()
   const binned = await task({ deleted_at: new Date() })
   await removeFrom(project.id, removed)
   return {
     ...{ ...project, loose, touched, withFile, withSubtask, binned, file: file!.id },
+    ...{ subtaskGiven, subtaskWithComment, subtaskWithFile },
     ...{ given, managersSubtask, givenAway, binnedOfMember },
   }
 }
@@ -564,6 +579,18 @@ const cells: Record<string, Cell> = {
   'delete a task somebody commented on': { by: managers, run: (tx, p) => bin(tx, p.touched) },
   'delete a task somebody attached a file to': { by: managers, run: (tx, p) => bin(tx, p.withFile) },
   'delete a task somebody added a subtask to': { by: managers, run: (tx, p) => bin(tx, p.withSubtask) },
+  'delete a task with a subtask that somebody else has': {
+    by: managers,
+    run: (tx, p) => bin(tx, p.subtaskGiven),
+  },
+  'delete a task with a subtask somebody commented on': {
+    by: managers,
+    run: (tx, p) => bin(tx, p.subtaskWithComment),
+  },
+  'delete a task with a subtask somebody attached a file to': {
+    by: managers,
+    run: (tx, p) => bin(tx, p.subtaskWithFile),
+  },
   'delete their task that somebody else made': { by: managers, run: (tx, p) => bin(tx, p.given) },
   'delete a subtask of their task that somebody else made': {
     by: managers,
@@ -892,6 +919,18 @@ const apiCells: Record<string, ApiCell> = {
   'delete a task somebody added a subtask to': {
     by: managers,
     ops: (p) => [taskOp('DELETE', p.withSubtask)],
+  },
+  'delete a task with a subtask that somebody else has': {
+    by: managers,
+    ops: (p) => [taskOp('DELETE', p.subtaskGiven)],
+  },
+  'delete a task with a subtask somebody commented on': {
+    by: managers,
+    ops: (p) => [taskOp('DELETE', p.subtaskWithComment)],
+  },
+  'delete a task with a subtask somebody attached a file to': {
+    by: managers,
+    ops: (p) => [taskOp('DELETE', p.subtaskWithFile)],
   },
   'delete their task that somebody else made': { by: managers, ops: (p) => [taskOp('DELETE', p.given)] },
   'delete a subtask of their task that somebody else made': {

@@ -124,6 +124,7 @@ async function checkLive(
     if (assignee) await requireOnProject(ctx, task, assignee)
   }
   if (deleted) {
+    // Only policies reach the schema `private` as the user. It still answers for the user.
     const [row] = await ctx.asOwner(
       () => ctx.tx<{ touched: boolean }[]>`select private.touched_by_others(${id}) as touched`,
     )

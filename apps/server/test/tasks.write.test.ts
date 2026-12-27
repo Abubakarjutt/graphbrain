@@ -372,6 +372,13 @@ describe('the bin', () => {
         await addTask(member, { parent_id: id })
         return id
       }],
+      ['with a subtask of somebody else in the bin', null, async () => {
+        const id = await addTask(member)
+        const subtask = await addTask(member, { parent_id: id, ...assignedTo(guest) })
+        await comment(subtask, guest)
+        await bin(subtask)
+        return id
+      }],
       ['with a comment that is deleted', null, async () => {
         const id = await addTask(member)
         await comment(id, guest, { body: '', deleted_at: new Date() })
@@ -489,7 +496,8 @@ describe('statuses and labels of tasks', () => {
     const own = await addTask(guest)
     expect(await send(guest, [newLink(own, label)])).toEqual(rejected('forbidden'))
     expect(await send(member, [remove(link.id, 'task_labels')])).toEqual(applied)
-    expect(await send(member, [remove(link.id, 'task_labels')])).toEqual(rejected('not_found'))
+    // Two people take it off while offline: both wanted it gone.
+    expect(await send(member, [remove(link.id, 'task_labels')])).toEqual(applied)
     // As the person who has the parent.
     expect(await send(member, [newLink(project.subtask, label)])).toEqual(applied)
   })
@@ -500,6 +508,45 @@ describe('statuses and labels of tasks', () => {
     expect(await send(manager, [newLink(project.task, label)])).toEqual(applied)
     const found = await links(project.task)
     expect(found.filter((link) => link.label_id === label)).toHaveLength(1)
+  })
+
+  it('taking off a label that somebody else had added first is not refused', async () => {
+    const label = await addLabel()
+    const [first, second] = [newLink(project.task, label), newLink(project.task, label)]
+    expect(await send(manager, [first])).toEqual(applied)
+    const ids = async () => (await links(project.task)).map((link) => link.id)
+    const gone = remove(second.id, 'task_labels')
+    // In one transaction, and in two.
+    expect(await send(member, [second, gone])).toEqual(applied)
+    expect(await send(member, [second])).toEqual(applied)
+    expect(await send(member, [gone, patch(project.task, { title: 'Kept' })])).toEqual(applied)
+    expect(await task(project.task)).toMatchObject({ title: 'Kept' })
+    // The server never stored that id, so the label of the first person stays.
+    expect(await ids()).toContain(first.id)
+    expect(await ids()).not.toContain(second.id)
+    // For somebody who cannot see a link, it is the same as gone, and it stays.
+    expect(await send(stranger, [remove(first.id, 'task_labels')])).toEqual(applied)
+    expect(await ids()).toContain(first.id)
+  })
+
+  it('nobody is told about a new status of a task in the bin', async () => {
+    const told = async (id: string) =>
+      (await sql`select user_id from notifications where task_id = ${id} and type = 'status'`).map(
+        (one) => one.user_id,
+      )
+    const [live, binned] = [
+      await addTask(guest, assignedTo(member)),
+      await addTask(guest, assignedTo(member)),
+    ]
+    await bin(binned)
+    const move = (id: string) => patch(id, { status_id: project.done })
+    expect(await send(manager, [move(live), move(binned)])).toEqual(applied)
+    expect((await told(live)).sort()).toEqual([member.id, guest.id].sort())
+    expect(await told(binned)).toEqual([])
+    // Moved again as it comes back, it is a task like any other.
+    const back = patch(binned, { deleted_at: null, status_id: project.todo })
+    expect(await send(manager, [back])).toEqual(applied)
+    expect(await told(binned)).toHaveLength(2)
   })
 
   it('a label is of the same project as the task, and stays where it is', async () => {

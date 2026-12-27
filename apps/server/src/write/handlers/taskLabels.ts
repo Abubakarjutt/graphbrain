@@ -21,7 +21,10 @@ const COLUMNS = Object.keys(putFields.shape) as (keyof Row)[]
 export const taskLabels: Handler = async (ctx, op) => {
   const { tx } = ctx
   if (op.op === 'DELETE') {
-    const row = await requireRow<Row>(ctx, TABLE, op.id, COLUMNS)
+    const row = await findRow<Row>(ctx, TABLE, op.id, COLUMNS)
+    // Taken off by somebody else, or never stored because the label was there already (below).
+    // An id the user cannot see gets the same answer.
+    if (!row) return
     await editTask(ctx, row.task_id)
     await tx`delete from task_labels where id = ${op.id}`
     return
