@@ -193,6 +193,11 @@ export class LineBinding {
   #held: [update: Uint8Array, origin: unknown][] = []
   #settling: ReturnType<typeof setTimeout> | undefined
   #heldSince = 0
+  /**
+   * Whether the browser composes, from its own events. ProseMirror's `composing` is not enough: for a click on
+   * Bold it ends the composition for itself only, and a row that came in then would double the text.
+   */
+  #composing = false
   /** Where the browser composes, and what is there. */
   #composed: { node: globalThis.Node; text: string | null } | null = null
   #checking: ReturnType<typeof setInterval> | undefined
@@ -257,7 +262,8 @@ export class LineBinding {
     }
   }
   get waiting(): boolean {
-    return Boolean(this.#editor?.view.composing || this.#settling)
+    const view = this.#editor?.view
+    return Boolean((view?.editable && (this.#composing || view.composing)) || this.#settling)
   }
   #release() {
     clearInterval(this.#checking)
@@ -270,8 +276,13 @@ export class LineBinding {
       this.#copies.settle(origin)
     }, origin)
   }
-  /** The input method wrote to the page. */
+  /** The input method began, or wrote to the page. */
   composes() {
+    this.#composing = true
+    this.#look()
+  }
+  /** Remembers where the browser composes, for `#endDropped`. */
+  #look() {
     const node = this.#focusNode()
     this.#composed = node && { node, text: node.textContent }
   }
@@ -281,17 +292,21 @@ export class LineBinding {
   /**
    * After an edit that is not from the input method, such as a command that splits the line. If it moved the
    * cursor out of the composed text, or changed that text, the browser has dropped the composition. It does
-   * not say so, and ProseMirror would think until the next one that this one goes on.
+   * not say so.
    */
   #endDropped() {
-    const { view } = this.#editor!
-    if (!view.composing || !this.#composed) return
+    if (!this.#composing || !this.#composed) return
     const { node, text } = this.#composed
-    if (this.#focusNode() === node && node.textContent === text) return
-    view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    if (this.#focusNode() !== node || node.textContent !== text) this.endUnreported()
+  }
+  /** The browser no longer composes and did not say so. This tells ProseMirror as well, which comes back here. */
+  endUnreported() {
+    if (!this.#composing && !this.#editor!.view.composing) return
+    this.#editor!.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
   }
   /** A composition ended. */
   composed() {
+    this.#composing = false
     this.#composed = null
     clearTimeout(this.#settling)
     const isLate = this.#checking && Date.now() - this.#heldSince > this.#maxWait
@@ -303,11 +318,10 @@ export class LineBinding {
       isLate ? SETTLE_LATE_MS : SETTLE_MS,
     )
   }
-  /**
-   * ProseMirror ends a composition itself for some edits, such as a click on Bold, and the browser may never
-   * say that it ended. So the plugin calls this after every change, and it is looked at while rows are held.
-   */
-  check() {
+  /** After every change, and now and then while rows are held: `waiting` can end without an event. */
+  check(isSameText = false) {
+    // Without an edit ProseMirror may still have drawn the text again, as after a click on Bold.
+    if (isSameText && this.#composing) this.#look()
     if (this.#held.length && !this.waiting) this.composed()
   }
 

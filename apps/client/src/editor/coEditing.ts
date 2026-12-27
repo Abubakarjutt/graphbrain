@@ -48,11 +48,25 @@ export const CoEditing = Extension.create<{ binding: LineBinding }>({
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        view: () => ({ update: () => this.options.binding.check() }),
+        view: () => ({
+          update: (view, before) => this.options.binding.check(before.doc === view.state.doc),
+        }),
         props: {
           handleDOMEvents: {
+            compositionstart: () => {
+              this.options.binding.composes()
+              return false
+            },
             input: (_, event) => {
-              if ((event as InputEvent).isComposing) this.options.binding.composes()
+              const { isComposing, inputType } = event as InputEvent
+              if (isComposing) this.options.binding.composes()
+              // WebKit reports the text a composition ends in right before its end, and not as composing.
+              else if (!/Composition/.test(inputType)) this.options.binding.endUnreported()
+              return false
+            },
+            keydown: (_, event) => {
+              // 229 is a key that the input method has taken.
+              if (!event.isComposing && event.keyCode !== 229) this.options.binding.endUnreported()
               return false
             },
             compositionend: () => {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { count, inRoom, is, keys, L, PLAIN, REDO, Room, sleep, type, UNDO, type Someone } from './room'
+import { inRoom, is, keys, L, PLAIN, REDO, Room, sleep, type, UNDO, type Someone } from './room'
 
 // What the proofs did not have: lists by typing, numbers, copying out, the look, the toolbar, the way out.
 
@@ -199,31 +199,54 @@ inRoom(
   },
   { only: 'chromium', maxWait: 200 },
 )
-// ProseMirror ends a composition itself for these, and the browser may never say that it ended.
-for (const [how, end, whole] of [
-  ['Bold is clicked', (a) => a.page.getByRole('button', { name: 'Bold', exact: true }).click(), true],
-  ['a command splits the line', (a) => a.do(() => void ed.editor.commands.splitLine()), false],
-] as [string, (a: Someone) => Promise<unknown>, boolean][])
-  inRoom(
-    `while composing, ${how}: the changes of others arrive soon`,
-    PLAIN,
-    async (room) => {
-      const { a } = room
-      await a.call('caret', 'bravo')
-      await watch(a)
-      await a.compose('ni')
-      await room.fromB(...type('juliet', ' zulu'))
-      is('held', (await a.texts()).at(-1), 'india juliet')
-      await end(a)
-      await sleep(400)
-      is('let in', [(await a.texts()).at(-1), await seen(a)], ['india juliet zulu', ['row between']])
-      await a.type('x')
-      await room.settle()
-      is('typed', count((await room.b.texts()).join(), 'x'), 2) // one is in foxtrot
-    },
-    { only: 'chromium', whole },
-  )
-
+// A click on Bold makes ProseMirror end the composition for itself. The browser goes on with it.
+for (const [side, word, text, want] of [
+  ['before the caret', 'alpha', ' zulu', 'alpha zulu bravo你好x charlie delta'],
+  ['behind the caret', 'charlie', ' zulu', 'alpha bravo你好x charlie zulu delta'],
+] as const)
+  for (const late of [false, true])
+    inRoom(
+      `Bold is clicked while composing; a change ${side} on the line, from ${late ? 'after' : 'before'} the click`,
+      PLAIN,
+      async (room) => {
+        const { a } = room
+        await a.call('caret', 'bravo')
+        await watch(a)
+        await a.compose('ni')
+        if (!late) await room.fromB(...type(word, text))
+        await a.page.getByRole('button', { name: 'Bold', exact: true }).click()
+        if (late) await room.fromB(...type(word, text))
+        await sleep(400)
+        is('while composing', await seen(a), [])
+        await a.compose('nih')
+        await sleep(200)
+        await a.compose('nihao')
+        await a.composed('你好')
+        await a.type('x')
+        await room.settle()
+        is('A has', (await a.texts())[0], want)
+        is('B has', (await room.b.texts())[0], want)
+      },
+      { only: 'chromium', whole: true },
+    )
+inRoom(
+  'a command splits the line while composing: the browser drops the composition, and changes arrive soon',
+  PLAIN,
+  async (room) => {
+    const { a } = room
+    await a.call('caret', 'bravo')
+    await a.compose('ni')
+    await room.fromB(...type('charlie', ' zulu'))
+    is('held', (await a.texts())[0], 'alpha bravoni charlie delta')
+    await a.do(() => void ed.editor.commands.splitLine())
+    await sleep(400)
+    is('let in', (await a.texts()).slice(0, 2), ['alpha bravoni', ' charlie zulu delta'])
+    await a.type('x')
+    await room.settle()
+    is('typed', (await room.b.texts()).slice(0, 2), ['alpha bravoni', 'x charlie zulu delta'])
+  },
+  { only: 'chromium' },
+)
 inRoom(
   'an edit beside the composed text does not end the composition',
   PLAIN,

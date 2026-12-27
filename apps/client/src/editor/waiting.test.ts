@@ -65,16 +65,43 @@ it('past the limit, only until the first moment between two compositions', () =>
   vi.advanceTimersByTime(200)
   expect(a.has('yankee')).toBe(false)
 })
-it('nor when ProseMirror ends the composition and the browser does not say so', () => {
+/** As a click on Bold does: ProseMirror then thinks that the composition is over. */
+function clickBold() {
+  const { state, view } = a.editor
+  view.dispatch(state.tr.setStoredMarks([state.schema.marks.bold!.create()]))
+  expect(view.composing).toBe(false)
+}
+it('also when only ProseMirror ends the composition, for the browser goes on', () => {
   compose('start')
   fromB(' zulu')
+  clickBold()
+  fromB(' yankee')
+  vi.advanceTimersByTime(MAX_WAIT * 3)
+  expect([a.binding.waiting, a.has('zulu'), a.has('yankee')]).toEqual([true, false, false])
+  compose('end')
+  vi.advanceTimersByTime(100)
+  expect([a.binding.waiting, a.has('zulu'), a.has('yankee')]).toEqual([false, true, true])
+})
+it.each([
+  ['a key', () => new KeyboardEvent('keydown', { key: 'Shift', bubbles: true })],
+  ['typed text', () => new InputEvent('input', { inputType: 'insertText', data: 'x', bubbles: true })],
+])('until %s that is not part of a composition, if its end was never reported', (_, event) => {
+  compose('start')
+  fromB(' zulu')
+  a.editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', isComposing: true, bubbles: true }))
+  a.editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 229, bubbles: true }))
   vi.advanceTimersByTime(200)
   expect(a.has('zulu')).toBe(false)
-  const { state, view } = a.editor
-  view.dispatch(state.tr.setStoredMarks([state.schema.marks.bold!.create()])) // as a click on Bold does
-  expect(view.composing).toBe(false)
-  vi.advanceTimersByTime(200)
-  expect(a.has('zulu')).toBe(true)
+  a.editor.view.dom.dispatchEvent(event())
+  vi.advanceTimersByTime(100)
+  expect([a.binding.waiting, a.has('zulu')]).toEqual([false, true])
+})
+it('not for somebody who may only read from now on', () => {
+  compose('start')
+  fromB(' zulu')
+  a.editor.setEditable(false)
+  vi.advanceTimersByTime(300)
+  expect([a.binding.waiting, a.has('zulu')]).toEqual([false, true])
 })
 it('and never takes the focus', () => {
   document.body.append(a.editor.view.dom)
