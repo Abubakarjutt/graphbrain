@@ -187,6 +187,17 @@ describe('editing a comment', () => {
     expect(await told(id)).toEqual(['comment manager', 'mention guest', 'mention manager'])
   })
 
+  it('tells each person once that it mentions them', async () => {
+    const id = await commented(member, { mentions: idsOf(guest) })
+    for (const mentions of [[], idsOf(guest), idsOf(manager), idsOf(guest, manager), [], idsOf(manager)]) {
+      expect(await send(member, [patch(id, { mentions })])).toEqual(applied)
+      expect((await comment(id))!.mentions).toEqual(mentions)
+    }
+    expect(await told(id)).toEqual(['comment manager', 'mention guest', 'mention manager'])
+    // Another comment is another matter.
+    expect(await told(await commented(member, { mentions: idsOf(guest) }))).toContain('mention guest')
+  })
+
   it('does not move it or give it to somebody', async () => {
     const id = await commented(member)
     for (const data of [

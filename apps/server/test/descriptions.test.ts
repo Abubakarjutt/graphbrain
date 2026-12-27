@@ -4,7 +4,7 @@ import type { RejectionCode, WriteOp } from '@graphbrain/domain'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { addMember, testApp, type Person } from './helpers/app'
-import { withClaims } from './helpers/as'
+import { attempt, DENIED } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
 import { addProject, addProjectMember, insertRow, type TestProject } from './helpers/projects'
 
@@ -76,7 +76,7 @@ const newRow = (by: Person, data: unknown, more: Record<string, unknown> = {}): 
 async function open(by: Person) {
   const doc = new Y.Doc()
   const text = keepFormatting(textOf(doc))
-  for (const row of await rowsOf()) Y.applyUpdate(doc, decodeRow(row), 'row')
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(loadDescription(await rowsOf())), 'row')
   let last = ''
   doc.on('update', (update: Uint8Array) => (last = encodeRow(update)))
   const edit = (change: (text: Y.Text) => void) => {
@@ -143,6 +143,46 @@ describe('writing in a description', () => {
     expect(await rowsOf()).toEqual([])
     // As large as it may be.
     expect(await send(member, [(await one()).type('x'.repeat(262_000))])).toEqual(applied)
+  })
+
+  it('refuses what would stop everybody else, and the next person writes on', async () => {
+    const mine = await one()
+    expect(await send(member, [mine.type('Hello')])).toEqual(applied)
+    const [first] = await rowsOf()
+    const { client } = Y.decodeUpdate(decodeRow(first!)).structs[0]!.id
+    // Text where the server has some already, under the number of the member's device.
+    const again = new Y.Doc()
+    again.clientID = client
+    again.getText('lines').insert(0, 'Something longer')
+    const over = encodeRow(Y.encodeStateAsUpdate(again))
+    expect(await send(member, [newRow(member, over)])).toEqual(rejected('invalid'))
+    // What only that device can have written, from somebody else.
+    const forged = mine.type(' there').data!.data
+    expect(await send(manager, [newRow(manager, forged)])).toEqual(rejected('invalid'))
+    const copies = new Y.Doc()
+    copies.getMap('copies').set('1.0', null)
+    const senseless = encodeRow(Y.encodeStateAsUpdate(copies))
+    expect(await send(member, [newRow(member, senseless)])).toEqual(rejected('invalid'))
+
+    expect(await send(manager, [(await open(manager)).type('!')])).toEqual(applied)
+    expect(await send(member, [newRow(member, forged)])).toEqual(applied)
+    expect((await described()).replace('!', '')).toBe('Hello there')
+  })
+
+  it('stores a row that is sent again under another id once', async () => {
+    const op = (await one()).mention(guest)
+    expect(await send(member, [op])).toEqual(applied)
+    expect(await send(member, [{ ...op, id: randomUUID() }])).toEqual(applied)
+    expect(await rowsOf()).toHaveLength(1)
+  })
+
+  it('goes on when a row was stored that cannot be read', async () => {
+    await insertRow('task_updates', {
+      ...{ org_id: orgId, project_id: project.id, task_id: project.task, data: 'BBB=' },
+      author_membership_id: manager.membershipId,
+    })
+    expect(await send(member, [(await one()).type('Hello')])).toEqual(applied)
+    expect(await described()).toBe('Hello')
   })
 
   it('is over when the task is in the bin, for managers too', async () => {
@@ -251,18 +291,39 @@ describe('a mention in a description', () => {
     expect(task!.ids).toEqual([manager.membershipId])
   })
 
-  it('is not told again after a direct change: nobody is taken out', async () => {
+  it('takes nobody out, not even for the server', async () => {
     expect(await send(member, [(await one()).mention(guest)])).toEqual(applied)
     const set = (ids: string[]) =>
-      withClaims(
-        member.id,
-        (tx) => tx`update tasks set description_mentions = ${tx.json(ids)} where id = ${project.task}`,
-      )
+      sql`update tasks set description_mentions = ${sql.json(ids)} where id = ${project.task}`
     for (const ids of [[], [manager.membershipId]]) {
       await expect(set(ids)).rejects.toMatchObject({ code: 'P0001', message: 'invalid' })
     }
     await set([manager.membershipId, guest.membershipId])
-    expect(await told(guest)).toEqual([member.membershipId])
-    expect(await told(manager)).toEqual([member.membershipId])
+  })
+
+  it('tells nobody more once 1,000 people were told, and the text is stored', async () => {
+    const told999 = Array.from({ length: 999 }, () => randomUUID())
+    await sql`update tasks set description_mentions = ${sql.json(told999)} where id = ${project.task}`
+    const text = await one()
+    expect(await send(member, [text.mention(guest, manager)])).toEqual(applied)
+    expect(await known()).toEqual([...told999, guest.membershipId])
+    expect(await send(member, [text.mention(manager), text.type('!')])).toEqual(applied)
+    expect([await told(guest), await told(manager)]).toEqual([[member.membershipId], []])
+    expect(await rowsOf()).toHaveLength(3)
+  })
+})
+
+describe('directly, past the write API', () => {
+  it('nobody adds rows or changes who is mentioned', async () => {
+    const { data } = (await one()).type('Hello')
+    for (const { id } of [member, manager, admin]) {
+      const row = { ...data, id: randomUUID() } as Record<string, string>
+      expect(await attempt(id, (tx) => tx`insert into task_updates ${tx(row)}`)).toBe(DENIED)
+      const change = attempt(
+        id,
+        (tx) => tx`update tasks set description_mentions = '["x"]' where id = ${project.task}`,
+      )
+      expect(await change).toBe(DENIED)
+    }
   })
 })

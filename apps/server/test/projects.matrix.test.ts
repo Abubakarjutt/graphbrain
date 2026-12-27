@@ -443,7 +443,7 @@ const attachTo = async (tx: TransactionSql, p: Prepared, task: string, uploader:
   return id
 }
 const edit = (tx: TransactionSql, id: string) => tx`update tasks set title = 'New', priority = 'high',
-  due_date = '2027-01-31', position = 'a', description_mentions = '["x"]' where id = ${id}`
+  due_date = '2027-01-31', position = 'a' where id = ${id}`
 const assign = (tx: TransactionSql, id: string, to: string | null) =>
   tx`update tasks set assignee_membership_id = ${to} where id = ${id}`
 const bin = (tx: TransactionSql, id: string) => tx`update tasks set deleted_at = now() where id = ${id}`
@@ -629,26 +629,23 @@ const cells: Record<string, Cell> = {
     run: (tx, p) => add(tx, 'task_labels', p, { task_id: p.loose, label_id: p.label }),
   },
 
+  // Only through the write API, which checks that the row fits behind the others.
   'write in the description of the task of the member': {
-    by: [...managers, 'member'],
+    by: nobody,
     run: (tx, p, me) => addText(tx, p, p.task, me),
   },
   'write in the description of a task that is nobody’s': {
-    by: [...managers, 'guest'],
+    by: nobody,
     run: (tx, p, me) => addText(tx, p, p.loose, me),
+  },
+  'say who was told of a mention': {
+    by: nobody,
+    run: (tx, p) => tx`update tasks set description_mentions = '["x"]' where id = ${p.task}`,
   },
   // Only the write API stops a manager.
   'label a task of the member in the bin': {
     by: managers,
     run: (tx, p) => add(tx, 'task_labels', p, { task_id: p.binnedOfMember, label_id: p.label }),
-  },
-  'write in the description of a task of the member in the bin': {
-    by: managers,
-    run: (tx, p, me) => addText(tx, p, p.binnedOfMember, me),
-  },
-  'write in the description of a task of nobody in the bin': {
-    by: managers,
-    run: (tx, p, me) => addText(tx, p, p.binned, me),
   },
   'write in a description in the name of somebody else': {
     by: nobody,
