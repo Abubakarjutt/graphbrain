@@ -1,14 +1,21 @@
 import { createTransport } from 'nodemailer'
 
 export type InvitationMail = { to: string; orgName: string; url: string }
-export type SendMail = (mail: InvitationMail) => Promise<void>
+export type Mail = { to: string; subject: string; text: string }
+export type SendMail = (mail: Mail) => Promise<void>
 
-export function invitationMessage({ to, orgName, url }: InvitationMail) {
-  // Control and direction characters could disguise the rest of the mail.
-  const company =
-    orgName.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').trim() || 'a company'
+/**
+ * A name or title someone typed, made safe for a mail: on one line, and without the control
+ * and direction characters that could disguise the rest of it.
+ */
+export function plainLine(value: string, fallback: string): string {
+  return value.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').trim() || fallback
+}
+
+export function invitationMessage({ to, orgName, url }: InvitationMail): Mail {
+  const company = plainLine(orgName, 'a company')
   return {
-    to: { name: '', address: to },
+    to,
     subject: `Join ${company} on Graphbrain`,
     text: [
       `You are invited to join ${company} on Graphbrain.`,
@@ -31,6 +38,7 @@ export function createMailer(smtpUrl: string, from: string): SendMail {
     socketTimeout: 20_000,
   })
   return async (mail) => {
-    await transport.sendMail({ from, ...invitationMessage(mail) })
+    // As an object, so that nothing in the address is read as a list or a display name.
+    await transport.sendMail({ from, ...mail, to: { name: '', address: mail.to } })
   }
 }

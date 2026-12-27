@@ -8,6 +8,7 @@ import {
   membership,
   overlap,
   testApp,
+  linkIn,
   type Person,
 } from './helpers/app'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
@@ -38,7 +39,7 @@ const accept = (token: string, by: { token: string }) =>
 async function invite(email: string, role: Role = 'member', extra: object = {}, by = admin) {
   const res = await send(by, { email, role, ...extra })
   expect(res.status).toBe(201)
-  return { id: res.body.id as string, token: t.sent.at(-1)!.url.split('/').at(-1)! }
+  return { id: res.body.id as string, token: linkIn(t.sent.at(-1)!).split('/').at(-1)! }
 }
 
 const membersOf = async (userId: string) => [
@@ -62,14 +63,15 @@ describe('POST /orgs/:orgId/invitations', () => {
       body: { id: expect.any(String), expiresAt: new Date(t.clock.now.getTime() + 7 * DAY).toISOString() },
     })
     expect(t.sent).toEqual([
-      { to: email, orgName: 'Test company', url: expect.stringMatching(/\/invite\/[\w-]{43}$/) },
+      { to: email, subject: 'Join Test company on Graphbrain', text: expect.any(String) },
     ])
-    expect(t.sent[0]!.url.startsWith(`${APP_URL}/invite/`)).toBe(true)
+    expect(linkIn(t.sent[0]!)).toMatch(/\/invite\/[\w-]{43}$/)
+    expect(linkIn(t.sent[0]!).startsWith(`${APP_URL}/invite/`)).toBe(true)
   })
 
   it('keeps only a hash of the token, and never returns it to the sender', async () => {
     const res = await send(admin, { email: uniqueEmail(), role: 'member' })
-    const token = t.sent[0]!.url.split('/').at(-1)!
+    const token = linkIn(t.sent[0]!).split('/').at(-1)!
     expect(JSON.stringify(res.body)).not.toContain(token)
     const [row] = await sql`select to_jsonb(i)::text as json from invitations i where id = ${res.body.id}`
     expect(row!.json).not.toContain(token)
@@ -141,7 +143,7 @@ describe('POST /orgs/:orgId/invitations', () => {
     let url = ''
     t = testApp({
       sendMail: async (mail) => {
-        url = mail.url
+        url = linkIn(mail)
         throw new Error('smtp down')
       },
     })
@@ -156,8 +158,8 @@ describe('a mail failure', () => {
     // The server reports an error although the mail arrived.
     const user = await createUser(uniqueEmail())
     t = testApp({
-      sendMail: async ({ url }) => {
-        expect((await accept(url.split('/').at(-1)!, user)).status).toBe(200)
+      sendMail: async (mail) => {
+        expect((await accept(linkIn(mail).split('/').at(-1)!, user)).status).toBe(200)
         throw new Error('smtp timeout')
       },
     })

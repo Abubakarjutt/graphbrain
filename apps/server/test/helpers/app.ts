@@ -2,15 +2,18 @@ import { randomUUID } from 'node:crypto'
 import type { Role } from '@graphbrain/domain'
 import { createApp, type AppDeps } from '../../src/app'
 import { createTokenVerifier } from '../../src/auth'
-import type { InvitationMail } from '../../src/mail'
+import type { Mail } from '../../src/mail'
 import { createUser, sql, supabaseUrl, uniqueEmail } from './db'
 
 export const APP_URL = 'https://app.example.com'
 export const DESKTOP_ORIGIN = 'app://graphbrain'
 
+/** The link in an invitation mail. */
+export const linkIn = (mail: Mail) => /https:\/\/\S+/.exec(mail.text)![0]
+
 /** The app on the test database, with mail kept in `sent` and a clock tests can set. */
 export function testApp(overrides: Partial<AppDeps> = {}) {
-  const sent: InvitationMail[] = []
+  const sent: Mail[] = []
   const clock = { now: new Date() }
   const app = createApp({
     sql,

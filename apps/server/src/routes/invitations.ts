@@ -7,6 +7,7 @@ import type { AppDeps } from '../app'
 import { requireUser, type AuthEnv } from '../auth'
 import { asOwnerFor } from '../db'
 import { ApiError, forbidden, notFound, unauthorized } from '../errors'
+import { invitationMessage } from '../mail'
 import { asMember, isUuid, readBody, roleSchema } from '../request'
 
 const LIFETIME_MS = 7 * 24 * 3600_000
@@ -136,7 +137,7 @@ export function invitationRoutes({ sql, verifyToken, sendMail, now, appUrl }: Ap
 
     // After the commit: a slow mail server must not hold the company lock.
     try {
-      await sendMail({ to: email, orgName, url: `${appUrl}/invite/${token}` })
+      await sendMail(invitationMessage({ to: email, orgName, url: `${appUrl}/invite/${token}` }))
     } catch (error) {
       console.error('Cannot send an invitation:', error)
       // Nobody has the link, so do not leave it looking as if it were on its way.
