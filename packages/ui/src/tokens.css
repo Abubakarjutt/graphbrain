@@ -1,5 +1,5 @@
 /*
- * The approved colours, from docs/superpowers/mockups/stage-1-people.html.
+ * The approved colours, from docs/superpowers/mockups/stage-1-people.html and stage-2a-projects.html.
  * tokens.test.ts checks every text and background pair in both themes: add new pairs there.
  * The theme is chosen with data-theme="dark" on <html>.
  */
@@ -39,6 +39,17 @@
   --scrim: oklch(0.25 0.015 65 / .32);
   --tip-bg: oklch(0.25 0.012 65);
   --tip: oklch(0.97 0.004 78);
+  /* Stage 2a, from stage-2a-projects.html. --c-*: colours a person can give a project, status or label. Marks only. */
+  --c-stone: oklch(0.58 0.015 70);
+  --c-amber: oklch(0.62 0.14 62);
+  --c-brick: oklch(0.56 0.16 30);
+  --c-rose: oklch(0.58 0.14 355);
+  --c-plum: oklch(0.52 0.12 315);
+  --c-sky: oklch(0.56 0.10 240);
+  --c-teal: oklch(0.56 0.085 195);
+  --c-sage: oklch(0.54 0.10 150);
+  --mention: oklch(0.945 0.03 76);
+  --gone: oklch(0.945 0.045 82);
   color-scheme: light;
 }
 
@@ -78,5 +89,15 @@
   --scrim: oklch(0.08 0.005 65 / .6);
   --tip-bg: oklch(0.93 0.006 76);
   --tip: oklch(0.22 0.012 65);
+  --c-stone: oklch(0.68 0.015 70);
+  --c-amber: oklch(0.76 0.13 66);
+  --c-brick: oklch(0.70 0.14 30);
+  --c-rose: oklch(0.72 0.12 355);
+  --c-plum: oklch(0.70 0.11 315);
+  --c-sky: oklch(0.71 0.09 240);
+  --c-teal: oklch(0.72 0.08 195);
+  --c-sage: oklch(0.72 0.10 150);
+  --mention: oklch(0.31 0.035 66);
+  --gone: oklch(0.32 0.045 75);
   color-scheme: dark;
 }

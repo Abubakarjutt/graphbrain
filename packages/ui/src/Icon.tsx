@@ -127,6 +127,54 @@ const PATHS = {
   redo: (
     <path d="m10.5 3 3 3-3 3M13.5 6H6.8a4 4 0 0 0 0 7H10" />
   ),
+  board: (
+    <><rect x="2.2" y="2.5" width="3.2" height="11" rx="1" /><rect x="6.5" y="2.5" width="3.2" height="7" rx="1" /><rect x="10.7" y="2.5" width="3.2" height="9" rx="1" /></>
+  ),
+  list: (
+    <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />
+  ),
+  inbox: (
+    <path d="M2.3 9 4.2 3.2h7.6L13.7 9v3.8H2.3zM2.3 9h3.3c.2 1.3 1.1 2 2.4 2s2.2-.7 2.4-2h3.3" />
+  ),
+  mine: (
+    <><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" /><path d="m5.3 8.2 2 2 3.6-4" /></>
+  ),
+  cal: (
+    <><rect x="2.3" y="3.2" width="11.4" height="10.3" rx="1.6" /><path d="M2.3 6.5h11.4M5.3 2v2.3M10.7 2v2.3" /></>
+  ),
+  talk: (
+    <path d="M2.5 3.5h11v7.6H7.6L4.7 13.6v-2.5H2.5z" />
+  ),
+  clip: (
+    <path d="m12.8 7.6-4.9 4.9a3 3 0 0 1-4.3-4.3l5.3-5.2a2 2 0 0 1 2.9 2.9l-5.2 5.2a1 1 0 0 1-1.5-1.5l4.6-4.5" />
+  ),
+  more: (
+    <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth="2" />
+  ),
+  bell: (
+    <path d="M3.2 11.5c1-1 1.2-2.2 1.2-4.2a3.6 3.6 0 0 1 7.2 0c0 2 .2 3.2 1.2 4.2zM6.7 13.7h2.6" />
+  ),
+  clock: (
+    <><circle cx="8" cy="8" r="5.8" /><path d="M8 4.8V8l2.3 1.5" /></>
+  ),
+  wide: (
+    <path d="M9.5 2.5h4v4M13.5 2.5l-4.3 4.3M6.5 13.5h-4v-4M2.5 13.5l4.3-4.3" />
+  ),
+  narrow: (
+    <path d="M13.5 6.5h-4v-4M9.5 6.5l4-4M2.5 9.5h4v4M6.5 9.5l-4 4" />
+  ),
+  bin: (
+    <path d="M2.8 4.3h10.4M6.3 4.3V2.7h3.4v1.6M4 4.3l.6 9.2h6.8l.6-9.2" />
+  ),
+  at: (
+    <><circle cx="8" cy="8" r="2.5" /><path d="M10.5 5.5v3.3c0 2 3 1.7 3-.8a5.5 5.5 0 1 0-2.3 4.5" /></>
+  ),
+  send: (
+    <path d="M8 13V3.3M4 7l4-4 4 4" />
+  ),
+  person: (
+    <><circle cx="8" cy="5.3" r="2.7" /><path d="M3 13.5c.3-2.9 2.2-4.3 5-4.3s4.7 1.4 5 4.3" /></>
+  ),
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof PATHS

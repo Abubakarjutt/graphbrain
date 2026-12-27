@@ -45,10 +45,16 @@ const TEXT: [string, string][] = [
   ['on-primary', 'primary-hover'],
   ['on-danger', 'danger'],
   ['tip', 'tip-bg'],
+  // A mention, and text that is no longer in the description (stage 2a).
+  ['link', 'mention'],
+  ['text', 'gone'],
+  ['link', 'gone'],
   ...[1, 2, 3, 4].map((n): [string, string] => [`av${n}`, `av${n}-bg`]),
 ]
+// The colours a person can give a project, a status or a label.
+const GIVEN = ['stone', 'amber', 'brick', 'rose', 'plum', 'sky', 'teal', 'sage'].map((c) => `c-${c}`)
 // Borders of fields, focus rings and status marks.
-const MARKS = ['focus', 'ok', 'warn', 'line-strong'].flatMap((t) =>
+const MARKS = ['focus', 'ok', 'warn', 'line-strong', ...GIVEN].flatMap((t) =>
   [...surfaces, 'warn-bg'].map((s): [string, string] => [t, s]),
 )
 
@@ -72,8 +78,14 @@ it('defines the same tokens in both themes', () => {
 })
 
 it('keeps the colours the user approved', () => {
-  const mockup = read('../../../docs/superpowers/mockups/stage-1-people.html')
-  const approved = { light: theme(mockup, ':root'), dark: theme(mockup, '[data-theme=dark]') }
+  const mockups = '../../../docs/superpowers/mockups'
+  const first = read(`${mockups}/stage-1-people.html`)
+  // The stage 2a mockup starts with a copy of stage 1: only what it says is new counts.
+  const second = read(`${mockups}/stage-2a-projects.html`).split('New in stage 2a')[1]!
+  const approved = {
+    light: { ...theme(first, ':root'), ...theme(second, ':root') },
+    dark: { ...theme(first, '[data-theme=dark]'), ...theme(second, "[data-theme='dark']") },
+  }
   const compact = (t: Theme) => JSON.stringify(t).replace(/, /g, ',')
   expect(compact(themes.light)).toBe(compact(approved.light))
   expect(compact(themes.dark)).toBe(compact(approved.dark))
