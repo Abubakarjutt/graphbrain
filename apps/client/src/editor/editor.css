@@ -1,0 +1,57 @@
+/* The editor of descriptions. A line is <div data-kind data-indent data-checked data-number><p>, see line.ts. */
+.editor { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.editor:focus-within { border-color: var(--line-strong); }
+
+.editor-bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); }
+.editor-bar-gap { width: 1px; margin: 5px 4px; background: var(--line); }
+.editor-bar [aria-pressed='true'] { background: var(--selected); color: var(--link); }
+.editor-link { width: 280px; padding: 12px; }
+.editor-link-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+
+.ProseMirror {
+  min-height: 80px; padding: 10px 12px; border-radius: 0 0 8px 8px; font-size: 14px; line-height: 22px;
+  white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
+}
+.ProseMirror:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ProseMirror p { flex: 1; min-width: 0; min-height: 22px; text-wrap: wrap; }
+.ProseMirror a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+.ProseMirror :is(code, [data-kind='code']) { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; }
+.ProseMirror code { padding: 1px 4px; border-radius: 4px; background: var(--active); }
+
+.ProseMirror > [data-kind] { display: flex; margin-left: calc(var(--indent, 0) * 22px); }
+.ProseMirror > [data-indent='1'] { --indent: 1; }
+.ProseMirror > [data-indent='2'] { --indent: 2; }
+.ProseMirror > [data-indent='3'] { --indent: 3; }
+.ProseMirror > [data-indent='4'] { --indent: 4; }
+.ProseMirror > [data-indent='5'] { --indent: 5; }
+.ProseMirror > [data-indent='6'] { --indent: 6; }
+.ProseMirror > [data-indent='7'] { --indent: 7; }
+.ProseMirror > [data-indent='8'] { --indent: 8; }
+
+.ProseMirror > [data-kind='heading'] { font-size: 16px; font-weight: 650; margin-block: 6px 2px; }
+.ProseMirror > :is([data-kind='bullet'], [data-kind='number'])::before {
+  flex: none; min-width: 22px; padding-right: 7px; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.ProseMirror > [data-kind='bullet']::before { content: '•'; }
+.ProseMirror > [data-kind='number']::before { content: attr(data-number) '.'; }
+.ProseMirror > [data-kind='check'] input { flex: none; width: 14px; height: 14px; margin: 4px 8px 0 0; accent-color: var(--primary); }
+.ProseMirror > [data-kind='check'][data-checked='true'] p { color: var(--text-3); text-decoration: line-through; }
+
+/* Code lines below each other are one block. */
+.ProseMirror > [data-kind='code'] { margin-left: 0; padding: 0 10px; background: var(--side); border: solid var(--line); border-width: 0 1px; }
+.ProseMirror > [data-kind='code']:first-child, .ProseMirror > :not([data-kind='code']) + [data-kind='code'] {
+  margin-top: 4px; padding-top: 6px; border-top-width: 1px; border-radius: 6px 6px 0 0;
+}
+.ProseMirror > [data-kind='code']:not(:has(+ [data-kind='code'])) {
+  margin-bottom: 4px; padding-bottom: 6px; border-bottom-width: 1px; border-end-start-radius: 6px; border-end-end-radius: 6px;
+}
+
+.ProseMirror [data-type='mention'] { padding: 0 3px; border-radius: 4px; background: var(--selected); color: var(--link); font-weight: 550; }
+.ProseMirror [data-unknown] { color: var(--text-3); }
+
+.mentions {
+  position: fixed; z-index: 60; min-width: 180px; max-width: 320px; padding: 5px; list-style: none;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--raised); box-shadow: var(--shadow-pop);
+}
+.mentions li { padding: 5px 8px; border-radius: 5px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mentions li[aria-selected='true'], .mentions li:hover { background: var(--active); }

@@ -19,6 +19,7 @@ const api = (port: number, appUrl: string) => ({
 // Needs the test stack: npm run stack:start -w @graphbrain/server
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: 'editor/**', // npm run test:editor, without the stack
   timeout: 90_000,
   expect: { timeout: 30_000 },
   workers: 2,

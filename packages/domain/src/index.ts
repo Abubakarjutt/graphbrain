@@ -1,5 +1,6 @@
 export type { Role } from './roles'
 export { can, type Action } from './permissions'
+export { newlyMentioned } from './mentions'
 export { positionBetween, positionSchema } from './position'
 export {
   canAttachFile,

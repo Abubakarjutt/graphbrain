@@ -9,16 +9,27 @@
     "preview": "vite preview --port 5173 --strictPort",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:editor": "playwright test -c playwright.editor.config.ts",
+    "test:editor-speed": "EDITOR_SPEED=1 playwright test -c playwright.editor.config.ts speed --workers=1",
+    "test:random": "EDITOR_RUNS=1000 vitest run src/editor/random.test.ts && EDITOR_RUNS=100 playwright test -c playwright.editor.config.ts random",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
   },
   "dependencies": {
+    "@graphbrain/description": "*",
     "@graphbrain/domain": "*",
     "@graphbrain/ui": "*",
     "@powersync/common": "^2.5.1",
     "@powersync/web": "^2.7.2",
+    "@tiptap/core": "3.29.2",
+    "@tiptap/extension-code": "3.29.2",
+    "@tiptap/extension-mention": "3.29.2",
+    "@tiptap/pm": "3.29.2",
+    "@tiptap/starter-kit": "3.29.2",
+    "@tiptap/suggestion": "3.29.2",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-router": "^7.18.8"
+    "react-router": "^7.18.8",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.0",

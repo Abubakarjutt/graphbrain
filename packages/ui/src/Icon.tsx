@@ -88,6 +88,45 @@ const PATHS = {
   mail: (
     <><rect x="2" y="3.500" width="12" height="9" rx="1.500" /><path d="m2.500 4.500 5.500 4.300 5.500-4.300" /></>
   ),
+  bold: (
+    <path d="M5 3h3.6a2.4 2.4 0 0 1 0 4.8H5zM5 7.8h4.2a2.6 2.6 0 0 1 0 5.2H5z" />
+  ),
+  italic: (
+    <path d="M7 3h4M5 13h4M9.2 3 6.8 13" />
+  ),
+  code: (
+    <path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />
+  ),
+  link: (
+    <path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.1-2.1a2.6 2.6 0 0 0-3.7-3.7l-.8.8M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.4 8.9a2.6 2.6 0 0 0 3.7 3.7l.8-.8" />
+  ),
+  heading: (
+    <path d="M4 3v10M12 3v10M4 8h8" />
+  ),
+  bullets: (
+    <path d="M6.5 4h7M6.5 8h7M6.5 12h7M3 4h.01M3 8h.01M3 12h.01" />
+  ),
+  numbers: (
+    <path d="M7 4h6.5M7 8h6.5M7 12h6.5M2.5 3l1-.5v4M2.3 10.2c.4-.9 1.9-.7 1.9.3 0 .9-1.9 1.5-1.9 2.5h2" />
+  ),
+  checks: (
+    <path d="m2.3 4.3 1 1 1.9-2M8 4.3h5.7M8 11.5h5.7M2.3 9.8h3v3h-3z" />
+  ),
+  codeblock: (
+    <path d="M2.3 3h11.4v10H2.3zM6.3 6 4.5 8l1.8 2M9.7 6l1.8 2-1.8 2" />
+  ),
+  indent: (
+    <path d="M2.5 3.5h11M7.5 8h6M2.5 12.5h11M2.5 6.3 4.3 8l-1.8 1.7" />
+  ),
+  outdent: (
+    <path d="M2.5 3.5h11M7.5 8h6M2.5 12.5h11M4.3 6.3 2.5 8l1.8 1.7" />
+  ),
+  undo: (
+    <path d="M5.5 3 2.5 6l3 3M2.5 6h6.7a4 4 0 0 1 0 7H6" />
+  ),
+  redo: (
+    <path d="m10.5 3 3 3-3 3M13.5 6H6.8a4 4 0 0 0 0 7H10" />
+  ),
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof PATHS
