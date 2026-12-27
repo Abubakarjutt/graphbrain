@@ -38,6 +38,8 @@ export type Person = {
   role: Role
   status: 'active' | 'deactivated' | 'invited'
   me: boolean
+  /** Has the permission. Admins can without it, and guests never. */
+  managesProjects: boolean
   photo: string | null
   timezone: string | null
   managerId: string | null
@@ -67,13 +69,14 @@ type MemberRow = {
   role: Role
   status: 'active' | 'deactivated'
   managerId: string | null
+  managesProjects: number | null
   photo: string | null
   timezone: string | null
 }
 // Your own name and photo from the profile: the copy on the membership is only made by the
 // server, so offline it is the old one.
 const MEMBERS = `select m.id, m.user_id, coalesce(p.full_name, m.full_name) as name, m.email, m.title, m.role,
-    m.status, m.manager_membership_id as managerId, coalesce(p.timezone, m.timezone) as timezone,
+    m.status, m.manager_membership_id as managerId, m.can_manage_projects as managesProjects, coalesce(p.timezone, m.timezone) as timezone,
     case when p.id is null then m.avatar_path else p.avatar_path end as photo
   from memberships m left join profiles p on p.id = m.user_id
   where m.org_id = ? order by m.id`
@@ -199,6 +202,7 @@ export function build(
       role: row.role,
       status: row.status,
       me: row.id === me,
+      managesProjects: row.managesProjects === 1,
       photo: row.photo,
       timezone: row.timezone,
       managerId: row.managerId,
@@ -223,6 +227,7 @@ export function build(
       role: row.role,
       status: 'invited',
       me: false,
+      managesProjects: false,
       photo: null,
       timezone: null,
       managerId: null,

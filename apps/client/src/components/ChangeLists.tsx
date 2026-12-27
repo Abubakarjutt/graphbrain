@@ -8,7 +8,7 @@ import { companyPath, useCompanies } from '../lib/company'
 import { problemText } from '../lib/problem'
 import { useDb, useRows } from '../lib/rows'
 
-type Named = { id: string; org_id: string; name: string }
+type Named = { id: string; org_id: string; name: string; key?: string | null }
 
 /**
  * Whom or what a change is about, in whichever company. Null until it is read. Departments
@@ -22,9 +22,9 @@ function useSubjects(lists: { changes: Change[] }[]) {
   )
   const departments = useRows<Named>('select id, org_id, name from departments')
   const inProjects = useRows<Named>(
-    `select id, org_id, name from projects union all select id, org_id, name from project_statuses
-      union all select id, org_id, name from project_labels
-      union all select id, org_id, title from tasks where id in (select value from json_each(?))`,
+    `select id, org_id, name, key from projects union all select id, org_id, name, null from project_statuses
+      union all select id, org_id, name, null from project_labels
+      union all select id, org_id, title, null from tasks where id in (select value from json_each(?))`,
     [taskIds],
   )
   const companies = useCompanies()
@@ -41,13 +41,13 @@ function useSubjects(lists: { changes: Change[] }[]) {
       const row = one ?? place
       const company = companies?.find(({ id }) => id === (row?.org_id ?? thing?.org_id ?? change?.companyId))
       const settings = !row && change?.companyId && company && can(company.role, 'org.editSettings') ? '/settings' : undefined
-      const path = row ? `/${one ? 'people' : 'departments'}/${row.id}` : settings
+      const path = row ? `/${one ? 'people' : 'departments'}/${row.id}` : thing?.key ? `/p/${thing.key}` : settings
       return {
         name: one?.name ?? place?.name ?? thing?.name ?? change?.name ?? (change?.own ? 'Your profile' : row ? undefined : company?.name) ?? 'A change',
         /** Null for those that are the same in all companies, or in one this person left. */
         company: change?.own ? null : (company?.name ?? null),
         page: company && path && companyPath(company, path),
-        open: one ? 'Open person' : place ? 'Open department' : 'Open settings',
+        open: one ? 'Open person' : place ? 'Open department' : thing?.key ? 'Open project' : 'Open settings',
       }
     }
     return { subjectOf, names }

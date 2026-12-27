@@ -24,10 +24,10 @@ export type ButtonProps = Shared & {
 
 export function Button({ variant = 'default', icon, active, className = '', children, ...props }: ButtonProps) {
   return (
-    <Base {...props} className={`ui-btn ui-btn-${variant} ${active ? 'ui-btn-active' : ''} ${className}`}>
+    <ButtonBase {...props} className={`ui-btn ui-btn-${variant} ${active ? 'ui-btn-active' : ''} ${className}`}>
       {icon && <Icon name={icon} />}
       <span className="ui-btn-label">{children}</span>
-    </Base>
+    </ButtonBase>
   )
 }
 
@@ -35,13 +35,14 @@ export type IconButtonProps = Omit<Shared, 'children'> & { icon: IconName; label
 
 export function IconButton({ icon, label, tip = label, className = '', ...props }: IconButtonProps) {
   return (
-    <Base {...props} tip={tip} aria-label={label} className={`ui-icon-btn ${className}`}>
+    <ButtonBase {...props} tip={tip} aria-label={label} className={`ui-icon-btn ${className}`}>
       <Icon name={icon} />
-    </Base>
+    </ButtonBase>
   )
 }
 
-function Base({ tip, unavailable, busy, onClick, children, ...props }: Shared & { children: ReactNode }) {
+/** For other controls of this package. */
+export function ButtonBase({ tip, unavailable, busy, onClick, children, ...props }: Shared & { children: ReactNode }) {
   const reasonId = useId()
   const { tipId, show, hide, handlers, node } = useTip(unavailable ?? tip, unavailable ? { delay: 1 } : {})
   const describedBy = [props['aria-describedby'], unavailable ? reasonId : tipId].filter(Boolean).join(' ')

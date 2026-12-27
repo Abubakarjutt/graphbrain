@@ -24,6 +24,7 @@ import { useOffline } from '../lib/online'
 import { problemText } from '../lib/problem'
 import { timeIn, timezoneCity, timezoneLabel, timezones } from '../lib/timezones'
 import { AboutChanges } from './ChangeLists'
+import { ManageProjects } from './ManageProjects'
 import { OnlineOnly } from './OnlineOnly'
 import { PersonAvatar } from './PersonAvatar'
 import { ChangeRoleDialog, DeactivateDialog } from './PersonDialogs'
@@ -292,6 +293,7 @@ export function PersonPanel(props: PersonPanelProps) {
             about={(change) => isAbout(change, person)}
           />
           <Facts person={person} directory={directory} onOpen={onOpen} />
+          {mayChangeRole && <ManageProjects key={person.id} person={person} />}
         </>
       )}
       <ChangeRoleDialog open={shownDialog === 'role'} {...dialogProps} />

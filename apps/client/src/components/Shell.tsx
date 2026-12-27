@@ -1,10 +1,11 @@
 import { can } from '@graphbrain/domain'
 import { Icon, IconButton, type IconName } from '@graphbrain/ui'
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { CompanyContext, companyPath, useCompanies, useCompaniesComplete, type Company } from '../lib/company'
 import { useOldPhotoCleanup } from '../lib/oldPhoto'
 import { useOffline } from '../lib/online'
+import { mayCreateProject, projectPath, toProject, useProjects } from '../lib/projects'
 import { lastCompany, useSingleKeys } from '../lib/settings'
 import { useShortcuts } from '../lib/shortcuts'
 import { useTheme } from '../lib/theme'
@@ -15,6 +16,8 @@ import { CommandPalette, type Command } from './CommandPalette'
 import { CompanySwitcher } from './CompanySwitcher'
 import { Notices } from './Notices'
 import { PersonAvatar } from './PersonAvatar'
+import { Swatch } from './project/Marks'
+import { NewProjectContext, NewProjectDialog } from './project/NewProjectDialog'
 import { isMac, ShortcutsDialog } from './ShortcutsDialog'
 import { useSignOut } from './SignOut'
 import { SyncBadge } from './SyncBadge'
@@ -22,8 +25,11 @@ import { ThemeToggle } from './ThemeToggle'
 
 type Place = { label: string; icon: IconName; page: string }
 
-const placesFor = (company: Company): Place[] => [
-  { label: 'Home', icon: 'home', page: '' },
+/** At the top of the sidebar: what is mine. The Inbox and My tasks go here. */
+const MINE: Place[] = [{ label: 'Home', icon: 'home', page: '' }]
+const ALL_PROJECTS: Place = { label: 'All projects', icon: 'archive', page: '/projects' }
+/** Below the projects. */
+const companyPlaces = (company: Company): Place[] => [
   { label: 'People', icon: 'people', page: '/people' },
   { label: 'Departments', icon: 'tree', page: '/departments' },
   ...(can(company.role, 'org.editSettings')
@@ -58,7 +64,7 @@ export function CompanyRoute() {
 
 function Shell({ company }: { company: Company }) {
   const [singleKeys] = useSingleKeys()
-  const [open, setOpen] = useState<'palette' | 'shortcuts' | null>(null)
+  const [open, setOpen] = useState<'palette' | 'shortcuts' | 'project' | null>(null)
   const [menu, setMenu] = useState(false)
   const menuButton = useRef<Element | null>(null)
   const side = useRef<HTMLElement>(null)
@@ -111,7 +117,14 @@ function Shell({ company }: { company: Company }) {
     i: canInvite ? () => goAndAsk('invite') : undefined,
   })
 
-  const places = placesFor(company)
+  const projects = useProjects()
+  const mine = projects?.filter((one) => one.role !== null && one.archivedAt === null)
+  const mayCreate = mayCreateProject(company)
+  const newProject = useCallback(() => setOpen('project'), [])
+  // Admins see all of the company's there. For others it has only the archived ones to add.
+  const showAll = company.role === 'admin' || projects?.some((one) => one.archivedAt !== null)
+
+  const places = [...MINE, ALL_PROJECTS, ...companyPlaces(company)]
   const me = companyPath(company, `/people/${company.membershipId}`)
   const commands: Command[] = [
     ...(canInvite
@@ -125,6 +138,7 @@ function Shell({ company }: { company: Company }) {
           },
         ]
       : []),
+    ...(mayCreate ? [{ label: 'New project', icon: 'plus' as const, run: newProject }] : []),
     { label: 'Filter people', icon: 'filter', shortcut: 'F', run: () => goAndAsk('filter') },
     { label: 'Open my profile', icon: 'people', run: () => navigate(me) },
     { label: 'See unsynced changes', icon: 'upload', run: () => navigate(companyPath(company, '/unsynced')) },
@@ -151,13 +165,35 @@ function Shell({ company }: { company: Company }) {
           <span>Search</span>
           <kbd>{isMac() ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
-        {places.map(({ label, icon, page }) => (
-          <NavLink key={label} to={companyPath(company, page)} end={page === ''} className="side-row nav">
-            <Icon name={icon} />
-            {label}
-          </NavLink>
-        ))}
-        <div className="grow" />
+        <div className="side-scroll">
+          {MINE.map((place) => (
+            <PlaceLink key={place.label} place={place} company={company} />
+          ))}
+          <div className="side-head">
+            <h2 id="side-projects">Projects</h2>
+            {mayCreate && <IconButton icon="plus" label="New project" onClick={newProject} />}
+          </div>
+          {mine && mine.length > 0 && (
+            <ul className="side-projects" aria-labelledby="side-projects">
+              {mine.map((one) => (
+                <li key={one.id}>
+                  <NavLink to={projectPath(company, one)} state={toProject(one)} className="side-row nav">
+                    <Swatch colour={one.colour} />
+                    <span className="ui-trunc">{one.name}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          )}
+          {mine?.length === 0 && <p className="side-none">No projects yet</p>}
+          {showAll && <PlaceLink place={ALL_PROJECTS} company={company} />}
+          <div className="side-head">
+            <h2>Company</h2>
+          </div>
+          {companyPlaces(company).map((place) => (
+            <PlaceLink key={place.label} place={place} company={company} />
+          ))}
+        </div>
         <SyncBadge />
         <Link to={me} className="side-row" title="Your profile">
           <PersonAvatar name={company.fullName} path={company.photo} />
@@ -176,7 +212,9 @@ function Shell({ company }: { company: Company }) {
       </nav>
       <div className="shade" onClick={() => setMenu(false)} />
       <MenuContext value={() => setMenu(true)}>
-        <Outlet />
+        <NewProjectContext value={newProject}>
+          <Outlet />
+        </NewProjectContext>
       </MenuContext>
       <CommandPalette
         open={open === 'palette'}
@@ -188,20 +226,34 @@ function Shell({ company }: { company: Company }) {
           run: () => navigate(companyPath(company, page)),
         }))}
       />
+      {open === 'project' && <NewProjectDialog projects={projects} onClose={() => setOpen(null)} />}
       <ShortcutsDialog open={open === 'shortcuts'} onClose={() => setOpen(null)} />
     </div>
   )
 }
 
+const PlaceLink = ({ place: { label, icon, page }, company }: { place: Place; company: Company }) => (
+  <NavLink to={companyPath(company, page)} end={page === ''} className="side-row nav">
+    <Icon name={icon} />
+    {label}
+  </NavLink>
+)
+
 /** One page of the shell: its heading, what is beside it, and the page itself. */
 export function Page({
   title,
+  media,
+  before,
   actions,
   panel,
   offlineNote,
   children,
 }: {
   title: string
+  /** Beside the title: the mark of a project. */
+  media?: ReactNode
+  /** Before the title: what this page belongs to. */
+  before?: ReactNode
   /** To the right of the heading: tabs and buttons. */
   actions?: ReactNode
   /** A SidePanel. */
@@ -217,7 +269,11 @@ export function Page({
       <main className="view">
         <header className="head">
           <IconButton icon="menu" label="Open menu" className="menu-button" onClick={openMenu} />
-          <h1>{title}</h1>
+          {before}
+          <h1>
+            {media}
+            <span className="ui-trunc">{title}</span>
+          </h1>
           {actions}
         </header>
         <Notices offlineNote={offlineNote} />

@@ -125,7 +125,7 @@ export async function setupApp({ storageStatus = 'persistent' }: { storageStatus
     /** Waits until everything that was being saved is written. */
     saved: () => act(() => writes.done()),
     /** As if sync had brought these rows. */
-    async receive(rows: [table: string, row: Record<string, string | null>][]) {
+    async receive(rows: [table: string, row: Record<string, string | number | null>][]) {
       await db().writeTransaction(async (tx) => {
         for (const [table, row] of rows) {
           const columns = Object.keys(row)

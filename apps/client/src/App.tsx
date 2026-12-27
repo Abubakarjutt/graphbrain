@@ -3,6 +3,7 @@ import { Button, ToastProvider } from '@graphbrain/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import './app.css'
+import './projects.css'
 import { AuthPage, Splash } from './components/AuthPage'
 import { DeepLinks } from './components/DeepLinks'
 import { CompanyRoute } from './components/Shell'
@@ -21,6 +22,11 @@ import { LinkCallback } from './routes/LinkCallback'
 import { AuditLog } from './routes/AuditLog'
 import { CompanySettings } from './routes/CompanySettings'
 import { People } from './routes/People'
+import { Project } from './routes/Project'
+import { ProjectBin } from './routes/ProjectBin'
+import { ProjectRoute } from './routes/ProjectRoute'
+import { Projects } from './routes/Projects'
+import { ProjectSettings } from './routes/ProjectSettings'
 import { SignIn } from './routes/SignIn'
 import { SignUp } from './routes/SignUp'
 import { Opening, Start } from './routes/Start'
@@ -129,6 +135,12 @@ function SignedIn({ data }: { data: Extract<DataState, { phase: 'open' }> }) {
         <Route index element={<Home />} />
         <Route path="people/:personId?" element={<People />} />
         <Route path="departments/:departmentId?" element={<Departments />} />
+        <Route path="projects" element={<Projects />} />
+        <Route path="p/:key" element={<ProjectRoute />}>
+          <Route path="settings" element={<ProjectSettings />} />
+          <Route path="bin" element={<ProjectBin />} />
+          <Route path=":taskId?" element={<Project />} />
+        </Route>
         <Route path="unsynced" element={<UnsyncedChanges />} />
         <Route path="settings" element={<Allowed action="org.editSettings" page={<CompanySettings />} />} />
         <Route path="settings/audit/:eventId?" element={<Allowed action="audit.read" page={<AuditLog />} />} />

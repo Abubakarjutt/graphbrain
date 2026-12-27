@@ -85,6 +85,21 @@ select.ui-input {
 .ui-input[aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
 .ui-input:disabled { background-color: transparent; border-color: var(--line); color: var(--text-3); opacity: 1; }
 
+/* ---------- Switch ---------- */
+.ui-switch-row { display: flex; align-items: flex-start; gap: 14px; }
+.ui-switch-row > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ui-switch-row label { font-weight: 550; }
+.ui-switch { position: relative; width: 34px; height: 20px; flex: none; border-radius: 10px; background: var(--line-strong); }
+.ui-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--raised);
+  transition: transform 0.14s;
+}
+.ui-switch[aria-checked='true'] { background: var(--primary); }
+.ui-switch[aria-checked='true']::after { transform: translateX(14px); background: var(--on-primary); }
+/* An outline only: it can still be read, but does not look like something to press. */
+.ui-switch[aria-disabled='true']:not([aria-busy]) { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.ui-switch[aria-disabled='true']:not([aria-busy])::after { background: var(--line-strong); top: 4px; left: 4px; width: 12px; height: 12px; }
+
 /* ---------- Avatar ---------- */
 .ui-avatar {
   width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none;
@@ -250,6 +265,8 @@ select.ui-input {
 }
 /* High contrast modes drop shadows and backgrounds, which mark the focused and the open row. */
 @media (forced-colors: active) {
+  .ui-switch { border: 1px solid ButtonText; }
+  .ui-switch::after { background: ButtonText; }
   .ui-table tbody tr:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
   .ui-table tr[aria-selected='true'] td:first-child, .ui-tree-item[aria-selected='true'] { border-left: 3px solid Highlight; }
 }

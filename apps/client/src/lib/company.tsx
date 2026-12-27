@@ -13,6 +13,8 @@ export type Company = {
   currency: string
   membershipId: string
   role: Role
+  /** 1 with the permission to manage projects. Admins need none: ask lib/projects. */
+  managesProjects: number | null
   fullName: string
   email: string
   title: string | null
@@ -22,6 +24,7 @@ export type Company = {
 
 // Name, time zone and photo from the profile: the copies on the membership are made by the server.
 const MINE = `select o.id, m.user_id as userId, o.name, o.slug, o.timezone, o.currency, m.id as membershipId, m.role,
+    m.can_manage_projects as managesProjects,
     coalesce(p.full_name, m.full_name) as fullName, m.email, m.title,
     coalesce(p.timezone, m.timezone) as personTimezone,
     case when p.id is null then m.avatar_path else p.avatar_path end as photo
