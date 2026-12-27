@@ -146,6 +146,8 @@ export function createFiles(deps: FilesDeps): Files {
 
   /** How often each file could not be sent since the app started. */
   const tries = new Map<string, number>()
+  /** Those whose content could not be read the last time. */
+  const unread = new Set<string>()
 
   async function sendAll() {
     let later = false
@@ -220,10 +222,15 @@ export function createFiles(deps: FilesDeps): Files {
       }
       // It can be listed and its data be gone. A request would only say that it broke.
       await blob.slice(0, 1).arrayBuffer()
+      unread.delete(id)
       return blob
     } catch (error) {
       // The browser may only have closed the store for a moment.
-      if (stopped || !tries.has(id)) throw error
+      if (stopped || !unread.has(id)) {
+        unread.add(id)
+        throw error
+      }
+      unread.delete(id) // `retry` starts anew
       console.error('A file could not be read:', error)
       await fail(id, 'It can no longer be read on this device.')
       return null

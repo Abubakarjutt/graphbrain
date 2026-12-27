@@ -373,6 +373,25 @@ describe('a file that cannot be sent', () => {
     log.mockRestore()
   })
 
+  it('is tried again when reading it failed once, also after it could not be sent', async () => {
+    const context = await setup()
+    context.server.answer = () => 'offline'
+    const id = await added(context)
+    await vi.waitFor(() => expect(context.waits.length).toBeGreaterThan(1))
+    let broken = 0
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Two short errors, with a read that worked in between.
+    context.blobs.problems.get = () => {
+      broken += 1
+      if (broken === 1 || broken === 3) throw new DOMException('The database is closing', 'InvalidStateError')
+    }
+    await vi.waitFor(() => expect(broken).toBeGreaterThan(4), 3000)
+    expect(context.files.state(id)).toBe('pending')
+    context.server.answer = null
+    await becomes(context.files, id, 'ready')
+    log.mockRestore()
+  })
+
   it('goes again when signing in breaks in a way nobody expected', async () => {
     const context = await setup()
     context.session.accessToken.mockRejectedValueOnce(new Error('the keychain is busy'))
