@@ -11,6 +11,7 @@
     "stack:stop": "../../infra/test-stack/stop.sh"
   },
   "dependencies": {
+    "@graphbrain/description": "*",
     "@graphbrain/domain": "*",
     "@hono/node-server": "^2.0.12",
     "hono": "^4.12.32",
@@ -27,6 +28,7 @@
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^4.1.10",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "yjs": "13.6.33"
   }
 }

@@ -19,8 +19,8 @@ import { syncAs, type Device } from './helpers/syncClient'
 /*
  * Who may read and change what in a project: section 4 of
  * docs/superpowers/specs/2026-12-26-stage-2a-projects-design.md, for the sync streams, for
- * row-level security, and for the write API as far as tasks go (the rest is in
- * projects.write.test.ts). Copied from the spec by hand, not taken from packages/domain.
+ * row-level security, and for the write API as far as tasks, their comments and descriptions
+ * go (the rest is in projects.write.test.ts). Copied from the spec by hand, not taken from packages/domain.
  */
 
 // Everybody but the outsider is in one company.
@@ -658,6 +658,10 @@ const cells: Record<string, Cell> = {
   },
 
   'comment': { by: all, run: (tx, p, me) => addComment(tx, p, me) },
+  'comment on a task in the bin': {
+    by: nobody,
+    run: (tx, p, me) => addComment(tx, { ...p, task: p.binned }, me),
+  },
   'comment in the name of somebody else': {
     by: nobody,
     run: (tx, p, me) => addComment(tx, p, me === people.member ? people.guest : people.member),
@@ -847,6 +851,17 @@ const create = (p: Prepared, me: Person, data: Record<string, unknown> = {}) =>
 const to = (person: Person | null) => ({ assignee_membership_id: person?.membershipId ?? null })
 const somebodyElse = (me: Person) => (me === people.member ? people.guest : people.member)
 const notOnIt = { admin: 'not_on_project' } as const
+const gone = Object.fromEntries(all.map((who) => [who, 'not_found' as const]))
+const ofTask = (table: string, p: Prepared, task: string, by: Person, data: object): WriteOp => ({
+  ...{ op: 'PUT', table, id: randomUUID() },
+  data: {
+    ...{ org_id: orgId, project_id: p.id, task_id: task, author_membership_id: by.membershipId },
+    ...data,
+  },
+})
+const write = (p: Prepared, task: string, by: Person) =>
+  ofTask('task_updates', p, task, by, { data: 'AAA=' })
+const comment = (p: Prepared, task: string, by: Person) => ofTask('comments', p, task, by, { body: 'Hi' })
 
 const apiCells: Record<string, ApiCell> = {
   'create a task for nobody': { by: all, ops: (p, me) => [create(p, me)] },
@@ -965,9 +980,44 @@ const apiCells: Record<string, ApiCell> = {
       },
     ],
   },
+  'write in the description of the task of the member': {
+    by: [...managers, 'member'],
+    ops: (p, me) => [write(p, p.task, me)],
+  },
+  'write in the description of a subtask of the member': {
+    by: [...managers, 'member', 'guest'], // the guest made it, and it is nobody's
+    ops: (p, me) => [write(p, p.subtask, me)],
+  },
+  'write in the description of a task that is nobody’s': {
+    by: [...managers, 'guest'],
+    ops: (p, me) => [write(p, p.loose, me)],
+  },
+  'write in the description of a task in the bin': {
+    ...{ by: nobody, otherwise: gone, ops: (p, me) => [write(p, p.binnedOfMember, me)] },
+  },
+  'write in a description in the name of somebody else': {
+    by: nobody,
+    ops: (p, me) => [write(p, p.task, somebodyElse(me))],
+  },
+  'comment': { by: all, ops: (p, me) => [comment(p, p.task, me)] },
+  'comment on a task in the bin': {
+    ...{ by: nobody, otherwise: gone, ops: (p, me) => [comment(p, p.binned, me)] },
+  },
+  'comment in the name of somebody else': {
+    by: nobody,
+    ops: (p, me) => [comment(p, p.task, somebodyElse(me))],
+  },
+  'edit the comment of the guest': {
+    by: ['guest'],
+    ops: (p) => [{ op: 'PATCH', table: 'comments', id: p.comment, data: { body: 'New' } }],
+  },
+  'delete the comment of the guest': {
+    by: [...managers, 'guest'],
+    ops: (p) => [{ op: 'DELETE', table: 'comments', id: p.comment }],
+  },
 }
 
-describe('writing through the write API: tasks', () => {
+describe('writing through the write API: tasks, comments and descriptions', () => {
   /** What the API answers. Everything is undone, so all tests can use the same project. */
   async function answer(who: Who, ops: WriteOp[]) {
     let result: WriteResult | undefined

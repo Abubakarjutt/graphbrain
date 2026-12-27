@@ -712,7 +712,8 @@ describe('notifications', () => {
     expect(await told()).toEqual(['mention ann'])
     await mention(ann, bob)
     expect(await told()).toEqual(['mention bob'])
-    await mention(bob)
+    // Nobody is taken out again, or a second time would tell them twice.
+    await expect(mention(bob)).rejects.toMatchObject(rule)
     expect(await told()).toEqual([])
   })
 
@@ -996,10 +997,10 @@ describe('new tables', () => {
     const describing = (mentions: unknown[]) =>
       change(task, { description_mentions: sql.json(mentions as string[]) })
     await addComment(task, ann, ids(1000))
-    await describing(ids(1000))
     for (const wrong of [ids(1001), ['x'.repeat(50_000)]]) {
       await expect(addComment(task, ann, wrong)).rejects.toMatchObject(checkFailed)
       await expect(describing(wrong)).rejects.toMatchObject(checkFailed)
     }
+    await describing(ids(1000))
   })
 })

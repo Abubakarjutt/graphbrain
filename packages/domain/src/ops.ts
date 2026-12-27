@@ -35,3 +35,4 @@ export type RejectionCode =
   | 'last_manager'
   | 'last_status'
   | 'parent_deleted'
+  | 'earlier_refused'

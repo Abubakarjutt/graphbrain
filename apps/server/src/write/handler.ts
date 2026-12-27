@@ -247,6 +247,14 @@ export function keepStatuses(ctx: WriteContext, projectId: string) {
   )
 }
 
+/** The active people on the project: who can be mentioned. */
+export async function activeOnProject({ tx }: WriteContext, projectId: string): Promise<string[]> {
+  const rows = await tx<{ id: string }[]>`select m.id
+    from project_members pm join memberships m on m.id = pm.membership_id
+    where pm.project_id = ${projectId} and m.status = 'active'`
+  return rows.map((row) => row.id)
+}
+
 // Tasks --------------------------------------------------------------------------
 
 export type TaskRow = {
@@ -299,4 +307,11 @@ export async function taskAccess(ctx: WriteContext, id: string): Promise<TaskAcc
     isSubtask: task.parent_id !== null,
   }
   return { task, actor, facts, rights: taskRights(actor, { ...facts, touched: true }) }
+}
+
+/** The same for what is added to a task: nothing is, once it is in the bin. */
+export async function liveTask(ctx: WriteContext, id: string): Promise<TaskAccess> {
+  const access = await taskAccess(ctx, id)
+  if (access.task.deleted_at) throw new Rejection('not_found')
+  return access
 }

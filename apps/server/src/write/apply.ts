@@ -10,9 +10,11 @@ import { z } from 'zod'
 import { asOwnerFor } from '../db'
 import { unauthorized } from '../errors'
 import { Rejection, uuid, type Handler, type WriteContext } from './handler'
+import { comments } from './handlers/comments'
 import { departmentMembers } from './handlers/departmentMembers'
 import { departments } from './handlers/departments'
 import { memberships } from './handlers/memberships'
+import { notifications } from './handlers/notifications'
 import { orgs } from './handlers/orgs'
 import { profiles } from './handlers/profiles'
 import { projectLabels } from './handlers/projectLabels'
@@ -21,6 +23,7 @@ import { projects } from './handlers/projects'
 import { projectStatuses } from './handlers/projectStatuses'
 import { taskLabels } from './handlers/taskLabels'
 import { tasks } from './handlers/tasks'
+import { taskUpdates } from './handlers/taskUpdates'
 import { writeRejections } from './handlers/writeRejections'
 
 export type WriteResult = { applied: true } | { applied: false; code: RejectionCode }
@@ -37,6 +40,9 @@ const handlers = new Map<string, Handler>([
   ['project_labels', projectLabels],
   ['tasks', tasks],
   ['task_labels', taskLabels],
+  ['task_updates', taskUpdates],
+  ['comments', comments],
+  ['notifications', notifications],
   ['write_rejections', writeRejections],
 ])
 
@@ -44,7 +50,7 @@ const handlers = new Map<string, Handler>([
 const COMPANY_TABLES = [
   ...['memberships', 'departments', 'department_members'],
   ...['projects', 'project_members', 'project_statuses', 'project_labels'],
-  ...['tasks', 'task_labels'],
+  ...['tasks', 'task_labels', 'task_updates', 'comments', 'notifications'],
 ]
 
 const opSchema = z.object({
@@ -74,6 +80,7 @@ const messages: Record<RejectionCode, string> = {
   last_manager: 'A project needs at least one manager.',
   last_status: 'A project needs a status for work not started and one for finished work.',
   parent_deleted: 'The task above it is in the bin. Restore that one first.',
+  earlier_refused: 'This builds on an earlier change that was not accepted.',
 }
 
 const ATTEMPTS = 3

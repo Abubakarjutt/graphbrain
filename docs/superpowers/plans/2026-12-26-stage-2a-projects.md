@@ -219,12 +219,12 @@ projectAccess(ctx, projectId, opts?: { archivedOk?: boolean }): Promise<{ orgId:
 - Comments: any project member adds; own edit and delete; managers delete any. `mentions` must be ids of project people, others are dropped. Deleting sets `deleted_at` and empties `body`.
 - `task_updates`: PUT only, needs `editText`; `data` must be base64 that `Y.applyUpdate` accepts, at most 256 KiB (the trigger of 000003 checks the size again).
 - After a refused row, later rows of the same description that build on it are refused too, also when they arrive in another request. Otherwise Yjs keeps them waiting for ever and nobody sees their text.
-- `description_mentions`: ids of project people only, needs `editText`. When a mention counts as new is pending 1e: today one that is removed and added again notifies again.
+- `description_mentions`: filled in by the server from the rows (`mentionsIn`), with active people on the project, and only ever added to: a mention notifies each person once per description.
 - `notifications`: PATCH `read_at` on one's own.
 - Compaction is in Task 12b.
 
-- [ ] Tests: each rule; an update from someone who just lost the task is refused and recorded; a row that builds on a refused one is refused, and somebody else's next row is not.
-- [ ] Fail, implement, pass, commit.
+- [x] Tests: each rule; an update from someone who just lost the task is refused and recorded; a row that builds on a refused one is refused, and somebody else's next row is not.
+- [x] Fail, implement, pass, commit.
 
 ### Task 10: Online-only actions
 
