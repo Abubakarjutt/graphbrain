@@ -26,6 +26,13 @@ const MOST = 1_000_000
 
 type Structs = ReturnType<typeof Y.decodeUpdate>['structs']
 
+/**
+ * A type or document inside the description. No app makes one. Once it is deleted Yjs forgets what was in
+ * it, and drops text that somebody hung on to that, with all that was typed behind it.
+ */
+const isNested = (struct: Structs[number]) =>
+  'content' in struct && (struct.content instanceof Y.ContentType || struct.content instanceof Y.ContentDoc)
+
 const total = (lengths: number[]) => lengths.reduce((sum, length) => sum + length, 0)
 
 /**
@@ -66,6 +73,7 @@ export class Incoming {
       if (encodeRow(update) !== row) return 'invalid'
       const { structs, ds } = Y.decodeUpdate(update)
       if (total([...ds.clients.values()].flat().map(({ len }) => len)) > MOST) return 'invalid'
+      if (structs.some(isNested)) return 'invalid'
       const fit = this.#follows(structs, author)
       if (fit !== 'fits') return fit
       Y.applyUpdate(this.#doc, update)

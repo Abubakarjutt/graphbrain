@@ -533,6 +533,27 @@ describe('compact', () => {
     expect(plainText(asSeen(history, first.snapshot))).toBe('alpha bravo')
     expect(lost).toEqual([])
   })
+  it('gives the line of lost text without what had been deleted from it before', () => {
+    const doc = new Y.Doc()
+    doc.getArray('older').insert(0, [new Y.Text('golf secret hotel')])
+    const first = encodeRow(Y.encodeStateAsUpdate(doc))
+    const edit = (rows: string[], change: (list: Y.Array<Y.Text>) => void) => {
+      const own = new Y.Doc()
+      for (const row of rows) Y.applyUpdate(own, decodeRow(row))
+      let row = ''
+      own.on('update', (update: Uint8Array) => (row = encodeRow(update)))
+      own.transact(() => change(own.getArray('older')))
+      return row
+    }
+    const cut = edit([first], (list) => list.get(0).delete(5, 7))
+    const { history } = compact(null, [first, cut])
+    const typed = edit([first, cut], (list) => list.get(0).insert(10, ' zulu'))
+    const replaced = edit([first, cut], (list) => {
+      list.get(0).delete(0, 1) // just now, so it can still be shown
+      list.delete(0, 1)
+    })
+    expect(compact(history, [replaced, typed]).lost).toMatchObject([{ text: ' zulu', line: 'golf hotel zulu' }])
+  })
   it('leaves out a row that cannot be read, but fails for such a history, whose text would be lost', () => {
     expect(plainText(loadDescription([compact(null, [...start, 'BBB=']).device]))).toBe('alpha bravo')
     expect(() => compact('BBB=', start)).toThrow()

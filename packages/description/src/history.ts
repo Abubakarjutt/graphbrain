@@ -87,10 +87,14 @@ export type LostText = { text: string; line: string | null; client: number }
  * When an app replaces a line by a copy, its row names what it deleted, so text it had not seen yet
  * disappears without being named. Look before the rows are compacted for devices: that row no longer shows
  * the difference. Text that waits for a missing row, and copies dropped after several undos, are not lost.
+ *
+ * `history`, one of the rows: what is deleted there is left out of the lines, or it would be kept longer
+ * than other deleted text.
  */
-export function lostText(rows: string[]): LostText[] {
+export function lostText(rows: string[], history?: string): LostText[] {
   const { typed, deleted } = read(rows)
-  const { store } = loadRows(rows, true)
+  const doc = loadRows(rows, true)
+  const { store } = doc
   const itemAt = (client: number, clock: number) => {
     const structs = store.clients.get(client)!
     return structs[Y.findIndexSS(structs, clock)]!
@@ -116,11 +120,15 @@ export function lostText(rows: string[]): LostText[] {
     }
   }
   let room = MOST_LINES
-  return joined(gone).map(({ text, client, clock }) => {
-    const item = itemAt(client, clock)
-    const line = item instanceof Y.Item && room > 0 ? lineAround(item, clock - item.id.clock) : null
-    room -= line?.length ?? 0
-    return { text, client, line }
+  return doc.transact((tr) => {
+    const old = new Set<unknown>()
+    if (history) Y.iterateDeletedStructs(tr, read([history]).deleted, (item) => void old.add(item))
+    return joined(gone).map(({ text, client, clock }) => {
+      const item = itemAt(client, clock)
+      const line = item instanceof Y.Item && room > 0 ? lineAround(item, clock - item.id.clock, old) : null
+      room -= line?.length ?? 0
+      return { text, client, line }
+    })
   })
 }
 
@@ -135,8 +143,8 @@ function firstBehind(ranges: { clock: number; len: number }[], clock: number): n
   return low
 }
 
-/** The line around a character of an item, with what was deleted from it. "…" stands where it is cut. */
-function lineAround(item: Y.Item, offset: number): string | null {
+/** The line around a character of an item, also with what was deleted, except `old`. "…" stands where it is cut. */
+function lineAround(item: Y.Item, offset: number, old: Set<unknown>): string | null {
   if (item.parentSub !== null) return null // the value of a key, in no line
   const isEnd = ({ content }: Y.Item) => content instanceof Y.ContentEmbed && isLineEnd(content.embed)
   const here = says(item.content) ?? ''
@@ -144,19 +152,38 @@ function lineAround(item: Y.Item, offset: number): string | null {
   let before = here.slice(0, offset)
   let i = item.left
   for (let n = 0; i && !isEnd(i) && n < MOST_PIECES && before.length <= BEFORE; n++, i = i.left)
-    before = (says(i.content) ?? '') + before
+    before = (old.has(i) ? '' : (says(i.content) ?? '')) + before
   if (before.length > BEFORE || (i && !isEnd(i))) before = '…' + before.slice(-BEFORE).replace(/^[\uDC00-\uDFFF]/, '')
 
   let behind = here.slice(offset)
   i = item.right
   for (let n = 0; i && !isEnd(i) && n < MOST_PIECES && behind.length <= BEHIND; n++, i = i.right)
-    behind += says(i.content) ?? ''
+    behind += old.has(i) ? '' : (says(i.content) ?? '')
   if (behind.length > BEHIND || (i && !isEnd(i))) behind = behind.slice(0, BEHIND).replace(/[\uD800-\uDBFF]$/, '') + '…'
   return before + behind || null
 }
 
-/** A whole document as one row, such as that of `asSeen`. */
-export const encodeDoc = (doc: Y.Doc): string => encodeRow(Y.encodeStateAsUpdate(doc))
+/**
+ * A whole document as one row, such as that of `asSeen`. Throws if the row would have less than the
+ * document: Yjs drops what hangs on to something it no longer has. Rows from before `Incoming` refused
+ * that can do so.
+ */
+export function encodeDoc(doc: Y.Doc): string {
+  const row = encodeRow(Y.encodeStateAsUpdate(doc))
+  const again = loadRows([row], !doc.gc)
+  // Not the order: a row with invented neighbours can change that, and must not stop compaction for good.
+  if (forgotten(again) !== forgotten(doc) || textOf(again).length !== textOf(doc).length) {
+    throw new Error('A description loses text when it is stored as one row.')
+  }
+  return row
+}
+/** How much Yjs has nothing left of but the ids. That is what it makes of what it drops. */
+function forgotten({ store }: Y.Doc): number {
+  let length = 0
+  for (const structs of store.clients.values())
+    for (const struct of structs) if (struct instanceof Y.GC) length += struct.length
+  return length
+}
 
 /** The description as somebody saw it, from its history row and the small snapshot taken then. */
 export function asSeen(history: string, snapshot: Uint8Array): Y.Doc {
@@ -193,10 +220,11 @@ function mustLoad(history: string) {
 /**
  * What to store in place of the history row, or null, and the rows from people since then: the new history
  * row, the row for devices, the version of this moment, and what was lost. Without the old row for devices.
+ * Throws if something cannot be read or would be lost: then nothing may be replaced.
  */
 export function compact(history: string | null, rows: string[]) {
   if (history !== null) mustLoad(history)
   const all = history === null ? rows : [history, ...rows]
   const whole = historyRow(all)
-  return { history: whole, device: deviceRow([whole]), snapshot: snapshotOf(whole), lost: lostText(all) }
+  return { history: whole, device: deviceRow([whole]), snapshot: snapshotOf(whole), lost: lostText(all, history ?? undefined) }
 }

@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import {
   agedRow,
+  asSeen,
   clientsIn,
+  compact,
   decodeRow,
   deviceRow,
+  encodeDoc,
   encodeRow,
   historyRow,
   type Fit,
@@ -80,6 +83,37 @@ function hollow(client: number, length: number, marked: number, text = '') {
   encoding.writeAny(out, [marked, client, 0])
   write(0)
   return encodeRow(encoding.toUint8Array(out))
+}
+
+/** A letter with invented neighbours: behind `left` and before `right`, wherever those are. */
+function between(id: [client: number, clock: number], left: [number, number], right: [number, number]) {
+  const out = encoding.createEncoder()
+  const write = (n: number) => encoding.writeVarUint(out, n)
+  ;[1, 1, ...id].forEach(write)
+  encoding.writeUint8(out, 4 | 0x80 | 0x40) // letters, with both neighbours
+  ;[...left, ...right].forEach(write)
+  encoding.writeVarString(out, '!')
+  write(0)
+  return encodeRow(encoding.toUint8Array(out))
+}
+/** Rows that Yjs reads as one text together, and as less of it once it has tidied up what was deleted. */
+function hanging() {
+  const ann = device()
+  const start = ann.edit((text) => text.insert(0, 'Start. '))
+  const bob = device([start])
+  const nested = bob.edit((text) => {
+    const inner = new Y.Text()
+    text.doc!.getMap('kinds').set('a', inner)
+    inner.insert(0, 'c')
+  })
+  const me = bob.doc.clientID
+  const forged = between([me, 2], [ann.doc.clientID, 6], [me, 1])
+  ann.receive(nested)
+  ann.receive(forged)
+  const words = ann.edit((text) => text.insert(text.length, 'Important.'))
+  bob.receive(forged)
+  const gone = bob.edit((text) => text.doc!.getMap('kinds').delete('a'))
+  return { start, nested, all: [start, nested, forged, words, gone] }
 }
 
 describe('Incoming', () => {
@@ -314,6 +348,23 @@ describe('Incoming', () => {
     expect(plainText(loadDescription([first, other]))).toMatch(/^Hello/)
   })
 
+  it('refuses types and documents inside the description, wherever they are', () => {
+    const { start, nested } = hanging()
+    expect(after(start).take(nested, 'bob')).toBe('invalid')
+    const inside = [() => new Y.Text(), () => new Y.Map(), () => new Y.Array(), () => new Y.XmlElement()]
+    for (const make of inside) {
+      const places = [
+        device().edit(({ doc }) => doc!.getMap('kinds').set('a:kind', make())),
+        device().edit(({ doc }) => doc!.getMap('other').set('a', make())),
+        device().edit(({ doc }) => doc!.getArray('other').insert(0, [make()])),
+        device().edit((text) => text.insertEmbed(0, make())),
+      ]
+      for (const row of places) expect(after().take(row, 'ann')).toBe('invalid')
+    }
+    const other = device().edit(({ doc }) => doc!.getMap('kinds').set('a:kind', new Y.Doc()))
+    expect(after().take(other, 'ann')).toBe('invalid')
+  })
+
   it('refuses text under the device number of somebody else', () => {
     const ann = device()
     const first = ann.edit((text) => text.insert(0, 'Hello'))
@@ -508,5 +559,27 @@ describe('lostText', () => {
     const first = device().edit((text) => text.insert(0, 'Hello'))
     expect(lostText(['BBB=', first, 'no update'])).toEqual([])
     expect(clientsIn('BBB=')).toEqual([])
+  })
+})
+
+describe('rows that lose text when they become one', () => {
+  it('are not replaced, and neither is the history they are in', () => {
+    const { all } = hanging()
+    expect(plainText(loadDescription(all))).toBe('Start. !Important.')
+    expect(() => deviceRow(all)).toThrow('loses text')
+    expect(() => compact(null, all)).toThrow('loses text')
+    // The history itself still has everything, until what was deleted is taken out.
+    const history = historyRow(all)
+    expect(plainText(loadDescription([history]))).toBe('Start. !Important.')
+    expect(() => compact(history, [])).toThrow('loses text')
+    expect(() => agedRow(history, snapshotOf(history))).toThrow('loses text')
+    expect(() => encodeDoc(asSeen(history, snapshotOf(history)))).toThrow('loses text')
+  })
+  it('are noticed too when the text that hangs there was deleted since, but a version shows it', () => {
+    const { all } = hanging()
+    const before = historyRow(all)
+    const history = historyRow([before, device(all).edit((text) => text.delete(0, text.length))])
+    expect(plainText(asSeen(history, snapshotOf(before)))).toBe('Start. !Important.')
+    expect(() => agedRow(history, snapshotOf(before))).toThrow('loses text')
   })
 })

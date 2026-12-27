@@ -40,3 +40,35 @@ export async function store(place: Place, by: Person, data: string, at: Date): P
       ${by.membershipId}, ${at})`
   return id
 }
+
+/**
+ * Rows of two people that show "Start. !Important.", but only "Start. " once they are one row. The
+ * member hangs a letter between the manager's text and something nested, and then deletes that. An open
+ * description for each, so that the rows can also be sent one by one.
+ */
+export function hangingRows() {
+  const [ann, bob] = [openWith([]), openWith([])]
+  const pass = (row: string, to: typeof ann) => {
+    Y.applyUpdate(to.doc, Buffer.from(row, 'base64'), 'other')
+    return row
+  }
+  const start = pass(ann.type('Start. '), bob)
+  const nested = pass(
+    bob.edit((text) => {
+      const inner = new Y.Text()
+      text.doc!.getMap('kinds').set('a', inner)
+      inner.insert(0, 'c')
+    }),
+    ann,
+  )
+  const [her, his] = [ann.doc.clientID, bob.doc.clientID]
+  /** A number as Yjs writes it: seven bits in a byte, the lowest first. */
+  const bytes = (n: number): number[] => (n < 128 ? [n] : [(n % 128) + 128, ...bytes(Math.floor(n / 128))])
+  const letter = [4 | 0x80 | 0x40, ...[her, 6, his, 1].flatMap(bytes), 1, '!'.charCodeAt(0)]
+  const forged = encodeRow(Uint8Array.from([1, 1, ...bytes(his), 2, ...letter, 0]))
+  pass(forged, ann)
+  pass(forged, bob)
+  const words = ann.type('Important.')
+  const gone = bob.edit((text) => text.doc!.getMap('kinds').delete('a'))
+  return { start, nested, all: [start, nested, forged, words, gone] }
+}

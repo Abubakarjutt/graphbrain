@@ -17,7 +17,7 @@ import { compactUpdates } from '../src/jobs/compactUpdates'
 import { startEvery } from '../src/jobs/daily'
 import { addMember, overlap, testApp, type Person } from './helpers/app'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
-import { openWith, rowsOf, store, type Place } from './helpers/descriptions'
+import { hangingRows, openWith, rowsOf, store, type Place } from './helpers/descriptions'
 import { addProject } from './helpers/projects'
 
 /*
@@ -160,6 +160,40 @@ describe('what is compacted', () => {
       expect(await stored()).toEqual([{ data: row, author: ann.membershipId }])
       expect(await history()).toBe('BBB=')
       expect(log.mock.calls.filter(([text]) => String(text).includes(place.taskId))).toHaveLength(1)
+    } finally {
+      log.mockRestore()
+      await sql`delete from tasks where project_id = ${place.projectId}`
+    }
+  })
+})
+
+describe('text that would be lost in one row', () => {
+  it('is not accepted by the write API', async () => {
+    const { start, nested } = hangingRows()
+    expect(await send(ann, start)).toEqual(applied)
+    expect(await send(bob, nested)).toEqual(refused)
+  })
+
+  it('stays when it was stored before: nothing changes, it is reported, and others go on', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const broken = place
+      for (const row of hangingRows().all) await store(broken, ann, row, ago(2 * HOUR))
+      const before = await stored()
+      expect(await shown()).toBe('Start. !Important.')
+      const project = await addProject(orgId, ann, [[ann]])
+      await sql`delete from task_updates where project_id = ${project.id}`
+      place = { orgId, projectId: project.id, taskId: project.task }
+      await writeAndCompact(openWith([]).type('Other'))
+      expect((await stored()).map((one) => one.author)).toEqual([null])
+
+      place = broken
+      expect(await stored()).toEqual(before)
+      expect(await history()).toBeUndefined()
+      expect(await versions()).toHaveLength(0)
+      const reports = log.mock.calls.filter(([text]) => String(text).includes(place.taskId))
+      expect(reports).toHaveLength(1)
+      expect(String(reports[0]![1])).toContain('loses text')
     } finally {
       log.mockRestore()
       await sql`delete from tasks where project_id = ${place.projectId}`
@@ -354,7 +388,15 @@ describe('lost text', () => {
     }
   }
 
-  it('is recorded once, with its line, who wrote it and when', async () => {
+  it('has its line, when that was replaced since the last time', async () => {
+    const { start, copy, typed } = replaced(' zulu')
+    for (const row of [start, copy]) await store(place, ann, row, ago(3 * HOUR))
+    await store(place, bob, typed, ago(2 * HOUR))
+    await compactUpdates(sql, now)
+    expect(await lost()).toMatchObject([{ text: ' zulu', line: 'golf hotel zulu' }])
+  })
+
+  it('is recorded once, with who wrote it and when', async () => {
     const { start, copy, typed } = replaced(' zulu')
     await store(place, ann, start, ago(4 * HOUR))
     await store(place, ann, copy, ago(3 * HOUR))
@@ -363,7 +405,8 @@ describe('lost text', () => {
     const later = new Date(now.getTime() + DAY)
     await store(place, bob, typed, now)
     await compactUpdates(sql, later)
-    const want = { text: ' zulu', line: 'golf hotel zulu', author: bob.membershipId, at: later }
+    // The line was deleted before the last compaction. Kept here, it would outlive its 90 days.
+    const want = { text: ' zulu', line: ' zulu', author: bob.membershipId, at: later }
     expect([...(await lost())]).toEqual([want])
 
     await writeAndCompact(openWith([]).type('More'), new Date(later.getTime() + DAY))

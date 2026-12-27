@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { everTyped, loadDescription, plainText } from '@graphbrain/description'
+import { everTyped, historyRow, loadDescription, plainText, snapshotOf } from '@graphbrain/description'
 import type { Role } from '@graphbrain/domain'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { compactTask } from '../src/jobs/compactUpdates'
 import { addMember, testApp, type Person } from './helpers/app'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
-import { openWith, rowsOf, store, type Place } from './helpers/descriptions'
+import { hangingRows, openWith, rowsOf, store, type Place } from './helpers/descriptions'
 import { addProject, HISTORY_TABLES } from './helpers/projects'
 
 /*
@@ -233,5 +233,23 @@ describe('purging it', () => {
     expect((await purge('admin')).status).toBe(500)
     expect(await shown()).toBe('alpha')
     expect((await historyOf('member')).body.versions).toHaveLength(2)
+  })
+
+  it('and opening a version fail rather than leave text out', async () => {
+    const spot = { ...place, taskId: otherTask }
+    const { all } = hangingRows()
+    for (const row of all) await store(spot, people.member, row, before(now))
+    expect((await purge('admin', otherTask)).status).toBe(500)
+    expect(await rowsOf(otherTask)).toHaveLength(all.length)
+    expect(plainText(loadDescription(await rowsOf(otherTask)))).toBe('Start. !Important.')
+
+    const history = historyRow(all)
+    await sql`insert into description_history (task_id, org_id, project_id, data)
+      values (${otherTask}, ${orgId}, ${place.projectId}, ${history})`
+    const [version] = await sql`insert into description_versions
+        (org_id, project_id, task_id, snapshot, author_membership_ids, at)
+      values (${orgId}, ${place.projectId}, ${otherTask}, ${Buffer.from(snapshotOf(history))},
+        '{}', ${now}) returning id`
+    expect((await historyOf('member', { taskId: otherTask, version: version!.id })).status).toBe(500)
   })
 })
