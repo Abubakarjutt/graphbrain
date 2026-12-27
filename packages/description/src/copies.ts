@@ -21,6 +21,13 @@ import * as Y from 'yjs'
 //
 // This uses internals of Yjs, which is why its version is pinned. A new one must pass the tests first.
 
+/**
+ * Characters in a description that can be copies left by undo, over all its rows and years. Every one of
+ * them takes memory wherever the description is opened. Each has to be sent as text by the row that marks
+ * it, so it takes megabytes to get there. Beyond it the server refuses an undo that brings text back.
+ */
+export const MOST_COPIES = 1_000_000
+
 type Id = { client: number; clock: number }
 /** A character that is a copy, or was copied: its place in the lists of `Copies`. */
 type Char = number
@@ -71,6 +78,8 @@ export class Copies {
   /** The copy to keep. Only right at the root. */
   #best: Char[] = []
   #read = new Set<string>()
+  /** Characters in the entries read. */
+  #copied = 0
   #text: Y.Text
   #doc: Y.Doc
   #map: Y.Map<unknown> // [length, client, clock]
@@ -132,6 +141,9 @@ export class Copies {
       // Rows can arrive before the ones they build on. Then it is read when those are there.
       if (Y.getState(store, client) < clock + length || Y.getState(store, from.client) < from.clock + length) continue
       this.#read.add(key)
+      // The server lets no row past this. If one is stored anyway, the description still has to open.
+      if (this.#copied + length > MOST_COPIES) continue
+      this.#copied += length
       news.push(copy)
     }
     if (!news.length) return []

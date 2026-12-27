@@ -71,14 +71,22 @@ function joined(pieces: Piece[]): Piece[] {
 /** All text ever typed that the rows still have, deleted or not. */
 export const everTyped = (rows: string[]): string[] => joined(read(rows).typed).map(({ text }) => text)
 
+/** How much of a line to give before the start of lost text, and from there on. */
+const BEFORE = 500
+const BEHIND = 1500
+/** Pieces of a line to look at in each direction. Rows can have very many that say nothing. */
+const MOST_PIECES = 1000
+/** Characters in all the lines together. Without it a small row with many lost pieces gives many times its size. */
+const MOST_LINES = 1_000_000
+
 export type LostText = { text: string; line: string | null; client: number }
 
 /**
  * Text that is not in the document although nobody deleted it, with the line it was typed in as far as the
- * rows still have it. When an app replaces a line by a copy, its row names what it deleted, so text it had
- * not seen yet disappears without being named. Look before the rows are compacted for devices: that row no
- * longer shows the difference. Text that waits for a missing row, and copies dropped after several undos,
- * are not lost.
+ * rows still have it. Of a long line only what is around the text, and no line once there are very many.
+ * When an app replaces a line by a copy, its row names what it deleted, so text it had not seen yet
+ * disappears without being named. Look before the rows are compacted for devices: that row no longer shows
+ * the difference. Text that waits for a missing row, and copies dropped after several undos, are not lost.
  */
 export function lostText(rows: string[]): LostText[] {
   const { typed, deleted } = read(rows)
@@ -107,9 +115,12 @@ export function lostText(rows: string[]): LostText[] {
       at = next
     }
   }
+  let room = MOST_LINES
   return joined(gone).map(({ text, client, clock }) => {
     const item = itemAt(client, clock)
-    return { text, client, line: item instanceof Y.Item ? lineAround(item) : null }
+    const line = item instanceof Y.Item && room > 0 ? lineAround(item, clock - item.id.clock) : null
+    room -= line?.length ?? 0
+    return { text, client, line }
   })
 }
 
@@ -124,15 +135,24 @@ function firstBehind(ranges: { clock: number; len: number }[], clock: number): n
   return low
 }
 
-/** The text of the line an item is in, with what was deleted from it. */
-function lineAround(item: Y.Item): string | null {
+/** The line around a character of an item, with what was deleted from it. "…" stands where it is cut. */
+function lineAround(item: Y.Item, offset: number): string | null {
+  if (item.parentSub !== null) return null // the value of a key, in no line
   const isEnd = ({ content }: Y.Item) => content instanceof Y.ContentEmbed && isLineEnd(content.embed)
-  let first = item
-  while (first.left && !isEnd(first.left)) first = first.left
-  let line = ''
-  for (let i: Y.Item | null = first; i && !isEnd(i); i = i.right)
-    line += says(i.content) ?? ''
-  return line || null
+  const here = says(item.content) ?? ''
+
+  let before = here.slice(0, offset)
+  let i = item.left
+  for (let n = 0; i && !isEnd(i) && n < MOST_PIECES && before.length <= BEFORE; n++, i = i.left)
+    before = (says(i.content) ?? '') + before
+  if (before.length > BEFORE || (i && !isEnd(i))) before = '…' + before.slice(-BEFORE).replace(/^[\uDC00-\uDFFF]/, '')
+
+  let behind = here.slice(offset)
+  i = item.right
+  for (let n = 0; i && !isEnd(i) && n < MOST_PIECES && behind.length <= BEHIND; n++, i = i.right)
+    behind += says(i.content) ?? ''
+  if (behind.length > BEHIND || (i && !isEnd(i))) behind = behind.slice(0, BEHIND).replace(/[\uD800-\uDBFF]$/, '') + '…'
+  return before + behind || null
 }
 
 /** A whole document as one row, such as that of `asSeen`. */

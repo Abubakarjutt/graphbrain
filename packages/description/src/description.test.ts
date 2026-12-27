@@ -1,3 +1,4 @@
+import * as encoding from 'lib0/encoding'
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import {
@@ -208,6 +209,152 @@ describe('history', () => {
     const { start, copy, typed } = replaced()
     expect(lostText([start, copy, typed])).toMatchObject([{ text: ' zulu', line: 'golf hotel zulu' }])
     expect(lostText([historyRow([start, copy]), typed])).toMatchObject([{ text: ' zulu' }])
+  })
+  it('finds the same as looking at every character by itself', () => {
+    /** The plain way: too slow for the server, but easy to check. */
+    const slowly = (rows: string[]) => {
+      const doc = new Y.Doc({ gc: false })
+      Y.applyUpdate(doc, Y.mergeUpdates(rows.map(decodeRow)))
+      const updates = rows.map((row) => Y.decodeUpdate(decodeRow(row)))
+      const deleted = new Set<string>()
+      for (const { ds } of updates)
+        for (const [client, ranges] of ds.clients)
+          for (const { clock, len } of ranges) for (let i = 0; i < len; i++) deleted.add(`${client}:${clock + i}`)
+      const lost = new Map<string, string>()
+      for (const { id, ...struct } of updates.flatMap(({ structs }) => structs)) {
+        if (!('content' in struct) || !(struct.content instanceof Y.ContentString)) continue
+        for (let i = 0; i < struct.length; i++) {
+          const clock = id.clock + i
+          if (deleted.has(`${id.client}:${clock}`) || clock >= Y.getState(doc.store, id.client)) continue
+          const structs = doc.store.clients.get(id.client)!
+          if (structs[Y.findIndexSS(structs, clock)]!.deleted) lost.set(`${id.client}:${clock}`, struct.content.str[i]!)
+        }
+      }
+      return [...lost.values()].sort().join('')
+    }
+    /** What each text of its own ever said, none of them long enough to be cut. */
+    const linesIn = (rows: string[]) => {
+      const doc = new Y.Doc({ gc: false })
+      Y.applyUpdate(doc, Y.mergeUpdates(rows.map(decodeRow)))
+      const items = [...doc.store.clients.values()].flat().filter((item) => item instanceof Y.Item)
+      return items
+        .filter(({ left, content }) => !left && content instanceof Y.ContentString)
+        .map((first) => {
+          let line = ''
+          for (let i: Y.Item | null = first; i; i = i.right) line += i.content instanceof Y.ContentString ? i.content.str : ''
+          return line
+        })
+    }
+    let found = 0
+    for (let seed = 1; seed <= 400; seed++) {
+      let n = seed * 7919
+      const roll = (below: number) => ((n = (n * 1103515245 + 12345) & 0x7fffffff) >> 8) % below
+      const rows: string[] = []
+      // Lines as texts of their own, replaced by a copy when somebody changes their kind.
+      const three = [1, 2, 3].map((clientID) => {
+        const doc = new Y.Doc()
+        doc.clientID = clientID
+        doc.on('update', (update: Uint8Array, origin: unknown) => {
+          if (origin !== 'row') rows.push(encodeRow(update))
+        })
+        return doc
+      })
+      three[0]!.getArray('older').insert(0, [new Y.Text('golf'), new Y.Text('hotel')])
+      for (let step = 0; step < 24; step++) {
+        const doc = three[roll(3)]!
+        const lines = doc.getArray<Y.Text>('older')
+        const kind = roll(5)
+        if (kind === 0 || !lines.length) for (const row of [...rows]) Y.applyUpdate(doc, decodeRow(row), 'row')
+        else {
+          const at = roll(lines.length)
+          const line = lines.get(at)
+          const text = line.toString()
+          if (kind === 1)
+            doc.transact(() => {
+              lines.delete(at, 1)
+              lines.insert(at, [new Y.Text(text)])
+            })
+          else if (kind === 2 && text) line.delete(roll(text.length), 1 + roll(2))
+          else line.insert(roll(text.length + 1), 'uvwxyz'.slice(roll(5)))
+        }
+      }
+      if (seed % 3 === 0) rows.splice(1 + roll(rows.length - 1), 1)
+      const lost = lostText(rows)
+      const letters = lost.flatMap(({ text }) => [...text])
+      expect(letters.sort().join(''), `seed ${seed}`).toBe(slowly(rows))
+      const lines = linesIn(rows)
+      for (const { text, line } of lost) {
+        expect(line, `seed ${seed}`).toContain(text[0])
+        expect(lines, `seed ${seed}`).toContain(line)
+      }
+      if (lost.length) found++
+    }
+    expect(found).toBeGreaterThan(200)
+  })
+  it('gives only the surroundings of lost text in a long line', () => {
+    const { copy, start } = replaced()
+    const own = new Y.Doc()
+    Y.applyUpdate(own, decodeRow(start))
+    const before = Y.encodeStateVector(own)
+    own.getArray<Y.Text>('older').get(0).insert(10, `${'a'.repeat(5000)} zulu ${'b'.repeat(5000)}`)
+    const [lost] = lostText([start, copy, encodeRow(Y.encodeStateAsUpdate(own, before))])
+    expect(lost!.text).toHaveLength(10_006)
+    expect(lost!.line!.length).toBeLessThan(2100)
+    expect(lost!.line).toMatch(/^golf hotela+…$/)
+  })
+  it('does not look through a whole line of things that say nothing', () => {
+    const { copy, start } = replaced()
+    const own = new Y.Doc()
+    Y.applyUpdate(own, decodeRow(start))
+    const before = Y.encodeStateVector(own)
+    const line = own.getArray<Y.Text>('older').get(0)
+    own.transact(() => {
+      line.insert(10, ' zulu')
+      for (let i = 0; i < 1500; i++) line.insertEmbed(15, { odd: i })
+      line.insert(line.length, 'far')
+    })
+    const lost = lostText([start, copy, encodeRow(Y.encodeStateAsUpdate(own, before))])
+    expect(lost.map((one) => one.line)).toEqual(['golf hotel zulu…', '…far'])
+  })
+  it('stays small when somebody makes many pieces of lost text in one line', () => {
+    // Letters that overwrite each other as the value of one key, which no honest app writes.
+    const doc = new Y.Doc()
+    const out: string[] = []
+    const letters = (count: number) => {
+      const encoder = encoding.createEncoder()
+      const write = (value: number) => encoding.writeVarUint(encoder, value)
+      ;[1, 2 * count, 9, 0].forEach(write)
+      for (let i = 0; i < count; i++) {
+        encoding.writeUint8(encoder, 4 | 32)
+        write(1)
+        for (const name of ['odd', 'key', 'lost words']) encoding.writeVarString(encoder, name)
+        encoding.writeUint8(encoder, 0)
+        write(1)
+      }
+      write(0)
+      return encodeRow(encoding.toUint8Array(encoder))
+    }
+    out.push(letters(8000))
+    Y.applyUpdate(doc, decodeRow(out[0]!))
+    const lost = lostText(out)
+    expect(lost.length).toBeGreaterThan(7000)
+    expect(lost.every(({ line }) => line === null)).toBe(true)
+
+    // The same in a line: one person replaced it, another had typed all over it.
+    const { start, copy } = replaced()
+    const own = new Y.Doc()
+    Y.applyUpdate(own, decodeRow(start))
+    const before = Y.encodeStateVector(own)
+    const line = own.getArray<Y.Text>('older').get(0)
+    own.transact(() => {
+      for (let i = 0; i < 8000; i++) {
+        line.insert(1, 'uv')
+        own.getArray('odd').push([i]) // so that the next is not typed right after it
+      }
+    })
+    const many = lostText([start, copy, encodeRow(Y.encodeStateAsUpdate(own, before))])
+    expect(many).toHaveLength(8000)
+    expect(many.reduce((sum, { line }) => sum + (line?.length ?? 0), 0)).toBeLessThan(1_010_000)
   })
   it('does not count what somebody deleted, or a copy that several undos left', () => {
     const { rows } = bothUndo()

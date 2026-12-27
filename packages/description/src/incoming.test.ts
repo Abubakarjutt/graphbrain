@@ -42,13 +42,13 @@ type Known = ConstructorParameters<typeof Incoming>[0]
 /** The rows as Ann's, and what she sends next. */
 const after = (...rows: string[]) => new Incoming(rows.map((data): Known[number] => ({ data, author: 'ann' })))
 
-/** An update without text: pieces of nothing by client 7, and what it deletes. */
-function crafted(lengths: number[], deletions: [client: number, clock: number, length: number][] = []) {
+/** An update without text: pieces of nothing by one client, and what it deletes. */
+function crafted(lengths: number[], deletions: [client: number, clock: number, length: number][] = [], client = 7) {
   const out = encoding.createEncoder()
   const write = (n: number) => encoding.writeVarUint(out, n)
   write(lengths.length ? 1 : 0)
   if (lengths.length) {
-    ;[lengths.length, 7, 0].forEach(write)
+    ;[lengths.length, client, 0].forEach(write)
     for (const length of lengths) {
       encoding.writeUint8(out, 0)
       write(length)
@@ -171,6 +171,71 @@ describe('Incoming', () => {
       expect(after(...stored).take(hollow(5, 1, 1, 'xx'), 'bob')).toBe('invalid')
     }
     expect(plainText(loadDescription(rows))).toHaveLength(MOST_COPIES)
+  })
+
+  /** Values under one key of the map of copies, each with the neighbours it claims to have. */
+  type Entry = { client: number; left?: number; right?: number; length: number }
+  function entries(source: number, claimed: number, all: Entry[]) {
+    const key = `${source.toString(36)}.${claimed.toString(36)}`
+    return all.map(({ client, left, right, length }) => {
+      const out = encoding.createEncoder()
+      const write = (n: number) => encoding.writeVarUint(out, n)
+      ;[1, 2, client, 0].forEach(write)
+      encoding.writeUint8(out, 8 | (left ? 128 : 0) | (right ? 64 : 0) | 32)
+      for (const id of [left, right]) if (id) [id, 0].forEach(write)
+      if (!left && !right) {
+        write(1)
+        for (const name of ['copies', key]) encoding.writeVarString(out, name)
+      }
+      write(1)
+      encoding.writeAny(out, [length, source, 0])
+      encoding.writeUint8(out, 4) // and a letter
+      write(1)
+      for (const words of ['lines', 'x']) encoding.writeVarString(out, words)
+      write(0)
+      return encodeRow(encoding.toUint8Array(out))
+    })
+  }
+
+  it('refuses a second value for the same copy, which it could hide and another device show', () => {
+    const [source, claimed] = [1000, 1000]
+    const start = after()
+    expect(start.take(crafted([claimed, claimed], [], source), 'ann')).toBe('fits')
+    const [high, middle, low, top] = [source + 3, source + 2, source + 1, source + 4]
+    const [first, ...others] = entries(source, claimed, [
+      { client: high, length: 1 },
+      { client: middle, left: high, right: high, length: 1 },
+      { client: low, left: high, length: claimed },
+      { client: top, right: high, length: claimed },
+      { client: low, length: 1 },
+    ])
+    for (const other of others) {
+      const incoming = after(crafted([claimed, claimed], [], source))
+      expect(incoming.take(first!, 'ann')).toBe('fits')
+      expect(incoming.take(other, 'ann')).toBe('invalid')
+      expect(after(crafted([claimed, claimed], [], source), first!).take(other, 'ann')).toBe('invalid')
+    }
+    // Two in one row.
+    const ann = device()
+    const twice = ann.edit((text) => {
+      text.insert(0, 'xx')
+      const own = ann.doc.clientID.toString(36)
+      for (let i = 0; i < 2; i++) text.doc!.getMap('copies').set(`${own}.1`, [1, ann.doc.clientID, 0])
+    })
+    expect(after().take(twice, 'ann')).toBe('invalid')
+  })
+
+  it('opens with no more copies than allowed, whatever was stored', () => {
+    const rows = Array.from({ length: 6 }, (_, n) => hollow(1000 + n, 499_990, 499_990))
+    const doc = loadDescription([...rows, device().edit((text) => text.insert(0, 'Hello'))])
+    expect(plainText(doc)).toBe('Hello')
+    const text = 'x'.repeat(400_000)
+    // The sixth is past the limit, so both of its halves stay.
+    const full = Array.from({ length: 6 }, (_, n) => hollow(1000 + n, 200_000, 200_000, text))
+    expect(plainText(loadDescription(full))).toHaveLength(5 * 200_000 + 400_000)
+    // One entry that claims more than there can be does not use up the room of the others.
+    const huge = hollow(900, 5, 2 ** 40, 'x'.repeat(10))
+    expect(plainText(loadDescription([huge, hollow(1000, 5, 5, 'hellohello')]))).toHaveLength(15)
   })
 
   it('leaves a description that opens after many small rows that claim a lot', () => {

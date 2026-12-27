@@ -1,5 +1,5 @@
 import * as Y from 'yjs'
-import { readCopy } from './copies'
+import { MOST_COPIES, readCopy } from './copies'
 import { loadRows, textOf } from './lines'
 import { decodeRow, encodeRow } from './rows'
 
@@ -24,13 +24,6 @@ export function clientsIn(row: string): number[] {
 /** Characters that one row can add or delete. Far more than anybody types between two rows. */
 const MOST = 1_000_000
 
-/**
- * Characters in a description that can be copies left by undo, over all its rows and years. Every one of
- * them takes memory wherever the description is opened. Each has to be sent as text by the row that marks
- * it, so it takes megabytes to get there. Beyond it only an undo that brings text back is refused.
- */
-export const MOST_COPIES = 1_000_000
-
 type Structs = ReturnType<typeof Y.decodeUpdate>['structs']
 
 const total = (lengths: number[]) => lengths.reduce((sum, length) => sum + length, 0)
@@ -44,7 +37,6 @@ export class Incoming {
   #rows = new Set<string>()
   /** Who wrote first under a Yjs client id. Each open description has its own. Null: nobody. */
   #owners: Map<number, string | null>
-  #copies: Map<string, unknown>
   #copied = 0
 
   /**
@@ -62,8 +54,7 @@ export class Incoming {
     this.#doc.store.pendingStructs = null
     this.#doc.store.pendingDs = null
     // Nor do entries that make no sense, which loading skips.
-    this.#copies = new Map(this.#doc.getMap('copies').entries())
-    for (const [key, value] of this.#copies) this.#copied += readCopy(key, value)?.length ?? 0
+    for (const [key, value] of this.#doc.getMap('copies').entries()) this.#copied += readCopy(key, value)?.length ?? 0
   }
 
   /** Adds the row. After `misses` or `invalid` this can no longer be used. */
@@ -132,15 +123,22 @@ export class Incoming {
     })
   }
 
-  /** Whether the entries that a row adds to the map of copies make sense. */
+  /**
+   * Whether the entries that a row adds to the map of copies make sense. It looks at what the row sends,
+   * not at what the map shows: with invented neighbours an entry can be hidden here, and not where the
+   * rows are loaded together. So a key is written once and never again, as an honest app does.
+   */
   #newCopies(structs: Structs): Fit {
     const { store } = this.#doc
+    const map = this.#doc.getMap('copies')
     let length = 0
-    for (const [key, value] of this.#doc.getMap('copies').entries()) {
-      if (this.#copies.has(key) && this.#copies.get(key) === value) continue
-      this.#copies.set(key, value)
-      const copy = readCopy(key, value)
-      if (!copy) return 'invalid'
+    for (const struct of structs) {
+      if (!('content' in struct)) continue
+      const items = store.clients.get(struct.id.client)!
+      const item = items[Y.findIndexSS(items, struct.id.clock)]!
+      if (!(item instanceof Y.Item) || item.parent !== map) continue
+      const copy = readCopy(item.parentSub ?? '', struct.content.getContent().at(-1))
+      if (!copy || item.left || item.right) return 'invalid'
       length += copy.length
       for (const { client, clock } of [copy, copy.from]) {
         if (Y.getState(store, client) < clock + copy.length) return 'misses'
