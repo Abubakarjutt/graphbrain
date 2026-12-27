@@ -12,6 +12,6 @@ export {
   type LineAttributes,
   type LineKind,
 } from './lines'
-export { Incoming, type Fit } from './incoming'
+export { Incoming, type Fit, type StoredRow } from './incoming'
 export { isLineEnd, isMention, mentionsIn, mentionsOf, mentionText, type LineEnd, type Mention } from './objects'
 export { decodeRow, encodeRow } from './rows'

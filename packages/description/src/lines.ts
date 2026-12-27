@@ -39,12 +39,33 @@ export function loadDescription(rows: string[], { keepDeleted = false } = {}): Y
   new Copies(textOf(doc)).settle('load')
   return doc
 }
-/** The same, with the surplus copies still in it. */
+/**
+ * The same, with the surplus copies still in it. A stored row that Yjs cannot read, alone or behind the
+ * others, is left out: one bad row must not close the description to everybody.
+ */
 export function loadRows(rows: string[], keepDeleted: boolean): Y.Doc {
-  const doc = new Y.Doc({ gc: !keepDeleted })
-  keepFormatting(textOf(doc))
-  if (rows.length) Y.applyUpdate(doc, Y.mergeUpdates(rows.map(decodeRow)))
-  return doc
+  const load = (some: string[]) => {
+    const doc = new Y.Doc({ gc: !keepDeleted })
+    keepFormatting(textOf(doc))
+    if (some.length) Y.applyUpdate(doc, Y.mergeUpdates(some.map(decodeRow)))
+    return doc
+  }
+  /** `good`, and of `more` what can be loaded with it. */
+  const readable = (good: string[], more: string[]): string[] => {
+    try {
+      load([...good, ...more])
+      return [...good, ...more]
+    } catch {
+      if (more.length === 1) return good
+      const half = more.length >> 1
+      return readable(readable(good, more.slice(0, half)), more.slice(half))
+    }
+  }
+  try {
+    return load(rows)
+  } catch {
+    return load(readable([], rows))
+  }
 }
 
 /** The text with its mentions, one line per line. For search, e-mail and the like. */

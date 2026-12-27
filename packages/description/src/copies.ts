@@ -64,12 +64,23 @@ function* allOf(char: Char): Generator<Char> {
   }
 }
 
+/** What an entry of the map says, or null if no honest app wrote it. */
+export function readCopy(key: string, value: unknown): (Id & { length: number; from: Id }) | null {
+  const id = /^([0-9a-z]+)\.([0-9a-z]+)$/.exec(key)
+  if (!id || !Array.isArray(value) || value.length !== 3) return null
+  const [length, fromClient, fromClock] = value as number[]
+  const [client, clock] = [parseInt(id[1]!, 36), parseInt(id[2]!, 36)]
+  const numbers = [client, clock, length, fromClient, fromClock]
+  if (!numbers.every((n) => Number.isSafeInteger(n) && n! >= 0) || !length) return null
+  return { client, clock, length, from: { client: fromClient!, clock: fromClock! } }
+}
+
 export class Copies {
   #chars = new Map<number, Map<number, Char>>()
   #read = new Set<string>()
   #text: Y.Text
   #doc: Y.Doc
-  #map: Y.Map<[length: number, client: number, clock: number]>
+  #map: Y.Map<unknown> // [length, client, clock]
 
   constructor(text: Y.Text) {
     this.#text = keepFormatting(text)
@@ -97,14 +108,15 @@ export class Copies {
     const touched: Char[] = []
     for (const [key, value] of this.#map.entries()) {
       if (this.#read.has(key)) continue
-      const [client, clock] = key.split('.').map((n) => parseInt(n, 36)) as [number, number]
-      const [length, fromClient, fromClock] = value
+      const copy = readCopy(key, value)
+      if (!copy) continue
+      const { client, clock, length, from: source } = copy
       // Rows can arrive before the ones they build on. Then it is read when those are there.
-      if (Y.getState(store, client) < clock + length || Y.getState(store, fromClient) < fromClock + length) continue
+      if (Y.getState(store, client) < clock + length || Y.getState(store, source.client) < source.clock + length) continue
       this.#read.add(key)
       for (let i = 0; i < length; i++) {
         const char = this.#char(client, clock + i)
-        const from = this.#char(fromClient, fromClock + i)
+        const from = this.#char(source.client, source.clock + i)
         let up: Char | null = from
         while (up && up !== char) up = up.from
         if (char.from || up) continue // no honest app writes this

@@ -106,8 +106,8 @@ function requireText(body: string) {
   if (!body.trim()) throw new Rejection('invalid')
 }
 
-/** Of these people the ones who can be mentioned, each once. The others are dropped. */
+/** Of these people the ones who can be mentioned, each once, as many as fit in the column. */
 async function mentionable(ctx: WriteContext, projectId: string, ids: string[]) {
   const people = new Set(await activeOnProject(ctx, projectId))
-  return [...new Set(ids)].filter((id) => people.has(id))
+  return [...new Set(ids)].filter((id) => people.has(id)).slice(0, 1000)
 }

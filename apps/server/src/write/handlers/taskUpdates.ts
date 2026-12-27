@@ -1,4 +1,4 @@
-import { Incoming, mentionsIn } from '@graphbrain/description'
+import { Incoming, mentionsIn, type StoredRow } from '@graphbrain/description'
 import { newlyMentioned } from '@graphbrain/domain'
 import { z } from 'zod'
 import {
@@ -27,7 +27,13 @@ const fields = z.strictObject({
 type Row = z.infer<typeof fields>
 const COLUMNS = Object.keys(fields.shape) as (keyof Row)[]
 
-/** Descriptions are only ever added to. The server merges the rows. */
+/** As many as fit in the column. */
+const MAX_TOLD = 1000
+
+/**
+ * Descriptions are only ever added to. The server merges the rows. People may not write these rows or
+ * who is mentioned by themselves, so the owner does it here, after all checks.
+ */
 export const taskUpdates: Handler = async (ctx, op) => {
   if (op.op !== 'PUT') throw new Rejection('forbidden')
   const values = readFields(op, fields)
@@ -45,13 +51,14 @@ export const taskUpdates: Handler = async (ctx, op) => {
   if (values.author_membership_id !== actor.membershipId) throw new Rejection('forbidden')
   if (!rights.editText) throw new Rejection('forbidden')
 
-  const fit = (await incoming(ctx, values)).take(values.data)
+  const fit = (await incoming(ctx, values)).take(values.data, actor.membershipId)
+  if (fit === 'known') return
   if (fit === 'invalid') throw new Rejection('invalid')
   // Devices send their rows in order and get everybody else's from here, so the one that is
   // missing was refused.
   if (fit === 'misses') throw new Rejection('earlier_refused')
 
-  await ctx.tx`insert into task_updates ${ctx.tx({ id: op.id, ...values })}`
+  await ctx.asOwner(() => ctx.tx`insert into task_updates ${ctx.tx({ id: op.id, ...values })}`)
   await tell(ctx, values, access)
 }
 
@@ -63,9 +70,11 @@ async function incoming(ctx: WriteContext, { org_id, project_id, task_id }: Row)
   if (!descriptions) loaded.set(ctx, (descriptions = new Map()))
   let description = descriptions.get(task_id)
   if (!description) {
-    const rows = await ctx.tx<{ data: string }[]>`select data from task_updates
-      where org_id = ${org_id} and project_id = ${project_id} and task_id = ${task_id}`
-    description = new Incoming(rows.map((row) => row.data))
+    const rows = await ctx.tx<StoredRow[]>`
+      select data, author_membership_id as author from task_updates
+      where org_id = ${org_id} and project_id = ${project_id} and task_id = ${task_id}
+      order by created_at, id`
+    description = new Incoming(rows)
     descriptions.set(task_id, description)
   }
   return description
@@ -80,8 +89,11 @@ async function tell(ctx: WriteContext, { data, task_id: id }: Row, { task, actor
   const people = (await activeOnProject(ctx, task.project_id)).filter((one) => one !== actor.membershipId)
   const [row] = await tx<{ told: string[] }[]>`
     select description_mentions as told from tasks where id = ${id}`
-  const added = newlyMentioned(row!.told, mentioned, people)
+  // Once the list is full nobody else is told. The text is stored all the same.
+  const added = newlyMentioned(row!.told, mentioned, people).slice(0, Math.max(0, MAX_TOLD - row!.told.length))
   if (added.length === 0) return
-  await tx`update tasks set description_mentions = description_mentions || ${tx.json(added)}
-    where id = ${id}`
+  await ctx.asOwner(
+    () => tx`update tasks set description_mentions = description_mentions || ${tx.json(added)}
+      where id = ${id}`,
+  )
 }
