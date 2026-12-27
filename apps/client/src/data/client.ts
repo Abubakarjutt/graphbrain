@@ -24,7 +24,7 @@ import {
   type Recovery,
   type StorageStatus,
 } from './db'
-import { createFiles, type Files } from './files'
+import { createFiles, storeLock, type Files } from './files'
 import { clearForSignOut, countUnsent, signOutMark, type Lost } from './queue'
 import { AccountUnreadableError, Session, type Account, type TokenStore } from './session'
 import { syncStateStore, watchSyncState, type SyncState } from './status'
@@ -136,8 +136,9 @@ export class DataClient {
     this.photos = new Photos({ ...deps.config, ...shared })
   }
 
-  /** Files of tasks, of whoever is signed in. Another object whenever `state` has another `db`. */
+  /** Files of tasks, while `state` is `open`. Another object whenever it has another `db`. */
   get files(): Files | null {
+    if (this.state.get().phase === 'locked') return null
     return this.#account?.files ?? null
   }
 
@@ -298,7 +299,8 @@ export class DataClient {
     for (const file of session.filesToDelete) {
       const userId = file.startsWith(CONTENTS) ? file.slice(CONTENTS.length) : null
       const removed = userId
-        ? this.#deps.blobs(userId).clear().then(() => true)
+        ? // Another tab may be keeping one at this moment.
+          this.#deps.lock(storeLock(userId), () => this.#deps.blobs(userId).clear()).then(() => true)
         : this.#deps.remove(file)
       if (!(await removed.catch(() => false))) left.push(file)
     }

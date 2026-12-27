@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { MAX_FILE_BYTES, type RejectionCode, type WriteOp } from '@graphbrain/domain'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteFiles } from '../src/jobs/deleteFiles'
@@ -102,6 +102,38 @@ const read = async (by: { token: string } | null, path: string) => {
 }
 const recorded = async (path: string) =>
   (await sql`select from files_to_delete where path = ${path}`).length === 1
+
+/** The key S3 clients sign with: the anonymous one of every local `supabase start`, not a secret. */
+const s3Key = (() => {
+  const base64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const claims = { iss: 'supabase-demo', role: 'anon', exp: 1983812996 }
+  const content = `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64(claims)}`
+  const secret = 'super-secret-jwt-token-with-at-least-32-characters-long'
+  return `${content}.${createHmac('sha256', secret).update(content).digest('base64url')}`
+})()
+
+/** As an S3 client signs with a person's token (AWS Signature Version 4). */
+function s3(method: string, path: string, by: { token: string }, body = '') {
+  const url = new URL(`${supabaseUrl}/storage/v1/s3/${path}`)
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+  const hmac = (key: string | Buffer, text: string) => createHmac('sha256', key).update(text).digest()
+  const at = new Date().toISOString().replace(/[-:]|\.\d+/g, '')
+  const headers: Record<string, string> = {
+    ...{ host: url.host, 'x-amz-content-sha256': sha(body), 'x-amz-date': at },
+    'x-amz-security-token': by.token,
+  }
+  const names = Object.keys(headers).join(';')
+  const lines = Object.entries(headers).map(([name, value]) => `${name}:${value}\n`)
+  const asked = [method, url.pathname, '', lines.join(''), names, sha(body)].join('\n')
+  const scope = [at.slice(0, 8), 'local', 's3', 'aws4_request']
+  const key = scope.reduce<string | Buffer>(hmac, `AWS4${s3Key}`)
+  const signature = createHmac('sha256', key)
+    .update(['AWS4-HMAC-SHA256', at, scope.join('/'), sha(asked)].join('\n'))
+    .digest('hex')
+  const credential = `Credential=stub/${scope.join('/')}`
+  const authorization = `AWS4-HMAC-SHA256 ${credential}, SignedHeaders=${names}, Signature=${signature}`
+  return fetch(url, { method, headers: { ...headers, authorization }, ...(body ? { body } : {}) })
+}
 
 describe('adding a file to a task', () => {
   it('stores the row, for guests too', async () => {
@@ -423,6 +455,18 @@ describe('the bucket', () => {
     expect(resumable.status).toBe(403)
     expect(await stored(to!)).toBe(false)
     expect((await upload(member, to!)).status).toBe(200)
+  })
+
+  it('takes, gives and lists nothing by the S3 protocol', async () => {
+    const [there, to] = [await attached(member), await attached(member)].map((id) => pathOf(id))
+    await upload(member, there!)
+    const put = await s3('PUT', `task-files/${to}`, member, 'file')
+    // Refused for the permission, not for how the request is signed.
+    expect(await put.text()).toContain('<Code>AccessDenied</Code>')
+    expect(await stored(to!)).toBe(false)
+    expect((await s3('GET', `task-files/${there}`, member)).ok).toBe(false)
+    const list = await s3('GET', 'task-files', member)
+    expect([list.status, (await list.text()).includes(there!)]).toEqual([200, false])
   })
 
   it('lists nothing, and gives no address that outlives the permission to read', async () => {

@@ -1,6 +1,6 @@
 import type { WriteOp } from '@graphbrain/domain'
 import { useMemo } from 'react'
-import { FILE_WAITS, REJECTION_KEY, UNSENT_KEY } from '../data/queue'
+import { FILE_KEY, FILE_WAITS, REJECTION_KEY, UNSENT_KEY } from '../data/queue'
 import { refusedText } from './refusedText'
 import { useRows } from './rows'
 import { timezoneLabel } from './timezones'
@@ -333,9 +333,9 @@ const REFUSED = `select id, reason_code as code, message as reason, payload, cre
     payload, created_at, 1, ${UNSENT_KEY}
   from unsent_changes where dismissed_at is null
   union all
-  select id, null, error, json_object('ops', json_array(json_object(
-      'op', 'PUT', 'table', 'attachments', 'id', id, 'data', json_object('name', name)))), created_at, 1, id
-  from pending_files where error is not null and dismissed_at is null
+  select id, 'file', error, json_object('ops', json_array(json_object(
+      'op', 'PUT', 'table', 'attachments', 'id', id, 'data', json_object('name', name)))), created_at, 1, ${FILE_KEY}
+  from pending_files f where error is not null and dismissed_at is null
   order by created_at desc, id`
 const FILES = `select f.id, f.name from pending_files f where ${FILE_WAITS} order by f.created_at, f.id`
 const LINKS = `select id, department_id, null as project_id, membership_id from department_members
@@ -409,7 +409,8 @@ export function useChanges(): Changes {
     for (const row of [...refused].sort((a, b) => Number(isLater(a)) - Number(isLater(b)))) {
       const one = refusals.get(row.tx) ?? { rows: [], ops: [] }
       one.rows.push(row)
-      one.ops.push(...opsIn(row.payload))
+      // The row of the file is refused already, with the server's reason.
+      if (row.code !== 'file' || one.ops.length === 0) one.ops.push(...opsIn(row.payload))
       refusals.set(row.tx, one)
     }
     return { waiting: [...waiting.values()], refusals: [...refusals.values()] }
@@ -459,7 +460,8 @@ export function useChanges(): Changes {
 }
 
 type RefusedRow = { id: string; code: string | null; reason: string; payload: string; onlyHere: number; tx: string }
-const isLater = ({ code, onlyHere }: RefusedRow) => code === 'earlier_refused' && onlyHere === 1
+const isLater = ({ code, onlyHere }: RefusedRow) =>
+  code === 'file' || (code === 'earlier_refused' && onlyHere === 1)
 
 /** The server cuts what is nested too deep, and older versions may have sent something else. */
 function opsIn(payload: string): Op[] {

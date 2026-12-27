@@ -1,7 +1,7 @@
 import type { CommonPowerSyncDatabase } from '@powersync/common'
 import { useSyncExternalStore } from 'react'
 import { createStore, type Store } from './browser'
-import { FILE_WAITS, QUEUED_COUNT, REJECTION_KEY, UNSENT_KEY } from './queue'
+import { FILE_KEY, FILE_WAITS, QUEUED_COUNT, REJECTION_KEY, UNSENT_KEY } from './queue'
 
 export type SyncState =
   | { kind: 'synced' }
@@ -40,8 +40,8 @@ const COUNTS = `select
     + (select count(*) from pending_files f where ${FILE_WAITS}) as pending,
   (select count(distinct k) from (
       select ${REJECTION_KEY} as k from write_rejections where dismissed_at is null
-      union all select ${UNSENT_KEY} from unsent_changes where dismissed_at is null))
-    + (select count(*) from pending_files where error is not null and dismissed_at is null) as refused`
+      union all select ${UNSENT_KEY} from unsent_changes where dismissed_at is null
+      union all select ${FILE_KEY} from pending_files f where error is not null and dismissed_at is null)) as refused`
 
 /** Keeps `store` up to date until stopped. Call `update` when what `ask` answers changes. */
 export function watchSyncState(

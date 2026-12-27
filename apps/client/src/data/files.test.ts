@@ -301,6 +301,133 @@ describe('uploading', () => {
   })
 })
 
+describe('a file that cannot be sent', () => {
+  it('does not hold up the ones after it, when its request always breaks', async () => {
+    const context = await setup()
+    context.server.answer = ({ body }) => (body === 'large' ? 'offline' : null)
+    const large = await added(context, text('large'))
+    const [one, two] = [await added(context, text('one')), await added(context, text('two'))]
+    for (const id of [one, two]) await becomes(context.files, id, 'ready')
+    expect(context.files.state(large)).toBe('pending')
+    // It is still tried, and goes when it can.
+    context.server.answer = null
+    await becomes(context.files, large, 'ready')
+  })
+
+  it('does not hold up the ones after it for all others that break too', async () => {
+    const context = await setup()
+    context.server.answer = () => 'offline'
+    const broken: string[] = []
+    for (const n of [1, 2, 3, 4]) broken.push(await added(context, text(`large ${n}`)))
+    const good = await added(context, text('good'))
+    context.server.answer = ({ body }) => (body === 'good' ? null : 'offline')
+    await becomes(context.files, good, 'ready')
+    for (const id of broken) expect(context.files.state(id)).toBe('pending')
+  })
+
+  it('asks for few of them while there is no connection', async () => {
+    const context = await setup()
+    context.files.stop()
+    for (const n of [1, 2, 3, 4, 5]) await added(context, text(String(n)))
+    context.server.answer = () => 'offline'
+    context.start(60_000)
+    await settle()
+    expect(context.requests).toHaveLength(2)
+  })
+
+  it('fails when its content cannot be read, and the others go', async () => {
+    const context = await setup()
+    context.files.stop()
+    const [bad, good] = [await added(context, text('bad')), await added(context, text('good'))]
+    context.blobs.problems.get = (id) => {
+      if (id === bad) throw new DOMException('Internal error', 'UnknownError')
+    }
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const files = context.start()
+    await becomes(files, good, 'ready')
+    await becomes(files, bad, 'failed')
+    log.mockRestore()
+    const [row] = await context.db.getAll<{ error: string }>('select error from pending_files')
+    expect(row!.error).toBe('It can no longer be read on this device.')
+  })
+
+  it('fails too when only the request finds out that it cannot be read', async () => {
+    const context = await setup()
+    context.files.stop()
+    const id = await added(context)
+    const gone = new Blob(['hello'])
+    gone.slice = () => ({ arrayBuffer: () => Promise.reject(new DOMException('Gone', 'NotReadableError')) }) as Blob
+    context.blobs.content.set(`ann/${id}`, gone)
+    context.server.answer = () => 'offline'
+    await becomes(context.start(), id, 'failed')
+  })
+
+  it('is tried again when reading it failed only once', async () => {
+    const context = await setup()
+    let times = 0
+    context.blobs.problems.get = () => {
+      if ((times += 1) === 1) throw new DOMException('The database is closing', 'InvalidStateError')
+    }
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await becomes(context.files, await added(context), 'ready')
+    log.mockRestore()
+  })
+
+  it('goes again when signing in breaks in a way nobody expected', async () => {
+    const context = await setup()
+    context.session.accessToken.mockRejectedValueOnce(new Error('the keychain is busy'))
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await becomes(context.files, await added(context), 'ready')
+    log.mockRestore()
+  })
+
+  it('is sent anew when the network is back and the request hangs', async () => {
+    const context = await setup()
+    context.server.answer = () => new Promise<never>(() => {})
+    const id = await added(context)
+    await vi.waitFor(() => expect(context.requests).toHaveLength(1))
+    context.server.answer = null
+    context.files.networkChanged()
+    await becomes(context.files, id, 'ready')
+    expect(context.requests).toHaveLength(2)
+    expect(context.waits).toEqual([])
+  })
+
+  it('does not break one on its way when another is tried again', async () => {
+    const context = await setup()
+    context.server.answer = () => POLICY
+    const refused = await added(context, text('refused'))
+    await becomes(context.files, refused, 'failed')
+    context.server.answer = () => new Promise<never>(() => {})
+    await added(context, text('slow'))
+    await vi.waitFor(() => expect(context.requests).toHaveLength(2))
+    await context.files.retry(refused)
+    await settle()
+    expect(context.requests).toHaveLength(2)
+  })
+})
+
+describe('with somebody else signed in', () => {
+  it('neither sends nor asks for anything', async () => {
+    const context = await setup()
+    context.session.account = { userId: 'bob' }
+    const id = await added(context)
+    await settle()
+    const theirs = { id: 'b', path: 'org/project/task/b', size: 6, mime_type: '' }
+    await expect(context.files.open(theirs)).rejects.toThrow(SignInNeededError)
+    expect(context.requests).toEqual([])
+    expect(context.files.state(id)).toBe('pending')
+  })
+
+  it('sends nothing after it stopped while reading the content', async () => {
+    const context = await setup()
+    context.blobs.problems.get = () => context.files.stop()
+    await added(context)
+    await settle()
+    expect(context.requests).toEqual([])
+  })
+})
+
 describe('retry and discard', () => {
   it('sends it again, with its row when the server had refused that', async () => {
     const context = await setup()

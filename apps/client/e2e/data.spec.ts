@@ -97,7 +97,8 @@ test('works offline with an expired token, and uploads once back online', async 
   const ann = await createAdmin('Acme')
   const page = await open()
   await signIn(page, ann)
-  expect(await page.evaluate(() => window.app.query('select name from orgs'))).toEqual([
+  // The first sync can be from just before the test made the company.
+  await expect.poll(() => page.evaluate(() => window.app.query('select name from orgs'))).toEqual([
     { name: 'Acme' },
   ])
 

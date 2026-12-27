@@ -66,6 +66,16 @@ export const QUEUED_COUNT = `(select count(distinct case when data ->> 'type' = 
 export const REJECTION_KEY = 'coalesce(client_tx_id, id)'
 export const UNSENT_KEY = "case reason when 'earlier_refused' then payload ->> 'clientTxId' else id end"
 
+/**
+ * For rows `f` of pending_files that failed. When the server refused the row of a file, its
+ * content fails too: one thing for people, so it has the key of that refusal.
+ */
+export const FILE_KEY = `coalesce((select ${REJECTION_KEY} from write_rejections r
+  where r.dismissed_at is null and exists (
+    select 1 from json_each(case when json_valid(r.payload) then r.payload else '{}' end, '$.ops') o
+    where case o.type when 'object' then o.value ->> 'table' = 'attachments' and o.value ->> 'id' = f.id end)
+  limit 1), f.id)`
+
 /** How many saved changes wait to be uploaded. */
 export async function pendingChanges(db: Pick<Transaction, 'get'>): Promise<number> {
   const { n } = await db.get<{ n: number }>(`select ${QUEUED_COUNT} as n`)

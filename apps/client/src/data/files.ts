@@ -48,6 +48,11 @@ export type Files = {
 }
 
 const BUCKET = 'task-files'
+const NETWORK_CHANGED = 'network changed'
+
+/** Held while contents and the rows about them change. */
+export const storeLock = (userId: string) => `files-${userId}`
+
 /** A large file on a slow line. */
 const TIMEOUT_MS = 30 * 60_000
 const FIRST_WAIT_MS = 2_000
@@ -76,7 +81,7 @@ export function createFiles(deps: FilesDeps): Files {
   let timer: ReturnType<typeof setTimeout> | undefined
 
   /** Changes to the store and to what it is for go together, also between tabs. */
-  const withStore = <T>(fn: () => Promise<T>) => lock(`files-${userId}`, fn)
+  const withStore = <T>(fn: () => Promise<T>) => lock(storeLock(userId), fn)
 
   async function refresh() {
     const turn = (latest += 1)
@@ -139,17 +144,29 @@ export function createFiles(deps: FilesDeps): Files {
     db.getAll<PendingFile>(`select ${['id', ...ROW].join(', ')} from pending_files f
       where ${FILE_WAITS} order by created_at, id`)
 
+  /** How often each file could not be sent since the app started. */
+  const tries = new Map<string, number>()
+
   async function sendAll() {
     let later = false
-    for (const file of await waiting()) {
+    let unreachable = 0
+    // Those that did not go last time come last, so that none holds up the others.
+    const files = (await waiting()).sort((a, b) => (tries.get(a.id) ?? 0) - (tries.get(b.id) ?? 0))
+    for (const file of files) {
       if (stopped) return
       const result = await send(file)
-      if (result === 'signed_out') return // `session` tells when they are back
-      if (result === 'later') later = true
-      if (result === 'unreachable') {
+      // `session` tells when they are back. `again`: from the start, with `upload`.
+      if (result === 'signed_out' || result === 'again') return
+      if (result === 'done') {
+        tries.delete(file.id)
+        failures = 0
+      } else {
+        tries.set(file.id, (tries.get(file.id) ?? 0) + 1)
         later = true
-        break
       }
+      unreachable = result === 'unreachable' ? unreachable + 1 : 0
+      // One can be too large for the line. After two there is no connection.
+      if (unreachable === 2) break
     }
     if (stopped) return
     if (!later) {
@@ -163,16 +180,15 @@ export function createFiles(deps: FilesDeps): Files {
     failures += 1
   }
 
-  async function send(file: PendingFile): Promise<'done' | 'later' | 'unreachable' | 'signed_out'> {
+  type Sent = 'done' | 'later' | 'unreachable' | 'signed_out' | 'again'
+  async function send(file: PendingFile): Promise<Sent> {
     const { id } = file
-    const blob = await blobs.get(id)
-    if (!blob) {
-      await fail(id, 'It is no longer on this device.')
-      return 'done'
-    }
     const abort = new AbortController()
-    uploading = { id, abort }
     try {
+      const blob = await readable(id)
+      if (!blob) return 'done'
+      if (stopped) return 'signed_out'
+      uploading = { id, abort }
       const answer = await request('POST', `${BUCKET}/${file.path}`, abort.signal, blob, file.mime_type)
       // A Wi-Fi login page also answers 200. 409: the last answer did not arrive, and the file did.
       if (answer.code === 409 || (answer.code === 200 && answer.body?.Key)) {
@@ -184,12 +200,33 @@ export function createFiles(deps: FilesDeps): Files {
       await fail(id, REFUSALS[code] ?? 'The server did not accept it.')
       return 'done'
     } catch (error) {
-      if (abort.signal.aborted) return 'done'
-      if (error instanceof SignInNeededError) return 'signed_out'
+      if (abort.signal.aborted) return abort.signal.reason === NETWORK_CHANGED ? 'again' : 'done'
+      if (stopped || error instanceof SignInNeededError) return 'signed_out'
       if (isUnreachable(error)) return 'unreachable'
-      throw error
+      console.error('A file could not be uploaded:', error)
+      return 'later'
     } finally {
       uploading = null
+    }
+  }
+
+  /** The content to send. Null when there is none, and the file has failed. */
+  async function readable(id: string): Promise<Blob | null> {
+    try {
+      const blob = await blobs.get(id)
+      if (!blob) {
+        await fail(id, 'It is no longer on this device.')
+        return null
+      }
+      // It can be listed and its data be gone. A request would only say that it broke.
+      await blob.slice(0, 1).arrayBuffer()
+      return blob
+    } catch (error) {
+      // The browser may only have closed the store for a moment.
+      if (stopped || !tries.has(id)) throw error
+      console.error('A file could not be read:', error)
+      await fail(id, 'It can no longer be read on this device.')
+      return null
     }
   }
 
@@ -199,6 +236,8 @@ export function createFiles(deps: FilesDeps): Files {
   async function request(method: 'GET' | 'POST', path: string, signal: AbortSignal | null, body?: Blob, type?: string) {
     const { supabaseUrl, publishableKey, fetch: ask = (...args) => fetch(...args) } = deps
     const timeout = AbortSignal.timeout(TIMEOUT_MS)
+    // `asSignedIn` is for whoever is signed in, and that can be somebody else by now.
+    if (session.account?.userId !== userId) throw new SignInNeededError()
     const res = await asSignedIn(session, async (token) => {
       const res = await reached(
         ask(`${supabaseUrl}/storage/v1/object/${path}`, {
@@ -303,7 +342,7 @@ export function createFiles(deps: FilesDeps): Files {
       await blobs.delete([id]).catch(() => {})
     })
     await refresh()
-    networkChanged()
+    hurry()
   }
 
   async function discard(id: string) {
@@ -354,6 +393,13 @@ export function createFiles(deps: FilesDeps): Files {
   // Starting and stopping ------------------------------------------------------------
 
   function networkChanged() {
+    // A request from before can hang until its timeout.
+    uploading?.abort.abort(NETWORK_CHANGED)
+    hurry()
+  }
+
+  /** Without the rest of the waiting time. */
+  function hurry() {
     clearTimeout(timer)
     timer = undefined
     failures = 0

@@ -247,6 +247,25 @@ describe('files of tasks', () => {
     expect(await db().getAll('select id from pending_files where dismissed_at is null')).toHaveLength(2)
   })
 
+  it('shows a file once when its row was refused too, and dismisses both', async () => {
+    const put = { op: 'PUT', table: 'attachments', id: 'f1', data: { name: 'plan.pdf' } }
+    const { user, client, db } = await open('/unsynced', [
+      refusal('1', 'This no longer exists.', put),
+      file('f1', 'plan.pdf', 'The task does not take it.'),
+      ['write_rejections', { id: '2', user_id: 'ann', message: 'No.', created_at: '2026-12-02', payload: 'cut off' }],
+    ])
+    await waitFor(() => expect(client.syncState.get()).toEqual({ kind: 'attention', count: 2 }))
+    await screen.findByText('plan.pdf')
+    const [item, ...more] = screen.getAllByRole('listitem').filter((one) => one.textContent!.includes('plan.pdf'))
+    expect(more).toEqual([])
+    expect(item!.textContent!.split('File not attached')).toHaveLength(2)
+    expect(item!.textContent).toContain('This no longer exists.')
+    await user.click(within(item!).getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(screen.queryByText('plan.pdf')).toBeNull())
+    expect(await db().getAll('select id from pending_files where dismissed_at is null')).toEqual([])
+    await waitFor(() => expect(client.syncState.get()).toEqual({ kind: 'attention', count: 1 }))
+  })
+
   it('names a file whose row waits, once, and one that is removed', async () => {
     const { db } = await open('/unsynced', [
       ['attachments', { id: 'f3', name: 'old.txt' }],

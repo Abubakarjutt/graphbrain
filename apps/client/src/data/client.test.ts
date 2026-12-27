@@ -259,6 +259,28 @@ describe('signOut', () => {
       expect([...blobs.content.keys()]).toContain('ann/new')
     })
 
+    it('waits for one that another tab is keeping at this moment', async () => {
+      const { client, blobs, lock } = await withFile()
+      let release = () => {}
+      const held = lock('files-ann', () => new Promise<void>((resolve) => (release = resolve)))
+      const out = client.signOut({ discardPending: true })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      await blobs.of('ann').put('late', new Blob(['z']))
+      release()
+      await held
+      await out
+      expect([...blobs.content.keys()]).toEqual(['bob/theirs'])
+    })
+
+    it('hands out none while the data is locked', async () => {
+      const { client, clock, backend } = await withFile()
+      backend.refresh = () => 'offline'
+      clock.now += 14 * 24 * 60 * 60 * 1000 + 1
+      await client.check()
+      expect(client.state.get().phase).toBe('locked')
+      expect(client.files).toBeNull()
+    })
+
     it('also when nobody can read whose they are', async () => {
       const { client, session, blobs, storage } = await withFile()
       storage.setItem('graphbrain.account', '{')
