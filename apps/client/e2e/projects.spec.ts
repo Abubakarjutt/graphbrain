@@ -46,6 +46,10 @@ const column = async (device: Device, status: string) =>
   (await query(device, `select title from tasks where status_id = '${status}' and deleted_at is null order by position, id`)).map(
     ({ title }) => title,
   )
+/** Not with Home, which does not move the cursor in WebKit on a Mac. */
+const toStart = async (page: Page) => {
+  for (const _ of (await editor(page).textContent())!) await page.keyboard.press('ArrowLeft')
+}
 const show = ({ page, person, me }: Device, taskId: string) =>
   page.evaluate(([org, id, mine]) => window.app.showDescription(org, id, mine), [person.orgId, taskId, me] as const)
 const unplug = async (...devices: Device[]) => {
@@ -94,7 +98,7 @@ test('text typed offline is kept when the task went to somebody else, and nobody
   await bob.page.keyboard.type(' and mine')
   await expect.poll(async () => (await query(bob, 'select id from ps_crud')).length).toBeGreaterThan(0)
   const queued = (await query(bob, 'select id from ps_crud')).length
-  await bob.page.keyboard.press('Home')
+  await toStart(bob.page)
   await bob.page.keyboard.press('Delete') // a row that the server would take by itself
   await bob.page.keyboard.type('later ')
   await expect.poll(async () => (await query(bob, 'select id from ps_crud')).length).toBeGreaterThan(queued)
@@ -160,7 +164,7 @@ test('two devices that move the same cards and write in one description offline 
   await move(ann, c, a, b)
   await move(bob, d, a, b)
   await editor(ann.page).click()
-  await ann.page.keyboard.press('Home')
+  await toStart(ann.page)
   await ann.page.keyboard.type('Ann ')
   await editor(bob.page).click()
   await bob.page.keyboard.press('End')
