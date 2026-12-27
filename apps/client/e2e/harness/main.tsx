@@ -1,5 +1,8 @@
 import { createRoot } from 'react-dom/client'
+import * as data from '../../src'
 import {
+  openDescription,
+  openProject,
   signOut,
   startDataClient,
   useDataState,
@@ -7,9 +10,12 @@ import {
   writeChanges,
   type Attachment,
   type DataState,
+  type OpenProject,
+  type Outcome,
   type TaskOfFile,
 } from '../../src'
 import type { Config } from '../../src/data/config'
+import { Description, shownDescription } from './Description'
 
 declare global {
   interface Window {
@@ -32,7 +38,33 @@ function files() {
   return client.files
 }
 
+let project: OpenProject | null = null
+
+function actor(orgId: string) {
+  const state = client.state.get()
+  if (state.phase !== 'open') throw new Error(`The database is not open but ${state.phase}.`)
+  return { db: state.db, userId: state.userId, orgId }
+}
+
 const app = {
+  /** One of the changes that the screens can make, by its name. The id of what it is about. */
+  async change(name: string, orgId: string, values: unknown) {
+    const make = (data as unknown as Record<string, (who: unknown, what: unknown) => Promise<Outcome>>)[name]!
+    const outcome = await make(actor(orgId), values)
+    if (!outcome.ok) throw new Error(outcome.message)
+    return outcome.id
+  },
+  openProject(orgId: string, id: string) {
+    project = openProject(actor(orgId), id)
+  },
+  projectState: () => project?.state.get(),
+  closeProject: () => project?.close(),
+  /** Shows the editor. */
+  showDescription(orgId: string, taskId: string, membershipId: string, canEdit = true) {
+    const description = openDescription(actor(orgId), { taskId, membershipId, canEdit })
+    shownDescription.set({ description, canEdit })
+  },
+  hideDescription: () => shownDescription.set(null),
   session: client.session,
   signIn: (email: string, password: string) => client.session.signIn(email, password),
   signOut,
@@ -76,6 +108,7 @@ function Page() {
       <p data-testid="phase">{state.phase}</p>
       <p data-testid="details">{details(state)}</p>
       <p data-testid="sync">{Object.values(sync).join(' ')}</p>
+      <Description />
     </>
   )
 }

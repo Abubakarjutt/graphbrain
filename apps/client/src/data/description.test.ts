@@ -130,6 +130,17 @@ describe('openDescription', () => {
     expect(plainText(loadDescription(await sent()))).toBe('cba')
   })
 
+  it('keeps a new editor bound when an older one closes later', async () => {
+    const one = await open()
+    const first = one.bind({ waiting: false, receive: () => {} })
+    const got: string[] = []
+    one.bind({ waiting: false, receive: (update) => void got.push(encodeRow(update)) })
+    await first()
+    const [line] = rowsOf('Hello')
+    await receive(on.db, [row('r1', line!)])
+    await vi.waitFor(() => expect(got).toEqual([line]))
+  })
+
   it('never writes when the person may only read, and starts again when they may edit', async () => {
     await receive(on.db, [row('r1', rowsOf('Hello')[0]!)])
     const one = await open(false)

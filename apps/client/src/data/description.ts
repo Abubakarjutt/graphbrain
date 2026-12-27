@@ -234,7 +234,7 @@ export function openDescription(
       if (!one) throw new Error('This description is not loaded yet.')
       one.binding = binding
       return () => {
-        one.binding = null
+        if (one.binding === binding) one.binding = null
         return flush(one)
       }
     },
