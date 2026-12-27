@@ -3,6 +3,11 @@ import { z } from 'zod'
 export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const
 export type Priority = (typeof PRIORITIES)[number]
 
+export const prioritySchema = z.enum(PRIORITIES)
+
+/** When a task is due: a day, in no time zone. */
+export const dueDateSchema = z.iso.date({ error: 'Enter a date.' })
+
 export const STATUS_CATEGORIES = ['not_started', 'in_progress', 'finished'] as const
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number]
 

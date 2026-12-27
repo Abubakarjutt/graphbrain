@@ -65,6 +65,23 @@ describe('Connector.upload', () => {
     },
   )
 
+  it.each([
+    { status: 200, body: { applied: false, code: 'forbidden' } },
+    { status: 400, body: {} },
+  ])('does not send text that builds on a refused description row: %o', async (answer) => {
+    const { backend, connector, db } = await setup()
+    const row = (id: string, task: string) =>
+      db.execute('insert into task_updates (id, task_id, data) values (?, ?, ?)', [id, task, id])
+    await row('a1', 'a')
+    await addDepartment(db, 'other')
+    await row('a2', 'a')
+    await row('b1', 'b')
+    backend.answers = [answer]
+    await connector().upload({ database: db })
+    expect(await queued(db)).toEqual(['other', 'b1'])
+    expect(await db.getAll('select id from refused_rows order by id')).toEqual([{ id: 'a1' }, { id: 'a2' }])
+  })
+
   it('keeps the transaction when a 200 did not come from the server, such as a Wi-Fi login page', async () => {
     const { backend, connector, db } = await setup()
     await addDepartment(db, 'a')

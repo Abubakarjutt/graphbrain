@@ -21,6 +21,14 @@ export const titleSchema = z
   .refine(storable, { error: 'This title has a character that cannot be used.' })
   .transform((title) => title || null)
 
+/** Of a task. */
+export const taskTitleSchema = z
+  .string({ error: 'Enter a title.' })
+  .trim()
+  .min(1, { error: 'Enter a title.' })
+  .max(500, { error: 'Use 500 characters or fewer.' })
+  .refine(storable, { error: 'This title has a character that cannot be used.' })
+
 /** UTC or the name of a place, such as Asia/Karachi. Postgres refuses offsets and Etc/Unknown. */
 export const timezoneSchema = z.string().refine(
   (zone) => {

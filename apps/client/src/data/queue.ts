@@ -145,7 +145,7 @@ function clientTxId(db: CommonPowerSyncDatabase, key: string): Promise<string> {
   })
 }
 
-export type UnsentReason = 'invalid' | 'too_large' | 'incomplete'
+export type UnsentReason = 'invalid' | 'too_large' | 'incomplete' | 'earlier_refused'
 
 /**
  * Takes a transaction that can never be uploaded off the queue, so that later ones
@@ -163,6 +163,57 @@ export async function setAside(db: CommonPowerSyncDatabase, upload: Upload, reas
     )
   })
   await upload.complete()
+}
+
+/** Rows of a description that build on refused ones. They are kept as unsent, with the clientTxId of those. */
+export async function keepBuiltOnRefused(tx: Transaction, clientTxId: string, ops: WriteOp[]) {
+  await tx.execute('insert into unsent_changes (id, reason, payload, created_at) values (?, ?, ?, ?)', [
+    crypto.randomUUID(),
+    'earlier_refused' satisfies UnsentReason,
+    JSON.stringify({ clientTxId, ops }),
+    new Date().toISOString(),
+  ])
+}
+
+/**
+ * After the server refused `upload`, and before it leaves the queue. If it had text of a description,
+ * what is queued for that description builds on text that nobody else has. The server would refuse most
+ * of it, but not a row that only deletes, so all of it is set aside. description.ts then starts again
+ * from the server's text. Doing it twice changes nothing.
+ */
+export async function setDescriptionsAside(db: CommonPowerSyncDatabase, { body }: Upload) {
+  const refused = body.ops.filter(({ op, table }) => op === 'PUT' && table === 'task_updates')
+  if (refused.length === 0) return
+  const { clientTxId } = body
+  const mark = async (tx: Transaction, { id, data }: WriteOp) => {
+    if (await tx.getOptional('select id from refused_rows where id = ?', [id])) return
+    await tx.execute('insert into refused_rows (id, task_id, client_tx_id) values (?, ?, ?)', [
+      id,
+      String(data?.task_id),
+      clientTxId,
+    ])
+  }
+  await db.writeTransaction(async (tx) => {
+    if (await signOutMark(tx)) throw new SignedOutError()
+    for (const row of refused) await mark(tx, row)
+    const queued = await tx.getAll<{ id: number; data: string }>(
+      `select id, data from ps_crud where data ->> 'type' = 'task_updates' and data ->> 'op' = 'PUT'
+        and data ->> '$.data.task_id' in (select value from json_each(?))
+        and data ->> 'id' not in (select value from json_each(?)) order by id`,
+      [JSON.stringify(refused.map(({ data }) => data?.task_id)), JSON.stringify(refused.map(({ id }) => id))],
+    )
+    if (queued.length === 0) return
+    const later = queued.map(({ data }): WriteOp => {
+      const { op, id, type, data: values } = JSON.parse(data)
+      return { op, table: type, id, data: values }
+    })
+    for (const row of later) await mark(tx, row)
+    await keepBuiltOnRefused(tx, clientTxId, later)
+    for (const { id } of queued) {
+      await tx.execute('delete from ps_crud where id = ?', [id])
+      await tx.execute('delete from upload_ids where id = ?', [String(id)])
+    }
+  })
 }
 
 type QueuedRow = { id: number; tx_id: number; data: string }

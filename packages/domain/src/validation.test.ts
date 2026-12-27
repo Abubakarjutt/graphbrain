@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currencySchema, nameSchema, timezoneSchema, titleSchema } from './index'
+import { currencySchema, nameSchema, taskTitleSchema, timezoneSchema, titleSchema } from './index'
 
 const message = (value: unknown) => nameSchema.safeParse(value).error?.issues[0]?.message
 
@@ -58,5 +58,20 @@ describe('currencySchema', () => {
   it('takes three capitals, as the database does', () => {
     expect(currencySchema.safeParse('PKR').success).toBe(true)
     for (const code of ['', 'pkr', 'PK', 'PKRS', 'P1R']) expect(currencySchema.safeParse(code).success).toBe(false)
+  })
+})
+
+describe('taskTitleSchema', () => {
+  it('takes what the database takes, without the spaces around it', () => {
+    expect(taskTitleSchema.parse('  Fix login ')).toBe('Fix login')
+    expect(taskTitleSchema.parse('a'.repeat(500))).toHaveLength(500)
+  })
+
+  it.each([
+    ['   ', 'Enter a title.'],
+    ['a'.repeat(501), 'Use 500 characters or fewer.'],
+    ['a\u0000b', 'This title has a character that cannot be used.'],
+  ])('refuses %j', (title, message) => {
+    expect(taskTitleSchema.safeParse(title).error?.issues[0]?.message).toBe(message)
   })
 })

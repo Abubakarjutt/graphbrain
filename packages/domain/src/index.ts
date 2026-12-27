@@ -20,7 +20,9 @@ export {
 } from './projects'
 export {
   DEFAULT_STATUSES,
+  dueDateSchema,
   PRIORITIES,
+  prioritySchema,
   projectKeySchema,
   STATUS_CATEGORIES,
   suggestKey,
@@ -28,7 +30,7 @@ export {
   type StatusCategory,
 } from './tasks'
 export { depthAfterMove, MAX_DEPARTMENT_DEPTH, wouldCreateCycle } from './tree'
-export { currencySchema, nameSchema, timezoneSchema, titleSchema } from './validation'
+export { currencySchema, nameSchema, taskTitleSchema, timezoneSchema, titleSchema } from './validation'
 export {
   CLIENT_SCHEMA,
   MAX_TRANSACTION_OPS,

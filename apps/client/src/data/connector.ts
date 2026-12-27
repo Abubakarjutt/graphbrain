@@ -1,7 +1,7 @@
 import { CLIENT_SCHEMA } from '@graphbrain/domain'
 import type { Authenticator, UploadMutationsOptions } from '@powersync/common'
 import { browserLock, type Lock } from './browser'
-import { nextUpload, setAside, type Upload } from './queue'
+import { nextUpload, setAside, setDescriptionsAside, type UnsentReason, type Upload } from './queue'
 import { SignInNeededError, type Session } from './session'
 
 const FIRST_WAIT_MS = 1_000
@@ -97,11 +97,10 @@ export class Connector implements Authenticator {
         abort?.throwIfAborted()
         const upload = await nextUpload(database)
         if (!upload) return
-        if (upload.tooLarge) return setAside(database, upload, 'too_large')
-        const status = await this.#send(upload, abort)
-        if (status === 400) return setAside(database, upload, 'invalid')
-        if (status === 413) return setAside(database, upload, 'too_large')
-        await upload.complete()
+        const answer = upload.tooLarge ? 'too_large' : await this.#send(upload, abort)
+        if (answer === 'applied') return upload.complete()
+        await setDescriptionsAside(database, upload)
+        await (answer === 'refused' ? upload.complete() : setAside(database, upload, answer))
       })
       this.#failures = 0
       this.#waitMs = 0
@@ -119,7 +118,7 @@ export class Connector implements Authenticator {
     this.#waitMs = 0
   }
 
-  async #send(upload: Upload, abort?: AbortSignal): Promise<200 | 400 | 413> {
+  async #send(upload: Upload, abort?: AbortSignal): Promise<'applied' | 'refused' | UnsentReason> {
     const { session, userId } = this.#deps
     let token = await session.accessToken(userId)
     let res = await this.#post(upload, token, abort)
@@ -135,11 +134,12 @@ export class Connector implements Authenticator {
           throw new TemporaryError('This was not an answer from the server.')
         }
         session.noteContact()
-        return 200
+        return result.applied ? 'applied' : 'refused'
       }
       case 400:
+        return 'invalid'
       case 413:
-        return res.status
+        return 'too_large'
       case 401:
         if (await session.requireSignIn(userId, token)) throw new SignInNeededError()
         throw new TemporaryError('The sign-in changed while this was sent.')

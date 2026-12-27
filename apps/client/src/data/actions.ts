@@ -20,13 +20,18 @@ export type Actor = { db: CommonPowerSyncDatabase; userId: string; orgId: string
 export type Outcome =
   | { ok: true; id: string; changed: boolean }
   /** Nothing was written. `message` is for the person. */
-  | { ok: false; message: string; field?: 'name' | 'parent' }
+  | { ok: false; message: string; field?: Field }
 
-class Refused extends Error {
+export type Field = 'name' | 'parent' | 'key' | 'title'
+export type Written = { id: string; changed: boolean }
+/** Whoever makes the change, as their company knows them. */
+export type Me = { membershipId: string; role: Role; canManageProjects: boolean }
+
+export class Refused extends Error {
   constructor(
     message: string,
     /** Where it is, for a form with more than one field. */
-    readonly field?: 'name' | 'parent',
+    readonly field?: Field,
   ) {
     super(message)
   }
@@ -37,19 +42,28 @@ class Refused extends Error {
  * that most mistakes are told at once. The server has the last word: see write_rejections.
  * Only here, nothing can be edited about somebody who has left.
  */
-async function change(
+const change = (actor: Actor, action: Action, write: (tx: Transaction) => Promise<Written>): Promise<Outcome> =>
+  save(actor, async (tx, me) => {
+    if (!can(me.role, action)) throw new Refused(NOT_ALLOWED)
+    return write(tx)
+  })
+
+export const NOT_ALLOWED = 'You are not allowed to make this change.'
+
+/** The same for what is not decided by the role alone: `write` checks it. */
+export async function save(
   { db, userId, orgId }: Actor,
-  action: Action,
-  write: (tx: Transaction) => Promise<{ id: string; changed: boolean }>,
+  write: (tx: Transaction, me: Me) => Promise<Written>,
 ): Promise<Outcome> {
   try {
     const done = await writeChanges(db, async (tx) => {
-      const me = await tx.getOptional<{ role: Role }>(
-        "select role from memberships where org_id = ? and user_id = ? and status = 'active'",
+      const me = await tx.getOptional<{ id: string; role: Role; manages: number | null }>(
+        `select id, role, can_manage_projects as manages from memberships
+          where org_id = ? and user_id = ? and status = 'active'`,
         [orgId, userId],
       )
-      if (!me || !can(me.role, action)) throw new Refused('You are not allowed to make this change.')
-      return write(tx)
+      if (!me) throw new Refused(NOT_ALLOWED)
+      return write(tx, { membershipId: me.id, role: me.role, canManageProjects: me.manages === 1 })
     })
     return { ok: true, ...done }
   } catch (error) {
@@ -65,14 +79,14 @@ async function change(
 type Schema<T> = {
   safeParse(value: unknown): { success: true; data: T } | { success: false; error: { issues: { message: string }[] } }
 }
-function check<T>(schema: Schema<T>, value: unknown, field?: 'name'): T {
+export function check<T>(schema: Schema<T>, value: unknown, field?: Field): T {
   const result = schema.safeParse(value)
   if (!result.success) throw new Refused(result.error.issues[0]!.message, field)
   return result.data
 }
 
 /** Writes only what is different, so that saving a form does not undo what somebody else changed. */
-async function update(tx: Transaction, table: string, id: string, values: Record<string, string | null>) {
+export async function update(tx: Transaction, table: string, id: string, values: Record<string, string | null>) {
   const before = await tx.get<Record<string, string | null>>(`select * from ${table} where id = ?`, [id])
   const names = Object.keys(values).filter((name) => values[name] !== before[name])
   if (names.length > 0) {
@@ -207,7 +221,7 @@ const placesOf = (tx: Transaction, { departmentId, membershipId }: Place) =>
 
 // People ---------------------------------------------------------------------------
 
-async function activePerson(tx: Transaction, orgId: string, id: string) {
+export async function activePerson(tx: Transaction, orgId: string, id: string) {
   const person = await tx.getOptional<{ status: string }>(
     'select status from memberships where id = ? and org_id = ?',
     [id, orgId],

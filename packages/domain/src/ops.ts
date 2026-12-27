@@ -2,7 +2,7 @@
  * The client sends this as the x-client-schema header, and the server refuses
  * anything below its minimum.
  */
-export const CLIENT_SCHEMA = 1
+export const CLIENT_SCHEMA = 2
 
 export type WriteOp = {
   op: 'PUT' | 'PATCH' | 'DELETE'
