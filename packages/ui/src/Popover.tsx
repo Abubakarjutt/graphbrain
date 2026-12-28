@@ -24,6 +24,8 @@ export type PopoverProps = {
   /** Lines up with the right edge of the button. Default: the left. */
   alignEnd?: boolean
   className?: string
+  /** Where focus goes when it closes by a key or a choice. Default: the button. */
+  returnFocus?: () => void
   children: ReactNode
 }
 
@@ -34,29 +36,38 @@ export function Popover({ open, ...props }: PopoverProps & { open: boolean }) {
   return open ? <OpenPopover {...props} /> : null
 }
 
-function OpenPopover({ anchor, label, onClose, menu, above, alignEnd, className = '', children }: PopoverProps) {
+function OpenPopover({ anchor, label, onClose, menu, above, alignEnd, className = '', returnFocus, children }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null)
   const latestClose = useRef(onClose)
   useLayoutEffect(() => {
     latestClose.current = onClose
   })
   const closeAndReturn = () => {
-    anchor.current?.focus()
+    if (returnFocus) returnFocus()
+    else anchor.current?.focus()
     latestClose.current()
   }
 
   useLayoutEffect(() => {
     const el = ref.current!
-    const at = anchor.current!.getBoundingClientRect()
+    // What was chosen in it can take the button away.
+    const at = anchor.current?.getBoundingClientRect()
+    if (!at) return
     const left = alignEnd ? at.right - el.offsetWidth : at.left
     el.style.left = `${Math.max(8, Math.min(left, innerWidth - el.offsetWidth - 8))}px`
     if (above) el.style.bottom = `${innerHeight - at.top + 5}px`
-    else el.style.top = `${at.bottom + 5}px`
+    else {
+      const height = el.offsetHeight
+      const fits = at.bottom + 5 + height <= innerHeight - 8
+      const top = fits ? at.bottom + 5 : at.top - 5 - height
+      el.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`
+    }
     // Each time: what is chosen in it can move the button, such as by closing a side panel.
   })
   useLayoutEffect(() => {
     const el = ref.current!
-    ;(tabbable(el)[0] ?? el).focus()
+    const chosen = el.querySelector<HTMLElement>('[role=menuitemradio][aria-checked=true]')
+    ;(chosen ?? tabbable(el)[0] ?? el).focus()
     // Only when it opens.
   }, [])
 

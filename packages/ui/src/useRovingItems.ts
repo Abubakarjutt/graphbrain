@@ -42,8 +42,8 @@ class BeforeUpdate extends Component<{ run: () => void }> {
 }
 
 /**
- * A list with one Tab stop, moved by the arrow keys. The items are the container's direct
- * children and carry their id in data-id. `scroller` scrolls them, and takes focus when
+ * A list with one Tab stop, moved by the arrow keys. The items are what takes focus, anywhere
+ * in the container, and carry their id in data-id. `scroller` scrolls them, and takes focus when
  * the last item goes while it has focus. Render `watcher` anywhere in the component.
  */
 export function useRovingItems<E extends HTMLElement>(
@@ -68,7 +68,7 @@ export function useRovingItems<E extends HTMLElement>(
   const current = wanted !== null && ids.includes(wanted) ? wanted : (ids[0] ?? null)
 
   const find = (id: string) =>
-    ([...(container.current?.children ?? [])] as HTMLElement[]).find((el) => el.dataset.id === id)
+    [...(container.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === id)
   const idOf = (el: Element) => el.closest<HTMLElement>('[data-id]')?.dataset.id ?? null
 
   /** Asked for, but not here yet or behind a dialog. Dropped when the person does something. */
@@ -125,6 +125,8 @@ export function useRovingItems<E extends HTMLElement>(
     const id = focused.current
     if (id !== null && !ids.includes(id)) {
       if (document.activeElement === document.body) focusItem()
+    } else if (id !== null && document.activeElement === document.body) {
+      focusItem(id) // it is drawn somewhere else now, such as in another column
     } else if (id !== null && changed && wasInView.current) {
       find(id)?.scrollIntoView({ block: 'nearest' }) // it may have been sorted elsewhere
     }
@@ -142,7 +144,7 @@ export function useRovingItems<E extends HTMLElement>(
   /** True when the key was used. */
   function handleKey(e: KeyboardEvent<E>): boolean {
     const target = e.target as HTMLElement
-    if (target.parentElement !== container.current) return false // a control inside an item
+    if (target.dataset.id === undefined) return false // a control inside an item
     if (e.metaKey || e.ctrlKey || e.altKey || current === null) return false
     const at = ids.indexOf(current)
     if (e.key === 'ArrowDown') moveTo(at + 1)

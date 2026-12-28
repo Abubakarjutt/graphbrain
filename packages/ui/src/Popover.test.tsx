@@ -30,6 +30,36 @@ function Menu() {
   )
 }
 
+/** The button is part of a card, which has the focus. */
+function Choices() {
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  const card = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Button ref={card}>Card</Button>
+      <Button ref={anchor} onClick={() => setOpen(true)}>
+        Priority
+      </Button>
+      <Popover
+        open={open}
+        anchor={anchor}
+        menu
+        label="Priority"
+        returnFocus={() => card.current?.focus()}
+        onClose={() => setOpen(false)}
+      >
+        <MenuItem checked={false} onSelect={() => {}}>
+          Urgent
+        </MenuItem>
+        <MenuItem checked onSelect={() => {}}>
+          High
+        </MenuItem>
+      </Popover>
+    </>
+  )
+}
+
 async function openMenu() {
   picked.mockClear()
   const user = userEvent.setup()
@@ -65,6 +95,20 @@ it('closes when something else is pressed, or its own button again', async () =>
   await user.click(screen.getByRole('button', { name: 'Company' }))
   await user.click(screen.getByRole('button', { name: 'Company' }))
   expect(screen.queryByRole('menu')).toBeNull()
+})
+
+it('starts at the choice that is made', async () => {
+  render(<Choices />)
+  await userEvent.click(screen.getByRole('button', { name: 'Priority' }))
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'High' }))
+})
+
+it('gives focus to another place when asked to', async () => {
+  const user = userEvent.setup()
+  render(<Choices />)
+  await user.click(screen.getByRole('button', { name: 'Priority' }))
+  await user.keyboard('{Escape}')
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Card' }))
 })
 
 it('says why an item cannot be used, and stays open', async () => {
