@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import './app.css'
 import './projects.css'
+import './tasks.css'
 import { AuthPage, Splash } from './components/AuthPage'
 import { DeepLinks } from './components/DeepLinks'
 import { CompanyRoute } from './components/Shell'
@@ -21,6 +22,7 @@ import { Home } from './routes/Home'
 import { LinkCallback } from './routes/LinkCallback'
 import { AuditLog } from './routes/AuditLog'
 import { CompanySettings } from './routes/CompanySettings'
+import { MyTasks } from './routes/MyTasks'
 import { People } from './routes/People'
 import { Project } from './routes/Project'
 import { ProjectBin } from './routes/ProjectBin'
@@ -135,6 +137,7 @@ function SignedIn({ data }: { data: Extract<DataState, { phase: 'open' }> }) {
         <Route index element={<Home />} />
         <Route path="people/:personId?" element={<People />} />
         <Route path="departments/:departmentId?" element={<Departments />} />
+        <Route path="my-tasks" element={<MyTasks />} />
         <Route path="projects" element={<Projects />} />
         <Route path="p/:key" element={<ProjectRoute />}>
           <Route path="settings" element={<ProjectSettings />} />

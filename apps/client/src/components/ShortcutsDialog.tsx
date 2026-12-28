@@ -12,7 +12,10 @@ const shortcuts = (role: Role): [string, string[]][] => [
   ['Move through a list', ['↑', '↓']],
   ['Open what is chosen', ['↩']],
   ['Close or cancel', ['esc']],
-  ['Filter people', ['F']],
+  ['Filter people or tasks', ['F']],
+  ['New task', ['C']],
+  ['Status, priority or assignee of a task', ['S', 'P', 'A']],
+  ['Move a card on the board', isMac() ? ['⌥', '←', '→', '↑', '↓'] : ['Alt', '←', '→', '↑', '↓']],
   ...(can(role, 'people.invite') ? [['Invite people', ['I']] as [string, string[]]] : []),
   ['Edit what is open', ['E']],
   ['Show this list', ['?']],
@@ -46,7 +49,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <span>
           Use single-key shortcuts
           <br />
-          <span className="ui-help">Turn this off if F, I, E or ? trigger things by accident.</span>
+          <span className="ui-help">Turn this off if a letter or ? trigger things by accident.</span>
         </span>
       </label>
     </Dialog>

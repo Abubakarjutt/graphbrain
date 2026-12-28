@@ -120,7 +120,7 @@ describe('the palette', () => {
   it('moves with the arrows and runs commands', async () => {
     const { user, at } = await signedIn()
     await user.keyboard('{Control>}k{/Control}')
-    await user.keyboard('go to{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    await user.keyboard('go to{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
     expect(at.path).toBe('/c/halden-works/departments')
   })
 })

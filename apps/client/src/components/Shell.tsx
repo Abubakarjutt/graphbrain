@@ -25,8 +25,11 @@ import { ThemeToggle } from './ThemeToggle'
 
 type Place = { label: string; icon: IconName; page: string }
 
-/** At the top of the sidebar: what is mine. The Inbox and My tasks go here. */
-const MINE: Place[] = [{ label: 'Home', icon: 'home', page: '' }]
+/** At the top of the sidebar: what is mine. The Inbox goes here. */
+const MINE: Place[] = [
+  { label: 'Home', icon: 'home', page: '' },
+  { label: 'My tasks', icon: 'mine', page: '/my-tasks' },
+]
 const ALL_PROJECTS: Place = { label: 'All projects', icon: 'archive', page: '/projects' }
 /** Below the projects. */
 const companyPlaces = (company: Company): Place[] => [

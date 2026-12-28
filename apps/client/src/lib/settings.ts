@@ -43,3 +43,6 @@ export const useSingleKeys = () =>
 
 /** The company opened last, by id. Cleared at sign-out. */
 export const lastCompany = setting('graphbrain.last-company')
+
+/** 'list', or null for the board. */
+export const taskView = setting('graphbrain.task-view')
