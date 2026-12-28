@@ -302,7 +302,7 @@ describe('a notification', () => {
     const before = await mine(member)
     const read = patch(before.id, { read_at: '2026-12-27T10:00:00Z' }, 'notifications')
     for (const by of [manager, admin, guest]) {
-      expect(await send(by, [read])).toEqual(rejected('not_found'))
+      expect(await send(by, [read])).toEqual(applied) // and nothing happened, see below
     }
     for (const data of [{ emailed_at: null }, { type: 'added' }, { user_id: guest.id }]) {
       expect(await send(member, [patch(before.id, data, 'notifications')])).toEqual(
@@ -319,14 +319,17 @@ describe('a notification', () => {
     expect(await mine(member)).toEqual(before)
   })
 
-  it('cannot be marked once the project is out of sight', async () => {
+  it('that is out of sight does not keep others from being marked', async () => {
     const { id } = await mine(member)
+    const [other] = await sql`insert into notifications (org_id, user_id, project_id, type)
+      select org_id, user_id, ${(await addProject(orgId, manager, [[manager, 'manager'], [member]])).id}, 'added'
+      from notifications where id = ${id} returning id`
     await sql`delete from project_members
       where project_id = ${project.id} and membership_id = ${member.membershipId}`
-    const read = patch(id, { read_at: '2026-12-27T10:00:00Z' }, 'notifications')
-    expect(await send(member, [read])).toEqual(rejected('not_found'))
-    const [row] = await sql`select org_id from write_rejections
-      where user_id = ${member.id} order by created_at desc limit 1`
-    expect(row).toEqual({ org_id: orgId })
+    const all = [id, randomUUID(), other!.id as string]
+    const read = all.map((one) => patch(one, { read_at: '2026-12-27T10:00:00Z' }, 'notifications'))
+    expect(await send(member, read)).toEqual(applied)
+    const marked = await sql`select id from notifications where id = any (${all}::uuid[]) and read_at is not null`
+    expect(marked).toEqual([{ id: other!.id }])
   })
 })

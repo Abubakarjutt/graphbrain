@@ -6,6 +6,7 @@ import type { LineBinding } from '../editor/binding'
 import type { Actor } from './actions'
 import { createStore, type Store } from './browser'
 import { keepBuiltOnRefused, SignedOutError, writeChanges } from './queue'
+import { addOpen } from './unsaved'
 
 /** Characters of a row: 256 KiB as base64. The server takes no more. */
 export const MAX_ROW = 349_528
@@ -13,9 +14,14 @@ const MAX_BYTES = 256 * 1024
 /** Edits that go into one row together. Leaves room for what merging adds. */
 const MERGED_BYTES = 200_000
 const BATCH_MS = 500
+/** An editor is done with a composition 60 ms after it ended, for example because of a click on a button. */
+const SETTLE_MS = 200
 
 const TOO_LARGE =
   'That was too large to save in one go, so it was taken back. Paste or change a smaller part at a time.'
+const TOO_LARGE_AND_MORE =
+  'That was too large to save in one go, so it was taken back, with what was typed after it. Paste or change a smaller part at a time.'
+const NOT_KEPT = 'What was typed last could not be kept, because you could not edit this for a moment. Type it again.'
 const NOT_SAVED = 'The latest text could not be saved on this device yet. Keep this open: it is tried again.'
 
 /** The origin of everything that came from the database. */
@@ -34,7 +40,7 @@ export type DescriptionState = {
 export type OpenDescription = {
   state: Pick<Store<DescriptionState>, 'get' | 'subscribe'>
   /** For `onBinding` of DescriptionEditor, with what that is to call after it closed. */
-  bind: (binding: Pick<LineBinding, 'receive' | 'waiting'>) => () => Promise<void>
+  bind: (binding: Bound) => () => Promise<void>
   /** Saves what was typed, except while something is being composed. */
   flush: () => Promise<void>
   setCanEdit: (canEdit: boolean) => void
@@ -42,15 +48,23 @@ export type OpenDescription = {
   close: () => Promise<void>
 }
 
+type Bound = Pick<LineBinding, 'receive' | 'waiting' | 'text'>
+
 /** One Y.Doc, and the edits in it that are not saved yet. */
 type Page = {
   doc: Y.Doc
   /** Rows that are in it. */
   known: Set<string>
-  binding: Pick<LineBinding, 'receive' | 'waiting'> | null
+  binding: Bound | null
   edits: Uint8Array[]
+  /** Some of them are being written. */
+  saving: boolean
   /** It has something that is not to be sent, so nothing that builds on it may be either. */
   spoilt: boolean
+  /** It was too large: shown, but never saved. */
+  tooLarge: boolean
+  /** Something was typed after `spoilt`, by somebody who may edit. */
+  lost: boolean
   timer?: ReturnType<typeof setTimeout>
 }
 
@@ -66,6 +80,8 @@ export function openDescription(
   const state = createStore<DescriptionState>({ doc: null, problem: null })
   let mayEdit = canEdit
   let page: Page | null = null
+  /** An editor can still have the document before. */
+  const pages = new WeakMap<Y.Doc, Page>()
   let place: { org_id: string; project_id: string } | null = null
   let closed = false
 
@@ -96,9 +112,14 @@ export function openDescription(
     if (closed) return
     // A new Y.Doc has a new client id: on the server each belongs to one person, and goes on without gaps.
     const doc = loadDescription(rows.map(({ data }) => data))
-    const next: Page = { doc, known: new Set(rows.map(({ id }) => id)), binding: null, edits: [], spoilt: false }
+    const next: Page = {
+      ...{ doc, known: new Set(rows.map(({ id }) => id)), binding: null, edits: [], saving: false },
+      ...{ spoilt: false, tooLarge: false, lost: false },
+    }
+    pages.set(doc, next)
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if (origin === ROW) return
+      if (next.spoilt && mayEdit) next.lost = true
       if (!mayEdit) next.spoilt = true
       if (next.spoilt) return
       next.edits.push(update)
@@ -114,7 +135,8 @@ export function openDescription(
   async function refresh() {
     if (closed) return
     if (!page) return load(null)
-    if (await refusedIn(page, db)) return startAgain(page, null)
+    if (page.tooLarge || (page.spoilt && mayEdit)) return startAgain(page)
+    if (await refusedIn(page, db)) return startAgain(page)
     const { known, binding, doc } = page
     const rows = await db.getAll<{ id: string; data: string }>(
       `select id, data from task_updates where task_id = ? and id not in (select id from refused_rows)
@@ -140,12 +162,21 @@ export function openDescription(
       [taskId, JSON.stringify([...known])],
     )
 
-  /** What is typed in the old document is kept first. Its editor closes when `state` has the new one. */
-  async function startAgain(old: Page, problem: string | null) {
+  /**
+   * What is typed in the old document is kept first. Its editor closes when `state` has the new one. Until
+   * then nothing typed is saved, so it is tried until it works.
+   */
+  async function startAgain(old: Page) {
     if (page !== old) return
     if (old.binding?.waiting) return plan(old)
     await save(old)
-    if (page === old) await load(problem)
+    if (page !== old) return
+    try {
+      await load(old.tooLarge ? (old.lost ? TOO_LARGE_AND_MORE : TOO_LARGE) : old.lost ? NOT_KEPT : null)
+    } catch (error) {
+      plan(old)
+      throw error
+    }
   }
 
   // Writing ------------------------------------------------------------------------
@@ -174,6 +205,7 @@ export function openDescription(
         size += fits[count]!.length
         count += 1
       }
+      one.saving = true
       try {
         await write(one, encodeRow(Y.mergeUpdates(fits.slice(0, count))))
       } catch (error) {
@@ -182,12 +214,17 @@ export function openDescription(
         if (page === one) state.set({ doc: one.doc, problem: NOT_SAVED })
         plan(one)
         throw error
+      } finally {
+        one.saving = false
       }
       fits.splice(0, count)
     }
     if (page !== one) return
-    if (tooLarge >= 0) await load(TOO_LARGE)
-    else if (state.get().problem) state.set({ doc: one.doc, problem: null })
+    if (tooLarge >= 0) {
+      one.tooLarge = true
+      one.lost ||= edits.length > tooLarge + 1
+      await startAgain(one)
+    } else if (state.get().problem) state.set({ doc: one.doc, problem: null })
   }
 
   async function write(one: Page, data: string) {
@@ -214,6 +251,16 @@ export function openDescription(
   const flush = async (one = page) => {
     if (one) await inTurn(() => save(one)).catch(failed)
   }
+  const removeOpen = addOpen(db, {
+    async flush() {
+      const until = Date.now() + SETTLE_MS
+      while (page?.edits.length && page.binding?.waiting && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      await flush()
+    },
+    unsaved: () => !!page && (page.saving || page.edits.length > 0),
+  })
 
   const hidden = () => {
     if (document.visibilityState === 'hidden') void flush()
@@ -230,8 +277,8 @@ export function openDescription(
   return {
     state,
     bind(binding) {
-      const one = page
-      if (!one) throw new Error('This description is not loaded yet.')
+      const one = pages.get(binding.text.doc!)
+      if (!one) throw new Error('This editor has the text of another description.')
       one.binding = binding
       return () => {
         if (one.binding === binding) one.binding = null
@@ -243,7 +290,7 @@ export function openDescription(
       if (next === mayEdit) return
       mayEdit = next // what was typed before still goes
       const one = page
-      if (next && one?.spoilt) void inTurn(() => startAgain(one, null)).catch(failed)
+      if (next && one?.spoilt) void inTurn(() => startAgain(one)).catch(failed)
     },
     async close() {
       if (closed) return
@@ -254,6 +301,7 @@ export function openDescription(
       }
       await flush()
       closed = true
+      removeOpen()
     },
   }
 }

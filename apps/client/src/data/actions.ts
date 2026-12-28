@@ -12,6 +12,7 @@ import {
 } from '@graphbrain/domain'
 import type { CommonPowerSyncDatabase, Transaction } from '@powersync/common'
 import { SignedOutError, TooLargeError, writeChanges } from './queue'
+import { saveTyped } from './unsaved'
 
 /** Whoever makes a change, and in which company. */
 export type Actor = { db: CommonPowerSyncDatabase; userId: string; orgId: string }
@@ -55,6 +56,8 @@ export async function save(
   { db, userId, orgId }: Actor,
   write: (tx: Transaction, me: Me) => Promise<Written>,
 ): Promise<Outcome> {
+  // The change may archive the project, or give the task away: then the text could not follow.
+  await saveTyped(db)
   try {
     const done = await writeChanges(db, async (tx) => {
       const me = await tx.getOptional<{ id: string; role: Role; manages: number | null }>(

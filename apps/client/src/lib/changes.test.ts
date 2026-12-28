@@ -68,4 +68,14 @@ describe('reasons', () => {
   ])('%s', (code, op, words) => {
     expect(reasonOf(code, 'Server words', [op])).toMatch(words)
   })
+
+  it('says that the status is gone when the task is still there', () => {
+    const moved = [patch('tasks', 't1', { status_id: 'gone' })]
+    const here = (...ids: string[]) => new Set(ids)
+    expect(reasonOf('not_found', 'x', moved, here('t1'))).toMatch(/status was deleted/)
+    expect(reasonOf('not_found', 'x', moved, here('t1', 'gone'))).toMatch(/It was deleted, or/)
+    expect(reasonOf('not_found', 'x', moved, here())).toMatch(/It was deleted, or/)
+    const made = [put('tasks', 't2', { project_id: 'p1', status_id: 'gone' })]
+    expect(reasonOf('not_found', 'x', made, here('p1'))).toMatch(/status was deleted/)
+  })
 })

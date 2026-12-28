@@ -1,5 +1,6 @@
 import { MAX_TRANSACTION_OPS, type WriteOp, type WriteTransaction } from '@graphbrain/domain'
 import type { CommonPowerSyncDatabase, DBAdapter, Transaction } from '@powersync/common'
+import { saveTyped, unsavedTexts } from './unsaved'
 
 /** The server takes 1 MiB. */
 const MAX_BODY_BYTES = 1024 * 1024
@@ -93,21 +94,23 @@ export async function countUnsent(db: Pick<Transaction, 'get'>): Promise<number>
 }
 
 /**
- * Deletes every row for a sign-out, and makes later writes fail. Counts in the same
- * transaction, so that no other tab can save a change in between: with any unsent
- * change it does nothing, unless `discard`. `pending` is null if they cannot be counted.
+ * Deletes every row for a sign-out, and makes later writes fail. Text that was just typed is saved
+ * before, and counts also if that is not possible yet. Counts in the same transaction, so that no
+ * other tab can save a change in between: with any unsent change it does nothing, unless `discard`. `pending` is null if they cannot be counted.
  * `signIn` is the Account.signIn that ends.
  */
-export function clearForSignOut(
+export async function clearForSignOut(
   db: CommonPowerSyncDatabase,
   discard: boolean,
   signIn: string | null,
 ): Promise<{ cleared: boolean; pending: number | null }> {
+  if (!discard) await saveTyped(db)
   return db.writeTransaction(async (tx) => {
-    const pending = await countUnsent(tx).catch((error: unknown) => {
+    const saved = await countUnsent(tx).catch((error: unknown) => {
       if (discard) return null
       throw error
     })
+    const pending = saved === null ? null : saved + unsavedTexts(db)
     if (pending && !discard) return { cleared: false, pending }
     await tx.execute('select powersync_clear(1)') // 1: also the local-only tables
     await tx.execute("insert into device_state (id, at, sign_in) values ('signed_out', ?, ?)", [
@@ -204,7 +207,6 @@ export async function setDescriptionsAside(db: CommonPowerSyncDatabase, { body }
   if (refused.length === 0) return
   const { clientTxId } = body
   const mark = async (tx: Transaction, { id, data }: WriteOp) => {
-    if (await tx.getOptional('select id from refused_rows where id = ?', [id])) return
     await tx.execute('insert into refused_rows (id, task_id, client_tx_id) values (?, ?, ?)', [
       id,
       String(data?.task_id),
@@ -213,6 +215,8 @@ export async function setDescriptionsAside(db: CommonPowerSyncDatabase, { body }
   }
   await db.writeTransaction(async (tx) => {
     if (await signOutMark(tx)) throw new SignedOutError()
+    // Done before the app closed or failed. What is queued since then builds on the server's text.
+    if (await tx.getOptional('select id from refused_rows where id = ?', [refused[0]!.id])) return
     for (const row of refused) await mark(tx, row)
     const queued = await tx.getAll<{ id: number; data: string }>(
       `select id, data from ps_crud where data ->> 'type' = 'task_updates' and data ->> 'op' = 'PUT'

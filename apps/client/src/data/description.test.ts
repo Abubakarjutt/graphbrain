@@ -1,10 +1,12 @@
 import { decodeRow, deviceRow, encodeRow, loadDescription, plainText, textOf } from '@graphbrain/description'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
-import { onServer, projectDevice, receive, task, type ProjectDevice } from '../../test/projects'
+import { onServer, projectDevice, receive, saved, task, type ProjectDevice } from '../../test/projects'
 import { LineBinding } from '../editor/binding'
 import { MAX_ROW, openDescription, type OpenDescription } from './description'
-import { nextUpload, setDescriptionsAside } from './queue'
+import { archiveProject } from './projects'
+import { clearForSignOut, nextUpload, setDescriptionsAside } from './queue'
+import { binTask, updateTask } from './tasks'
 
 let on: ProjectDevice
 const opened: OpenDescription[] = []
@@ -56,6 +58,10 @@ function edit(one: OpenDescription) {
     },
   }
 }
+/** The binding of an editor in which something is being composed. */
+const waitingFor = (one: OpenDescription) => ({ waiting: true, receive: (_: Uint8Array) => {}, text: textOf(docOf(one)) })
+const insert = (one: OpenDescription, what: string, origin: unknown) =>
+  docOf(one).transact(() => textOf(docOf(one)).insert(0, what), origin)
 const sent = async () => (await on.queue()).flat().map(({ data }) => String(data!.data))
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const refuseNext = async () => {
@@ -123,7 +129,7 @@ describe('openDescription', () => {
     await receive(on.db, [row('r1', first!)])
     const one = await open()
     const got: string[] = []
-    const binding = { waiting: true, receive: (update: Uint8Array) => void got.push(encodeRow(update)) }
+    const binding = { ...waitingFor(one), receive: (update: Uint8Array) => void got.push(encodeRow(update)) }
     one.bind(binding)
     docOf(one).transact(() => textOf(docOf(one)).insert(0, 'ni'), binding)
     await receive(on.db, [row('r2', second!)])
@@ -152,9 +158,9 @@ describe('openDescription', () => {
 
   it('keeps a new editor bound when an older one closes later', async () => {
     const one = await open()
-    const first = one.bind({ waiting: false, receive: () => {} })
+    const first = one.bind({ ...waitingFor(one), waiting: false })
     const got: string[] = []
-    one.bind({ waiting: false, receive: (update) => void got.push(encodeRow(update)) })
+    one.bind({ ...waitingFor(one), waiting: false, receive: (update) => void got.push(encodeRow(update)) })
     await first()
     const [line] = rowsOf('Hello')
     await receive(on.db, [row('r1', line!)])
@@ -201,6 +207,60 @@ describe('openDescription', () => {
     await one.flush()
     expect(one.state.get().problem).toBeNull()
     expect(plainText(loadDescription(await sent()))).toBe('still small ')
+  })
+
+  it('says so when text typed after a too large edit goes with it', async () => {
+    const one = await open()
+    const binding = waitingFor(one)
+    one.bind(binding)
+    insert(one, 'y'.repeat(MAX_ROW), binding)
+    insert(one, 'after ', binding)
+    binding.waiting = false
+    await vi.waitFor(() => expect(one.state.get().problem).toMatch(/too large.*typed after it/), { timeout: 2000 })
+    expect(says(one)).toBe('')
+  })
+
+  it('starts again when the right to edit comes back while something is composed', async () => {
+    const one = await open()
+    const before = docOf(one)
+    const binding = waitingFor(one)
+    one.bind(binding)
+    one.setCanEdit(false)
+    insert(one, 'x', binding)
+    one.setCanEdit(true)
+    insert(one, 'y', binding)
+    await wait(700)
+    expect(docOf(one)).toBe(before)
+    binding.waiting = false
+    await vi.waitFor(() => expect(docOf(one)).not.toBe(before), { timeout: 2000 })
+    expect(one.state.get().problem).toMatch(/could not be kept/)
+    edit(one).type('later')
+    await one.flush()
+    expect(plainText(loadDescription(await sent()))).toBe('later')
+    expect(one.state.get().problem).toBeNull()
+  })
+
+  it.each(['the right to edit came back', 'a too large edit'])('tries again when it cannot be read after %s', async (what) => {
+    const one = await open()
+    const before = docOf(one)
+    const { type } = edit(one)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = vi.spyOn(on.db, 'getAll').mockRejectedValue(new Error('busy'))
+    if (what === 'a too large edit') type('x'.repeat(MAX_ROW))
+    else {
+      one.setCanEdit(false)
+      type('x')
+      one.setCanEdit(true)
+    }
+    await wait(100)
+    expect(docOf(one)).toBe(before)
+    broken.mockRestore()
+    await vi.waitFor(() => expect(docOf(one)).not.toBe(before), { timeout: 2000 })
+    expect(says(one)).toBe('')
+    if (what === 'a too large edit') expect(one.state.get().problem).toMatch(/too large/)
+    edit(one).type('later')
+    await one.flush()
+    expect(plainText(loadDescription(await sent()))).toBe('later')
   })
 
   it('says when the device cannot save, and tries again', async () => {
@@ -287,6 +347,38 @@ describe('after a refused row', () => {
     expect(says(await open())).toBe('')
   })
 
+  it('can be done twice, and leaves alone what was typed since', async () => {
+    const one = await open()
+    const before = docOf(one)
+    edit(one).type('refused')
+    await one.flush()
+    const upload = (await nextUpload(on.db))!
+    await setDescriptionsAside(on.db, upload)
+    await vi.waitFor(() => expect(docOf(one)).not.toBe(before))
+    edit(one).type('good')
+    await one.flush()
+    await setDescriptionsAside(on.db, upload)
+    await upload.complete()
+    expect(plainText(loadDescription(await sent()))).toBe('good')
+    expect(await unsent()).toEqual([])
+  })
+
+  it('an editor of the text before it does not get the rows of the new one', async () => {
+    const one = await open()
+    const old = waitingFor(one)
+    const before = docOf(one)
+    edit(one).type('refused')
+    await one.flush()
+    await refuseNext()
+    await vi.waitFor(() => expect(docOf(one)).not.toBe(before))
+    const got = vi.fn()
+    const closed = one.bind({ ...old, waiting: false, receive: got })
+    await receive(on.db, [row('r1', rowsOf('Hello')[0]!)])
+    await vi.waitFor(() => expect(says(one)).toBe('Hello'))
+    expect(got).not.toHaveBeenCalled()
+    await closed()
+  })
+
   it('an edit made in the same moment is kept too', async () => {
     const one = await open()
     const { type, close } = edit(one)
@@ -300,6 +392,46 @@ describe('after a refused row', () => {
     const [late] = await unsent()
     expect(late!.ops).toHaveLength(1)
     expect(decodeRow(late!.ops[0]!.data.data).length).toBeGreaterThan(0)
+  })
+})
+
+describe('text typed just before something else', () => {
+  it.each([
+    ['the task goes to the bin', () => binTask(on.actor, { id: 't1' })],
+    ['the task goes to somebody else', () => updateTask(on.actor, { id: 't1', assigneeId: 'bob' })],
+    ['the project is archived', () => archiveProject(on.actor, { id: 'p1' })],
+  ])('is sent first: %s', async (_, act) => {
+    on = await projectDevice({ manages: 1, on: 'manager' })
+    await receive(on.db, [task('t1')])
+    const one = await open()
+    edit(one).type('hi')
+    saved(await act())
+    expect((await on.queue()).map(([op]) => op!.table)).toEqual(['task_updates', expect.not.stringMatching('task_updates')])
+  })
+
+  it('is sent first also when the composition has only just ended', async () => {
+    on = await projectDevice({ manages: 1, on: 'manager' })
+    await receive(on.db, [task('t1')])
+    const one = await open()
+    const binding = waitingFor(one)
+    one.bind(binding)
+    insert(one, 'hi', binding)
+    setTimeout(() => (binding.waiting = false), 60)
+    saved(await binTask(on.actor, { id: 't1' }))
+    expect((await on.queue()).map(([op]) => op!.table)).toEqual(['task_updates', 'tasks'])
+  })
+
+  it('counts when somebody signs out, also while it cannot be saved yet', async () => {
+    const one = await open()
+    edit(one).type('typed just now')
+    expect(await clearForSignOut(on.db, false, 's')).toEqual({ cleared: false, pending: 1 })
+    expect(await sent()).toHaveLength(1)
+    await on.uploaded()
+    const binding = waitingFor(one)
+    one.bind(binding)
+    insert(one, 'composing', binding)
+    expect(await clearForSignOut(on.db, false, 's')).toEqual({ cleared: false, pending: 1 })
+    expect(await clearForSignOut(on.db, true, 's')).toMatchObject({ cleared: true })
   })
 })
 

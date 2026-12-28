@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import { DEFAULT_STATUSES, type RejectionCode, type WriteOp } from '@graphbrain/domain'
+import { createHash, randomUUID } from 'node:crypto'
+import { DEFAULT_STATUSES, LINK_NAMESPACE, type RejectionCode, type WriteOp } from '@graphbrain/domain'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addMember, testApp, type Person } from './helpers/app'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
@@ -131,6 +131,15 @@ const creation = (by: Person, id: string, data: Record<string, unknown> = {}) =>
   newMember(id, by, 'manager'),
   ...defaultStatuses(id),
 ]
+
+/** As linkId in apps/client/src/data/tasks.ts. */
+function appId(projectId: string, { membershipId }: Person) {
+  const hash = createHash('sha1').update(Buffer.from(LINK_NAMESPACE, 'hex'))
+  const bytes = hash.update(`${projectId}:${membershipId}`).digest().subarray(0, 16)
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  return bytes.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')
+}
 
 const row = async (table: string, id: string) =>
   (await sql`select * from ${sql(table)} where id = ${id}`)[0]
@@ -402,6 +411,39 @@ describe('the people of a project', () => {
     expect(await linkOf(project.id, permitted)).toMatchObject({ role: 'manager' })
     expect(await send(admin, [newMember(project.id, permitted)])).toEqual(applied)
     expect(await linkOf(project.id, permitted)).toMatchObject({ role: 'manager' })
+  })
+
+  it('are found by the id that the app makes, when somebody else added them first', async () => {
+    const { admin, manager, permitted } = people
+    const theirs = newMember(project.id, permitted)
+    const id = appId(project.id, permitted)
+    expect(await send(admin, [theirs])).toEqual(applied)
+    expect(await send(manager, [newMember(project.id, permitted, 'member', id)])).toEqual(applied)
+    const role = (to: string) => send(manager, [patch('project_members', id, { role: to })])
+    expect(await role('manager')).toEqual(applied)
+    expect(await linkOf(project.id, permitted)).toEqual({ id: theirs.id, role: 'manager' })
+    expect(await role('member')).toEqual(applied)
+    // Only for who manages the project.
+    for (const by of [people.guest, people.member, people.outsider]) {
+      const { body } = await send(by, [remove('project_members', id)])
+      expect(body).toMatchObject({ applied: false })
+    }
+    expect(await linkOf(project.id, permitted)).toEqual({ id: theirs.id, role: 'member' })
+    expect(await send(manager, [remove('project_members', id)])).toEqual(applied)
+    expect(await linkOf(project.id, permitted)).toBeUndefined()
+    // Again, now that they are gone.
+    expect(await send(admin, [remove('project_members', id)])).toEqual(applied)
+    expect(await send(people.guest, [remove('project_members', id)])).toEqual(rejected('not_found'))
+  })
+
+  it('keep the role when two devices add them with the same id', async () => {
+    const { admin, manager, permitted, member } = people
+    const add = (role: string) => newMember(project.id, permitted, role, appId(project.id, permitted))
+    expect(await send(admin, [add('manager')])).toEqual(applied)
+    expect(await send(manager, [add('member')])).toEqual(applied)
+    expect(await linkOf(project.id, permitted)).toMatchObject({ role: 'manager' })
+    const other = newMember(project.id, member, 'member', appId(project.id, permitted))
+    expect(await send(manager, [other])).toEqual(rejected('invalid'))
   })
 
   it('are removed once, also by two people offline', async () => {

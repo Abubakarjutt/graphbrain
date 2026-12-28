@@ -15,6 +15,7 @@ import {
   unarchiveProject,
   updateProject,
 } from './projects'
+import { linkId } from './tasks'
 
 const asManager = () => projectDevice({ manages: 1, on: 'manager' })
 
@@ -105,6 +106,8 @@ describe('people of a project', () => {
   it('are added once, given a role and removed', async () => {
     const { actor, queue } = await asManager()
     const { id } = saved(await addProjectMember(actor, { projectId: 'p1', membershipId: 'eve' }))
+    // The same on every device: the server finds the row by it although another device was first.
+    expect(id).toBe(await linkId('p1', 'eve'))
     expect(await addProjectMember(actor, { projectId: 'p1', membershipId: 'eve' })).toMatchObject({ id, changed: false })
     saved(await removeProjectMember(actor, { projectId: 'p1', membershipId: 'bob' }))
     expect(await removeProjectMember(actor, { projectId: 'p1', membershipId: 'bob' })).toMatchObject({ changed: false })

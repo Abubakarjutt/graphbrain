@@ -11,6 +11,7 @@ import {
 import type { Transaction } from '@powersync/common'
 import { placeFor, projectAccess, type Placed } from './access'
 import { activePerson, check, NOT_ALLOWED, Refused, save, update, type Actor, type Me, type Outcome } from './actions'
+import { linkId } from './tasks'
 
 /** What a project, a status or a label can have: `--c-stone` and so on in the tokens. */
 export const COLOURS = ['stone', 'amber', 'brick', 'rose', 'plum', 'sky', 'teal', 'sage'] as const
@@ -52,7 +53,7 @@ export const createProject = (
     )
     await tx.execute(
       'insert into project_members (id, org_id, project_id, membership_id, role) values (?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), orgId, id, me.membershipId, 'manager'],
+      [await linkId(id, me.membershipId), orgId, id, me.membershipId, 'manager'],
     )
     let position: string | null = null
     for (const [n, status] of DEFAULT_STATUSES.entries()) {
@@ -132,7 +133,8 @@ export const addProjectMember = (
     const there = await memberOf(tx, { projectId, membershipId })
     if (there) return { id: there.id, changed: false }
     if (role === 'manager') await mayManage(tx, membershipId)
-    const id = crypto.randomUUID()
+    // Somebody may have added them already, unknown to this device. The server finds that row by this id.
+    const id = await linkId(projectId, membershipId)
     await tx.execute(
       'insert into project_members (id, org_id, project_id, membership_id, role) values (?, ?, ?, ?, ?)',
       [id, actor.orgId, projectId, membershipId, role],

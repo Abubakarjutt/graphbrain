@@ -2,6 +2,7 @@ import {
   canCreateTask,
   canManageProject,
   dueDateSchema,
+  LINK_NAMESPACE,
   prioritySchema,
   taskRights,
   taskTitleSchema,
@@ -281,17 +282,14 @@ async function setDeleted(tx: Transaction, ids: string[], at: string | null) {
 
 // Labels ------------------------------------------------------------------------------
 
-/** UUIDv5 of https://graphbrain.app/task_labels. It must never change. */
-const NAMESPACE = '0d6449aa711d5c0e914b40798714b23a'
-
 /**
- * The id of the row that puts a label on a task: the same on every device, so that adding it twice is one
- * row, and taking it off finds that row. A UUID version 5.
+ * The id of the row that puts a label on a task, or a person on a project: the same on every device, so
+ * that adding it twice is one row, and taking it off finds that row. A UUID version 5.
  */
-export async function linkId(taskId: string, labelId: string): Promise<string> {
-  const text = new TextEncoder().encode(`${taskId}:${labelId}`)
+export async function linkId(to: string, what: string): Promise<string> {
+  const text = new TextEncoder().encode(`${to}:${what}`)
   const bytes = new Uint8Array(16 + text.length)
-  bytes.set(NAMESPACE.match(/../g)!.map((pair) => parseInt(pair, 16)))
+  bytes.set(LINK_NAMESPACE.match(/../g)!.map((pair) => parseInt(pair, 16)))
   bytes.set(text, 16)
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-1', bytes)).slice(0, 16)
   hash[6] = (hash[6]! & 0x0f) | 0x50

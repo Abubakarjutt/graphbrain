@@ -343,6 +343,10 @@ const LINKS = `select id, department_id, null as project_id, membership_id from 
 /** Only the ones that a change is about. */
 const OF_TASKS = `select id, task_id, null as label_id from comments where id in (select value from json_each(?))
   union all select id, task_id, label_id from task_labels where id in (select value from json_each(?))`
+/** Of tasks that were refused, what is still on this device. */
+const HERE = ['tasks', 'projects', 'project_statuses']
+  .map((table) => `select id from ${table} where id in (select value from json_each(?))`)
+  .join(' union all ')
 const DESCRIPTIONS = `select id, task_id, data from task_updates where task_id in (select value from json_each(?))
   and id not in (select id from refused_rows)
   and id not in (select data ->> 'id' from ps_crud where data ->> 'type' = 'task_updates')`
@@ -355,8 +359,11 @@ const REASONS: Record<string, string> = {
   not_on_project: 'This person is not on the project.',
 }
 
-/** Why, in words that fit what was changed. Otherwise as the server says it. */
-export function reasonOf(code: string | null, message: string, ops: Op[]): string {
+/** What has to be there for a task to go to a status. */
+const placesOf = ({ id, op, data }: Op) => [op === 'PUT' ? String(data?.project_id) : id, String(data?.status_id)] as const
+
+/** Why, in words that fit what was changed. Otherwise as the server says it. `here` are ids on this device. */
+export function reasonOf(code: string | null, message: string, ops: Op[], here = new Set<string>()): string {
   const has = (test: (op: Op) => boolean) => ops.some(test)
   if (code === 'invalid' && has(({ op, table }) => op === 'DELETE' && table === 'project_statuses')) {
     return 'Somebody gave a task this status in the meantime. Delete it again to move that one too.'
@@ -364,6 +371,11 @@ export function reasonOf(code: string | null, message: string, ops: Op[]): strin
   if (code === 'forbidden' && has(({ table }) => ['tasks', 'task_labels', 'task_updates'].includes(table))) {
     return 'You may not change this task, or not any more. It may have been given to somebody else.'
   }
+  const statusGone = (op: Op) => {
+    const [place, status] = placesOf(op)
+    return op.table === 'tasks' && !!op.data?.status_id && here.has(place) && !here.has(status)
+  }
+  if (code === 'not_found' && has(statusGone)) return 'The status was deleted in the meantime. Choose another one.'
   if (code === 'not_found' && has(({ table }) => TASK_TABLES.includes(table) || table.startsWith('project'))) {
     return 'It was deleted, or you are no longer on the project.'
   }
@@ -416,7 +428,7 @@ export function useChanges(): Changes {
     return { waiting: [...waiting.values()], refusals: [...refusals.values()] }
   }, [queued, refused])
 
-  const [rowIds, taskIds] = useMemo(() => {
+  const [rowIds, taskIds, placeIds] = useMemo(() => {
     const of = (ops: Op[], ...tables: string[]) => ops.filter(({ table }) => tables.includes(table))
     const lost = read?.refusals.flatMap(({ ops }) => ops) ?? []
     const all = [...(read?.waiting.flatMap(({ ops }) => ops) ?? []), ...lost]
@@ -424,11 +436,13 @@ export function useChanges(): Changes {
     return [
       unique(of(all, 'comments', 'task_labels').map(({ id }) => id)),
       unique(of(lost, 'task_updates').map(({ data }) => String(data?.task_id))),
+      unique(of(lost, 'tasks').filter(({ data }) => data?.status_id).flatMap(placesOf)),
     ]
   }, [read])
   // These only make the words better, so the lists do not wait for them.
   const ofTasks = useRows<{ id: string; task_id: string; label_id: string | null }>(OF_TASKS, [rowIds, rowIds])
   const descriptions = useRows<{ id: string; task_id: string; data: string }>(DESCRIPTIONS, [taskIds])
+  const places = useRows<{ id: string }>(HERE, [placeIds, placeIds, placeIds])
 
   return useMemo(() => {
     if (!read || !files || !links || !mine) return NOT_READ
@@ -438,6 +452,7 @@ export function useChanges(): Changes {
       row: (_table, id) => byId.get(id),
       server: (taskId) => (descriptions ?? []).filter((row) => row.task_id === taskId).map(({ data }) => data),
     }
+    const here = new Set(places?.map(({ id }) => id))
     const waiting = read.waiting.map(({ id, ops }): Waiting => ({ id, changes: changesOfAll(ops, id, known) }))
     const contents = files.map(({ id, name }): Waiting => {
       const words = { done: () => 'File to upload', refused: () => 'File not uploaded' }
@@ -449,14 +464,14 @@ export function useChanges(): Changes {
       refusals: read.refusals.map(({ rows, ops }): Refusal => {
         const { id, code, reason } = rows[0]!
         return {
-          ...{ id, ids: rows.map((row) => row.id), reason: reasonOf(code, reason, ops) },
+          ...{ id, ids: rows.map((row) => row.id), reason: reasonOf(code, reason, ops, here) },
           onlyHere: rows.some((row) => row.onlyHere === 1),
           changes: changesOfAll(ops, id, known),
         }
       }),
       ready: true,
     }
-  }, [read, files, links, mine, ofTasks, descriptions])
+  }, [read, files, links, mine, ofTasks, descriptions, places])
 }
 
 type RefusedRow = { id: string; code: string | null; reason: string; payload: string; onlyHere: number; tx: string }
