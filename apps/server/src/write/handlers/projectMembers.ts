@@ -41,19 +41,21 @@ export const projectMembers: Handler = async (ctx, op) => {
 
   if (op.op === 'PUT') {
     const values = readFields(op, putFields)
-    const there = await findMember(ctx, op.id)
+    const there = await findRow<Row>(ctx, TABLE, op.id, COLUMNS)
     if (there) {
       await manageProject(ctx, there.project_id)
       requireSame(there, values)
       // Added by two devices: this can make them a manager, but never takes the role away.
-      if (values.role === 'manager') await changeRole(ctx, there.id, there, 'manager')
+      if (values.role === 'manager') await changeRole(ctx, op.id, there, 'manager')
     } else {
       const { orgId, actor } = await manageProject(ctx, values.project_id)
       if (values.org_id !== orgId) throw new Rejection('not_found')
+      // As the check in the database: nobody can take the id of somebody else.
+      if (isLinkId(op.id) && linkId(values) !== op.id.toLowerCase()) throw new Rejection('invalid')
       const people = await tx<{ id: string; membership_id: string; role: ProjectRole }[]>`
         select id, membership_id, role from project_members
         where project_id = ${values.project_id}`
-      // The same with another id: from before the app made it from these two.
+      // The same with another id, which the app did not make from these two.
       const same = people.find((person) => person.membership_id === values.membership_id)
       if (same) {
         if (values.role === 'manager') await changeRole(ctx, same.id, { ...values, ...same }, 'manager')
@@ -94,7 +96,8 @@ function requireSame(row: Row, values: Partial<Row>) {
 
 /**
  * The app makes the id from the project and the person: linkId in apps/client. If somebody else had added
- * them, the row has another id, and the app goes on with its own until it synced.
+ * them, the row has another id, and the app goes on with its own until it synced. The database lets no
+ * other row have an id made this way.
  */
 async function findMember(ctx: WriteContext, id: string): Promise<(Row & { id: string }) | undefined> {
   const row = await findRow<Row>(ctx, TABLE, id, COLUMNS)
@@ -111,7 +114,7 @@ const isLinkId = (id: string) => id[14] === '5'
 
 function linkId({ project_id, membership_id }: Pick<Row, 'project_id' | 'membership_id'>) {
   const hash = createHash('sha1').update(Buffer.from(LINK_NAMESPACE, 'hex'))
-  const bytes = hash.update(`${project_id}:${membership_id}`).digest().subarray(0, 16)
+  const bytes = hash.update(`${project_id}:${membership_id}`.toLowerCase()).digest().subarray(0, 16)
   bytes[6] = (bytes[6]! & 0x0f) | 0x50
   bytes[8] = (bytes[8]! & 0x3f) | 0x80
   return bytes.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { DEFAULT_STATUSES, LINK_NAMESPACE, type RejectionCode, type WriteOp } from '@graphbrain/domain'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addMember, testApp, type Person } from './helpers/app'
+import { as } from './helpers/as'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
 import { addProject, insertRow, type TestProject } from './helpers/projects'
 
@@ -444,6 +445,24 @@ describe('the people of a project', () => {
     expect(await linkOf(project.id, permitted)).toMatchObject({ role: 'manager' })
     const other = newMember(project.id, member, 'member', appId(project.id, permitted))
     expect(await send(manager, [other])).toEqual(rejected('invalid'))
+  })
+
+  it('cannot take the id of somebody else on another project', async () => {
+    const { admin, manager, permitted, member } = people
+    const mine = await addProject(orgId, permitted, [[permitted, 'manager']])
+    const id = appId(project.id, newcomer)
+    const taking = newMember(mine.id, member, 'member', id)
+    expect(await send(permitted, [taking])).toEqual(rejected('invalid'))
+    // Nor past the write API: people may insert rows directly.
+    const directly = (one: string) =>
+      as(permitted.id, (tx) => tx`insert into project_members ${tx({ ...taking.data, id: one } as never)}`)
+    await expect(directly(id)).rejects.toMatchObject({ constraint_name: 'project_members_id_check' })
+    await directly(appId(mine.id, member))
+
+    expect(await send(manager, [newMember(project.id, newcomer, 'member', id)])).toEqual(applied)
+    expect(await send(admin, [remove('project_members', id)])).toEqual(applied)
+    expect(await linkOf(project.id, newcomer)).toBeUndefined()
+    expect(await linkOf(mine.id, member)).toMatchObject({ role: 'member' })
   })
 
   it('are removed once, also by two people offline', async () => {

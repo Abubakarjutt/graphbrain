@@ -6,7 +6,7 @@ import type { LineBinding } from '../editor/binding'
 import type { Actor } from './actions'
 import { createStore, type Store } from './browser'
 import { keepBuiltOnRefused, SignedOutError, writeChanges } from './queue'
-import { addOpen } from './unsaved'
+import { addTyped, removeTyped } from './unsaved'
 
 /** Characters of a row: 256 KiB as base64. The server takes no more. */
 export const MAX_ROW = 349_528
@@ -57,8 +57,8 @@ type Page = {
   known: Set<string>
   binding: Bound | null
   edits: Uint8Array[]
-  /** Some of them are being written. */
-  saving: boolean
+  /** For unsaved.ts, which has it while there are edits, also when they are being written. */
+  typed: { flush: () => Promise<void> }
   /** It has something that is not to be sent, so nothing that builds on it may be either. */
   spoilt: boolean
   /** It was too large: shown, but never saved. */
@@ -113,7 +113,8 @@ export function openDescription(
     // A new Y.Doc has a new client id: on the server each belongs to one person, and goes on without gaps.
     const doc = loadDescription(rows.map(({ data }) => data))
     const next: Page = {
-      ...{ doc, known: new Set(rows.map(({ id }) => id)), binding: null, edits: [], saving: false },
+      ...{ doc, known: new Set(rows.map(({ id }) => id)), binding: null, edits: [] },
+      typed: { flush: () => settled(next) },
       ...{ spoilt: false, tooLarge: false, lost: false },
     }
     pages.set(doc, next)
@@ -123,6 +124,7 @@ export function openDescription(
       if (!mayEdit) next.spoilt = true
       if (next.spoilt) return
       next.edits.push(update)
+      addTyped(db, next.typed)
       // At once, so that the person sees what is taken back.
       if (update.length > MAX_BYTES) void inTurn(() => save(next)).catch(failed)
       else plan(next)
@@ -205,7 +207,6 @@ export function openDescription(
         size += fits[count]!.length
         count += 1
       }
-      one.saving = true
       try {
         await write(one, encodeRow(Y.mergeUpdates(fits.slice(0, count))))
       } catch (error) {
@@ -214,11 +215,10 @@ export function openDescription(
         if (page === one) state.set({ doc: one.doc, problem: NOT_SAVED })
         plan(one)
         throw error
-      } finally {
-        one.saving = false
       }
       fits.splice(0, count)
     }
+    if (one.edits.length === 0) removeTyped(db, one.typed)
     if (page !== one) return
     if (tooLarge >= 0) {
       one.tooLarge = true
@@ -251,16 +251,14 @@ export function openDescription(
   const flush = async (one = page) => {
     if (one) await inTurn(() => save(one)).catch(failed)
   }
-  const removeOpen = addOpen(db, {
-    async flush() {
-      const until = Date.now() + SETTLE_MS
-      while (page?.edits.length && page.binding?.waiting && Date.now() < until) {
-        await new Promise((resolve) => setTimeout(resolve, 20))
-      }
-      await flush()
-    },
-    unsaved: () => !!page && (page.saving || page.edits.length > 0),
-  })
+  /** The same, after a composition that is just ending. */
+  async function settled(one: Page) {
+    const until = Date.now() + SETTLE_MS
+    while (one.edits.length > 0 && one.binding?.waiting && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    await flush(one)
+  }
 
   const hidden = () => {
     if (document.visibilityState === 'hidden') void flush()
@@ -301,7 +299,6 @@ export function openDescription(
       }
       await flush()
       closed = true
-      removeOpen()
     },
   }
 }

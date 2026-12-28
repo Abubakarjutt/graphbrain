@@ -421,6 +421,39 @@ describe('text typed just before something else', () => {
     expect((await on.queue()).map(([op]) => op!.table)).toEqual(['task_updates', 'tasks'])
   })
 
+  it('is sent before two actions, which stay in their order', async () => {
+    on = await projectDevice({ manages: 1, on: 'manager' })
+    await receive(on.db, [task('t1')])
+    const one = await open()
+    const binding = waitingFor(one)
+    one.bind(binding)
+    insert(one, 'hi', binding)
+    setTimeout(() => (binding.waiting = false), 45)
+    const first = updateTask(on.actor, { id: 't1', title: 'First' })
+    await wait(10)
+    const second = updateTask(on.actor, { id: 't1', title: 'Second' })
+    saved(await first)
+    saved(await second)
+    expect((await on.queue()).flat().map(({ table, data }) => (table === 'tasks' ? data!.title : table))).toEqual([
+      'task_updates',
+      'First',
+      'Second',
+    ])
+  })
+
+  it('counts at a sign-out after the description was closed, until it is saved', async () => {
+    const one = await open()
+    const binding = waitingFor(one)
+    const closed = one.bind(binding)
+    insert(one, 'composing', binding)
+    await one.close()
+    expect(await clearForSignOut(on.db, false, 's')).toEqual({ cleared: false, pending: 1 })
+    await closed()
+    expect(plainText(loadDescription(await sent()))).toBe('composing')
+    await on.uploaded()
+    expect(await clearForSignOut(on.db, false, 's')).toEqual({ cleared: true, pending: 0 })
+  })
+
   it('counts when somebody signs out, also while it cannot be saved yet', async () => {
     const one = await open()
     edit(one).type('typed just now')
