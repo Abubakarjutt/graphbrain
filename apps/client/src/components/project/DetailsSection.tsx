@@ -4,7 +4,7 @@ import { updateProject, type Colour } from '../../data/projects'
 import { useActor } from '../../lib/directory'
 import { savedText } from '../../lib/draft'
 import { useOffline } from '../../lib/online'
-import { COLOUR_NAMES, keyTaken, ownerOfKey, typedKey, useProject, useProjects } from '../../lib/projects'
+import { COLOUR_NAMES, keyTaken, ownerOfKey, typedKey, useProject } from '../../lib/projects'
 import { ColourField, Swatch } from './Marks'
 
 const FIELDS = ['name', 'key', 'colour'] as const
@@ -29,8 +29,7 @@ export function DetailsSection() {
 }
 
 function DetailsForm() {
-  const { project } = useProject()
-  const projects = useProjects()
+  const { project, projects } = useProject()
   const actor = useActor()
   const offline = useOffline()
   const toast = useToast()

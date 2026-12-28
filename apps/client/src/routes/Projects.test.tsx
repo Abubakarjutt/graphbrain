@@ -72,7 +72,7 @@ describe('a new project', () => {
   const open = async (options: Parameters<typeof projectApp>[1] = { manages: 1 }) => {
     const app = await projectApp('', options)
     await app.user.click(await side().findByRole('button', { name: 'New project' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'New project' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New project' }))
     return { ...app, dialog }
   }
 

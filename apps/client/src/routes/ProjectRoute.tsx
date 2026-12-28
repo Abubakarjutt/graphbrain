@@ -19,7 +19,7 @@ export function ProjectRoute() {
   const hasSynced = useHasSynced()
   const project = useProjectInAddress(projects)
   const state = useOpened(project?.id)
-  const info = useMemo(() => project && openInfo(company, project), [company, project])
+  const info = useMemo(() => project && projects && openInfo(company, project, projects), [company, project, projects])
 
   if (info && state === 'ready') {
     return (

@@ -59,21 +59,34 @@ export function InlineName({
 }) {
   const [draft, setDraft] = useState<{ from: string; text: string; saved: boolean } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  /** What is typed and not saved yet, for `save`, which can still be busy with what was typed before. */
+  const typed = useRef<string | null>(null)
+  const asked = useRef(false)
   const saving = useRef(false)
   const id = useId()
   if (draft?.saved && draft.from !== value) setDraft(null)
 
   async function save() {
-    if (!draft || draft.saved || saving.current) return
-    if (draft.text === value) return setDraft(null)
+    asked.current = true
+    if (saving.current) return // it goes on below with what is typed now
     saving.current = true
-    const outcome = await onSave(draft.text)
+    while (asked.current && typed.current !== null) {
+      asked.current = false
+      const text = typed.current
+      const outcome = await onSave(text)
+      if (typed.current !== text) continue
+      if (!outcome.ok) {
+        setProblem(outcome.message)
+        continue
+      }
+      typed.current = null
+      setProblem(null)
+      // Until the new name comes back from the database.
+      setDraft((now) => (now && outcome.changed ? { ...now, saved: true } : null))
+      if (outcome.changed) announce('Saved')
+    }
+    asked.current = false
     saving.current = false
-    if (!outcome.ok) return setProblem(outcome.message)
-    setProblem(null)
-    // Until the new name comes back from the database.
-    setDraft((now) => (now?.text === draft.text ? (outcome.changed ? { ...now, saved: true } : null) : now))
-    if (outcome.changed) announce('Saved')
   }
   return (
     <form
@@ -93,12 +106,14 @@ export function InlineName({
         value={draft?.text ?? value}
         onChange={(e) => {
           setProblem(null)
+          typed.current = e.target.value
           setDraft({ from: value, text: e.target.value, saved: false })
         }}
         onBlur={() => void save()}
         onKeyDown={(e) => {
           if (e.key !== 'Escape' || !draft || e.nativeEvent.isComposing) return
           e.preventDefault()
+          typed.current = null
           setDraft(null)
           setProblem(null)
         }}
@@ -143,7 +158,7 @@ export function AddRow({
           field.current?.focus()
           if (!outcome.ok) return setProblem(outcome.message)
           setProblem(null)
-          setName('')
+          setName((now) => (now === name ? '' : now)) // or the next one is typed already
           announce(`${name.trim()} added`)
         })
       }}

@@ -30,8 +30,8 @@ export function NewProjectDialog({
   projects,
   onClose,
 }: {
-  /** From the shell, which has read them: the first key and colour offered are free ones. */
-  projects: readonly Project[] | undefined
+  /** From the shell, which has read them: a key that is taken is noticed from the start. */
+  projects: readonly Project[]
   onClose: () => void
 }) {
   const company = useCompany()

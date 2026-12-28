@@ -226,7 +226,7 @@ function Shell({ company }: { company: Company }) {
           run: () => navigate(companyPath(company, page)),
         }))}
       />
-      {open === 'project' && <NewProjectDialog projects={projects} onClose={() => setOpen(null)} />}
+      {open === 'project' && projects && <NewProjectDialog projects={projects} onClose={() => setOpen(null)} />}
       <ShortcutsDialog open={open === 'shortcuts'} onClose={() => setOpen(null)} />
     </div>
   )

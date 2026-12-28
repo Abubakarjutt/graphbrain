@@ -56,8 +56,8 @@ export const projectPath = (company: Company, project: Pick<Project, 'key'>, pag
 export const toProject = (project: Pick<Project, 'id'>) => ({ projectId: project.id })
 
 /** Of another project that this person can see. The server knows them all, and adds a digit. */
-export const ownerOfKey = (projects: readonly Project[] | undefined, key: string, except?: string) =>
-  projects?.find((one) => one.key === key && one.id !== except)
+export const ownerOfKey = (projects: readonly Project[], key: string, except?: string) =>
+  projects.find((one) => one.key === key && one.id !== except)
 
 export const keyTaken = (key: string, owner: Project) => `${key} is the key of ${owner.name}. Choose another.`
 
@@ -69,7 +69,7 @@ export const typedKey = (value: string) =>
     .slice(0, 6)
 
 /** `key`, or with a digit when it is taken, as the server does it. */
-export function freeKey(projects: readonly Project[] | undefined, key: string): string {
+export function freeKey(projects: readonly Project[], key: string): string {
   for (let n = 1; n < 100; n += 1) {
     const one = n === 1 ? key : `${key.slice(0, 6 - String(n).length)}${n}`
     if (!ownerOfKey(projects, one)) return one
@@ -89,8 +89,8 @@ export const COLOUR_NAMES: Record<Colour, string> = {
 }
 
 /** The one used least, so that things next to each other look different. Grey is left for the person to choose. */
-export function freshColour(used: readonly { colour: Colour }[] | undefined): Colour {
-  const count = (colour: Colour) => used?.filter((one) => one.colour === colour).length ?? 0
+export function freshColour(used: readonly { colour: Colour }[]): Colour {
+  const count = (colour: Colour) => used.filter((one) => one.colour === colour).length
   return COLOURS.slice(1).reduce((best, one) => (count(one) < count(best) ? one : best))
 }
 
@@ -100,6 +100,8 @@ export const colourOf = (colour: Colour) => ({ '--c': `var(--c-${colour})` }) as
 
 export type OpenProjectInfo = {
   project: Project
+  /** All that this person may see. Read already, so a key can be compared with theirs. */
+  projects: readonly Project[]
   /** For the rules in packages/domain, such as `taskRights`. */
   rights: Rights
   /** May change its settings, people, statuses and labels, and use its bin. */
@@ -119,7 +121,7 @@ export function useProject(): OpenProjectInfo {
   return open
 }
 
-export function openInfo(company: Company, project: Project): OpenProjectInfo {
+export function openInfo(company: Company, project: Project, projects: readonly Project[]): OpenProjectInfo {
   const rights: Rights = {
     orgRole: company.role,
     canManageProjects: company.managesProjects === 1,
@@ -128,6 +130,7 @@ export function openInfo(company: Company, project: Project): OpenProjectInfo {
   }
   return {
     project,
+    projects,
     rights,
     manages: canManageProject(rights),
     archived: project.archivedAt !== null,
