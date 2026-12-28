@@ -109,6 +109,12 @@ function OpenPopover({ anchor, label, onClose, menu, above, alignEnd, className 
     else if (e.key === 'ArrowUp') go(at < 0 ? -1 : at - 1)
     else if (menu && e.key === 'Home') go(0)
     else if (menu && e.key === 'End') go(-1)
+    else if (menu && e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const starts = (item: HTMLElement) =>
+        item.querySelector('.ui-menu-label')?.textContent?.trim().toLowerCase().startsWith(e.key.toLowerCase())
+      const next = [...items.slice(at + 1), ...items.slice(0, at + 1)].find(starts)
+      if (next) go(items.indexOf(next))
+    }
   }
 
   // In the body, because a parent that is moved with a transform would move it too.

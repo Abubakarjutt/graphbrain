@@ -12,6 +12,11 @@ export type SidePanelProps = {
   /** Who or what it shows. */
   title: string
   subtitle?: ReactNode
+  /** In place of title and subtitle. Mark with data-heading what `focusHeading` goes to. */
+  heading?: ReactNode
+  className?: string
+  /** More buttons, before the one that closes. */
+  actions?: ReactNode
   /** Beside the title: an avatar. */
   media?: ReactNode
   onClose: () => void
@@ -39,6 +44,9 @@ export function SidePanel({
   label,
   title,
   subtitle,
+  heading: ownHeading,
+  className = '',
+  actions,
   media,
   onClose,
   onEscape,
@@ -52,7 +60,8 @@ export function SidePanel({
 }: SidePanelProps) {
   const panel = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  useImperativeHandle(ref, () => ({ focusHeading: () => heading.current?.focus() }), [])
+  const focusHeading = () => (heading.current ?? panel.current?.querySelector<HTMLElement>('[data-heading]'))?.focus()
+  useImperativeHandle(ref, () => ({ focusHeading }), [])
 
   const latest = useRef({ returnFocus, escape: onEscape ?? onClose })
   useLayoutEffect(() => {
@@ -94,22 +103,24 @@ export function SidePanel({
   const content = (
     <>
       <div className="ui-panel-body">
-        <div className="ui-panel-id">
-          {media}
-          <div>
-            <h2 ref={heading} tabIndex={-1}>
-              {title}
-            </h2>
-            {subtitle && <p>{subtitle}</p>}
+        {ownHeading ?? (
+          <div className="ui-panel-id">
+            {media}
+            <div>
+              <h2 ref={heading} tabIndex={-1}>
+                {title}
+              </h2>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
           </div>
-        </div>
+        )}
         {children}
       </div>
       {footer && <div className="ui-panel-foot">{footer}</div>}
     </>
   )
   return (
-    <aside ref={panel} className="ui-panel" aria-label={label} onKeyDown={submitWithModEnter}>
+    <aside ref={panel} className={`ui-panel ${className}`} aria-label={label} onKeyDown={submitWithModEnter}>
       <div className="ui-panel-head">
         {onStep && (
           <>
@@ -118,6 +129,7 @@ export function SidePanel({
           </>
         )}
         <span className="ui-panel-position">{position}</span>
+        {actions}
         <IconButton icon="x" label="Close panel" tip="Close (Esc)" onClick={onClose} />
       </div>
       {onSubmit ? (

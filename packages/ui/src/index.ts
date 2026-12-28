@@ -2,7 +2,7 @@ import './ui.css'
 
 export { announce } from './announce'
 export { Avatar } from './Avatar'
-export { Button, IconButton, type ButtonProps, type IconButtonProps } from './Button'
+export { Button, ButtonBase, IconButton, type ButtonProps, type IconButtonProps } from './Button'
 export { Dialog, type DialogProps } from './Dialog'
 export { EmptyState } from './EmptyState'
 export { Input, Select, TextArea } from './Field'

@@ -137,3 +137,13 @@ it('shows the photo of a person in place of their initials', () => {
   expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:1')
   expect(container.textContent).toBe('')
 })
+
+it('goes to the next item that begins with a typed letter, and to nothing with a shortcut', async () => {
+  const user = await openMenu()
+  await user.keyboard('p')
+  expect(document.activeElement?.textContent).toContain('Pelham')
+  await user.keyboard('h')
+  expect(document.activeElement?.textContent).toContain('Halden')
+  await user.keyboard('x{Meta>}p{/Meta}')
+  expect(document.activeElement?.textContent).toContain('Halden')
+})

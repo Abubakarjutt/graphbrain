@@ -146,3 +146,26 @@ it('says the new title when stepping with its buttons, not when a list has focus
   await new Promise((done) => setTimeout(done, 60))
   expect(said()).toBe('Bo. Details open.')
 })
+
+it('takes a head of its own, more buttons, and gives focus to what the head marks', async () => {
+  const handle = { current: null as SidePanelHandle | null }
+  render(
+    <SidePanel
+      ref={handle}
+      label="Task"
+      title="WEB-12, Ship it"
+      className="task-panel"
+      heading={<input data-heading aria-label="Title" />}
+      actions={<Button>Copy link</Button>}
+      onClose={() => {}}
+    />,
+  )
+  const aside = screen.getByRole('complementary', { name: 'Task' })
+  expect(aside.classList.contains('task-panel')).toBe(true)
+  expect(screen.queryByRole('heading')).toBeNull()
+  const close = button('Close panel')
+  expect(button('Copy link').compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  act(() => handle.current!.focusHeading())
+  expect(document.activeElement).toBe(screen.getByLabelText('Title'))
+  await waitFor(() => expect(document.querySelector('[aria-live]')?.textContent).toBe('WEB-12, Ship it. Details open.'))
+})
