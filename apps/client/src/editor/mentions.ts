@@ -1,4 +1,4 @@
-import { Node } from '@tiptap/core'
+import { Node, type Editor } from '@tiptap/core'
 import { Mention, type MentionOptions } from '@tiptap/extension-mention'
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import type { SuggestionOptions, SuggestionProps } from '@tiptap/suggestion'
@@ -34,6 +34,15 @@ const pick: NonNullable<SuggestionOptions<Person, Person>['command']> = ({ edito
   const tr = state.tr.replaceWith(range.from, range.to, [mention, ...space])
   tr.setSelection(TextSelection.create(tr.doc, range.from + 2)).setMeta(META.ownStep, true)
   view.dispatch(tr.scrollIntoView())
+  view.focus()
+}
+
+/** What typing "@" does, for a button. */
+export function startMention({ view }: Editor) {
+  const { state } = view
+  const { $from, from, to } = state.selection
+  const before = $from.parent.textBetween(0, $from.parentOffset, undefined, 'x').at(-1)
+  view.dispatch(state.tr.insertText(before && before.trim() ? ' @' : '@', from, to).scrollIntoView())
   view.focus()
 }
 

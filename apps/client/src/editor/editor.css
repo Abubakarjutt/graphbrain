@@ -8,10 +8,18 @@
 .editor-link { width: 280px; padding: 12px; }
 .editor-link-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 
+.editor-page { position: relative; }
+.editor-empty { position: absolute; inset: 0 0 auto; padding: 10px 12px; font-size: 14px; line-height: 22px; color: var(--text-3); pointer-events: none; }
+
 .ProseMirror {
   min-height: 80px; padding: 10px 12px; border-radius: 0 0 8px 8px; font-size: 14px; line-height: 22px;
-  white-space: pre-wrap; overflow-wrap: anywhere; cursor: text;
+  position: relative; white-space: break-spaces; overflow-wrap: anywhere; cursor: text; font-variant-ligatures: none;
 }
+/* What Tiptap would add in a <style>, which the Content Security Policy blocks. */
+.ProseMirror [contenteditable='false'] { white-space: normal; }
+img.ProseMirror-separator { display: inline !important; width: 0 !important; height: 0 !important; margin: 0 !important; border: 0 !important; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection * { caret-color: transparent; }
 .ProseMirror:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .ProseMirror p { flex: 1; min-width: 0; min-height: 22px; text-wrap: wrap; }
 .ProseMirror a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
@@ -46,7 +54,7 @@
   margin-bottom: 4px; padding-bottom: 6px; border-bottom-width: 1px; border-end-start-radius: 6px; border-end-end-radius: 6px;
 }
 
-.ProseMirror [data-type='mention'] { padding: 0 3px; border-radius: 4px; background: var(--selected); color: var(--link); font-weight: 550; }
+.ProseMirror [data-type='mention'] { padding: 0 3px; border-radius: 4px; background: var(--mention); color: var(--link); font-weight: 550; }
 .ProseMirror [data-unknown] { color: var(--text-3); }
 
 .mentions {

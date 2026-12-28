@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { keepFormatting, plainText, textOf } from '@graphbrain/description'
+import { keepFormatting, mentionsOf, plainText, textOf } from '@graphbrain/description'
 import type { Editor } from '@tiptap/core'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import '../../test/editor/person' // what jsdom lacks
 import type { LineBinding } from './binding'
-import { DescriptionEditor } from './DescriptionEditor'
+import { DescriptionEditor, type EditorHandle } from './DescriptionEditor'
 
 afterEach(cleanup)
 HTMLElement.prototype.showPopover = function () {}
@@ -181,4 +181,33 @@ it('lets a reader look and not change, also when that changes while it is open',
   setEditable(false)
   expect(box().disabled).toBe(true)
   expect(written).not.toHaveBeenCalled()
+})
+
+it('can be without buttons, say what to write while it is empty, and start a mention from outside', async () => {
+  const doc = description()
+  const handle = { current: null as EditorHandle | null }
+  const people = [{ id: 'bob', name: 'Bob Ray' }]
+  render(
+    <DescriptionEditor
+      {...{ ref: handle, doc, onBinding: () => {}, label: 'Comment', people, editable: true }}
+      toolbar={false}
+      placeholder="Write a comment"
+    />,
+  )
+  const box = await screen.findByRole('textbox', { name: 'Comment' })
+  expect(screen.queryByRole('toolbar')).toBeNull()
+  expect(box.getAttribute('aria-placeholder')).toBe('Write a comment')
+  expect(screen.getByText('Write a comment')).toBeTruthy()
+  act(() => handle.current!.mention())
+  expect(screen.queryByText('Write a comment')).toBeNull()
+  await userEvent.click(await screen.findByRole('option', { name: 'Bob Ray' }))
+  expect(mentionsOf(textOf(doc))).toEqual(['bob'])
+})
+
+it('has a button for a mention, with a space before it behind a word', async () => {
+  const doc = description('alpha')
+  await open(doc)
+  act(() => editor().commands.setTextSelection(6))
+  await userEvent.click(button('Mention somebody'))
+  expect(plainText(doc)).toBe('alpha @')
 })

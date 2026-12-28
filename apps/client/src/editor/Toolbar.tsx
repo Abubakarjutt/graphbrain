@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core'
 import { Fragment, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react'
 import { linkTarget, openLink } from './links'
 import { selectedLines } from './line'
+import { startMention } from './mentions'
 
 type Action = {
   id: string
@@ -49,8 +50,16 @@ const link: Action = {
   isOn: (editor) => editor.isActive('link'),
   unavailable: inCode,
 }
+const mention: Action = {
+  id: 'mention',
+  icon: 'at',
+  label: 'Mention somebody',
+  keys: '@',
+  run: startMention,
+  unavailable: (editor) => (allAre('code')(editor) ? 'Code has no mentions' : undefined),
+}
 const GROUPS: Action[][] = [
-  [mark('bold', 'Bold', mod('B')), mark('italic', 'Italic', mod('I')), mark('code', 'Code', mod('E')), link],
+  [mark('bold', 'Bold', mod('B')), mark('italic', 'Italic', mod('I')), mark('code', 'Code', mod('E')), link, mention],
   [
     kind('heading', 'heading', 'Heading'),
     kind('bullet', 'bullets', 'Bulleted list'),
