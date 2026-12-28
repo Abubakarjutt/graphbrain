@@ -294,6 +294,18 @@ describe('filters', () => {
     await user.type(screen.getByRole('textbox', { name: 'Title of the new task' }), 'Hidden{Enter}')
     expect(await toast('Added, but the filters hide it')).toBeTruthy()
   })
+
+  it('says nothing about one that does match', async () => {
+    const { user } = await board()
+    await card(/Fix login/)
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'No one' }))
+    await waitFor(() => expect(cards('To do')).toEqual(['Fix login'])) // for one of its subtasks
+    await user.click(screen.getByRole('button', { name: 'Add a task to To do' }))
+    await user.type(screen.getByRole('textbox', { name: 'Title of the new task' }), 'Shown{Enter}')
+    await waitFor(() => expect(cards('To do')).toEqual(['Fix login', 'Shown']))
+    expect(screen.queryByText('Added, but the filters hide it')).toBeNull()
+  })
 })
 
 describe('the list', () => {

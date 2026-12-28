@@ -13,7 +13,8 @@ export function QuickAdd({
 }: {
   projectId: string
   status: Status
-  onAdded: (id: string) => void
+  /** With the status. */
+  onAdded: (statusId: string) => void
   onClose: () => void
 }) {
   const actor = useActor()
@@ -34,7 +35,7 @@ export function QuickAdd({
     const outcome = await createTask(actor, { projectId, statusId: status.id, title })
     if (outcome.ok) {
       announce('Task added')
-      onAdded(outcome.id)
+      onAdded(status.id)
       return setTimeout(show, 60) // below the new task
     }
     if (field.current && field.current.value === '') setTitle(title)

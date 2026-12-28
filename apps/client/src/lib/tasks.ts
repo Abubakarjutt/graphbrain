@@ -131,8 +131,11 @@ const isDue: Record<DueChoice, (due: string | null, today: string, finished: boo
   none: (due) => due === null,
 }
 
+/** What the filters look at. */
+export type Filterable = Pick<Task, 'assigneeId' | 'statusId' | 'priority' | 'labels' | 'dueDate'>
+
 /** One of the choices of each kind that has any. */
-export function matches(task: Task, filters: Filters, { today, finished }: { today: string; finished: boolean }): boolean {
+export function matches(task: Filterable, filters: Filters, { today, finished }: { today: string; finished: boolean }): boolean {
   const { who, status, priority, label, due } = filters
   return (
     (who.size === 0 || who.has(task.assigneeId ?? '')) &&

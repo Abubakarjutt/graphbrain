@@ -21,7 +21,7 @@ export function TaskList({
   view: ProjectViewState
   ready: NonNullable<ProjectViewState['ready']>
   onMenu: (kind: MenuKind, id: string, at: HTMLElement) => void
-  onAdded: (id: string) => void
+  onAdded: (statusId: string) => void
 }) {
   const { columns, tasks } = ready
   const scroller = useRef<HTMLDivElement>(null)

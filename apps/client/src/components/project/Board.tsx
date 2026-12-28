@@ -27,7 +27,7 @@ type Props = {
   view: ProjectViewState
   ready: NonNullable<ProjectViewState['ready']>
   onMenu: (kind: MenuKind, id: string, at: HTMLElement) => void
-  onAdded: (id: string) => void
+  onAdded: (statusId: string) => void
 }
 
 /**
@@ -302,7 +302,7 @@ function Lane({
   item: (id: string) => ItemProps | null
   movable: (id: string) => boolean
   view: ProjectViewState
-  onAdded: (id: string) => void
+  onAdded: (statusId: string) => void
 }) {
   const { setNodeRef } = useDroppable({ id: status.id })
   const add = useRef<HTMLButtonElement>(null)

@@ -18,9 +18,9 @@ import {
   useProjectTasks,
   useToday,
   whyNot,
+  type Filterable,
   type Filters,
   type Move,
-  type Task,
 } from '../../lib/tasks'
 import type { MenuTask } from './TaskMenu'
 
@@ -65,7 +65,7 @@ export function useProjectView() {
     [statuses],
   )
   const test = useMemo(
-    () => (on === 0 ? null : (task: Task) => matches(task, filters, { today, finished: finished.has(task.statusId) })),
+    () => (on === 0 ? null : (task: Filterable) => matches(task, filters, { today, finished: finished.has(task.statusId) })),
     [on, filters, today, finished],
   )
   const shown = useMemo(() => tasks && shownIn(tasks, test), [tasks, test])

@@ -130,8 +130,9 @@ export function ProjectView({ view }: { view: ProjectViewState }) {
     view.filter(NO_FILTERS)
     focusFilter()
   }
-  const onAdded = () => {
-    if (on > 0) toast('Added, but the filters hide it', { label: 'Clear filters', run: () => view.filter(NO_FILTERS) })
+  const onAdded = (statusId: string) => {
+    const added = { statusId, assigneeId: null, priority: 'none', dueDate: null, labels: '[]' } as const
+    if (view.test?.(added) === false) toast('Added, but the filters hide it', { label: 'Clear filters', run: () => view.filter(NO_FILTERS) })
   }
   const Tasks = view.kind === 'list' ? TaskList : Board
   return (

@@ -49,7 +49,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         <span>
           Use single-key shortcuts
           <br />
-          <span className="ui-help">Turn this off if a letter or ? trigger things by accident.</span>
+          <span className="ui-help">Turn this off if letters or ? trigger things by accident.</span>
         </span>
       </label>
     </Dialog>
