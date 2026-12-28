@@ -31,6 +31,8 @@ const FILES = `select * from (select a.id, a.name, a.size, a.mime_type, a.path, 
   ) order by at is null, at, id`
 
 const SIGNED_OUT = 'Sign in again to use files.'
+// It refuses every download, see apps/desktop/src/main.ts.
+const IN_MAC_APP = 'The Mac app cannot save files yet. Open this task in the web app for that.'
 const noStore = () => () => {}
 
 /** Adds files to a task and says what did not work. */
@@ -177,7 +179,7 @@ function Row({ file, files }: { file: FileRow; files: FileStore | null }) {
         label={`Download ${name}`}
         tip="Download"
         busy={opening}
-        unavailable={files ? undefined : SIGNED_OUT}
+        unavailable={!files ? SIGNED_OUT : window.desktop ? IN_MAC_APP : undefined}
         onClick={() => void save()}
       />
       <IconButton icon="x" label={`Remove ${name}`} tip="Remove" unavailable={whyNotRemove} onClick={() => setAsking(true)} />

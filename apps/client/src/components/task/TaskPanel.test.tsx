@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { encodeRow } from '@graphbrain/description'
 import type { Editor } from '@tiptap/core'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { setOnline, toast } from '../../../test/app'
 import '../../../test/editor/person' // jsdom has no layout
 import { projectApp, task, type Row } from '../../../test/projectApp'
+import { syncStateStore } from '../../data/status'
 import { docOf, fromText } from '../../editor/written'
+
+// All files run at once, and the panel reads the database many times.
+configure({ asyncUtilTimeout: 4000 })
 
 const AT = '2026-12-01T09:00:00.000Z'
 const mine = { number: 1, assignee_membership_id: 'me-o1' }
@@ -418,7 +422,7 @@ describe('comments', () => {
 })
 
 describe('a change that was refused', () => {
-  it('says so in the panel with the text to copy, and leads to the task from the list of problems', async () => {
+  it('says so in the panel, with the text to copy', async () => {
     const ops = [{ op: 'PUT', table: 'comments', id: 'c9', data: { task_id: 't1', project_id: 'web', body: 'A long thought about it', mentions: '[]' } }]
     const { user } = await panel('t1', {
       more: [['write_rejections', { id: 'r1', user_id: 'ann', org_id: 'o1', client_tx_id: 'x', reason_code: 'forbidden', message: 'No', payload: JSON.stringify({ ops }), created_at: AT }]],
@@ -429,6 +433,17 @@ describe('a change that was refused', () => {
     await toast('Text copied')
     await user.click(aside.getByRole('button', { name: 'Dismiss' }))
     await waitFor(() => expect(aside.queryByText('A long thought about it')).toBeNull())
+  })
+
+  it('is a click away from the list of problems', async () => {
+    const ops = [{ op: 'PATCH', table: 'tasks', id: 's1', data: { title: 'Try the form' } }]
+    const { user, at } = await panel('t2', {
+      more: [['write_rejections', { id: 'r1', user_id: 'ann', org_id: 'o1', client_tx_id: 'x', reason_code: 'forbidden', message: 'No', payload: JSON.stringify({ ops }), created_at: AT }]],
+    })
+    act(() => syncStateStore.set({ kind: 'attention', count: 1 }))
+    await user.click(await screen.findByRole('button', { name: 'Needs attention' }))
+    await user.click(await screen.findByRole('button', { name: 'Open task' }))
+    await waitFor(() => expect(at.path).toBe('/c/halden-works/p/WEB/s1'))
   })
 })
 
