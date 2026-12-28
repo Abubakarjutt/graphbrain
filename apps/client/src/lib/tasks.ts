@@ -31,13 +31,14 @@ export type Task = {
   labels: string
 }
 
-const COLUMNS = `t.id, t.project_id as projectId, t.parent_id as parentId, t.number, t.title, t.status_id as statusId,
+/** What a query has to select from `tasks t` for a Task. */
+export const TASK_COLUMNS = `t.id, t.project_id as projectId, t.parent_id as parentId, t.number, t.title, t.status_id as statusId,
     t.priority, t.due_date as dueDate, t.assignee_membership_id as assigneeId, t.created_by_membership_id as createdById,
     t.position, t.created_at as createdAt,
     (select count(*) from comments c where c.task_id = t.id and c.deleted_at is null) as talk,
     (select count(*) from attachments a where a.task_id = t.id) as files,
     (select json_group_array(label_id) from (select distinct label_id from task_labels l where l.task_id = t.id order by label_id)) as labels`
-const OF_PROJECT = `select ${COLUMNS} from tasks t where t.project_id = ? and t.deleted_at is null order by t.id`
+const OF_PROJECT = `select ${TASK_COLUMNS} from tasks t where t.project_id = ? and t.deleted_at is null order by t.id`
 
 export const labelIds = (task: Pick<Task, 'labels'>) => JSON.parse(task.labels) as string[]
 
@@ -154,7 +155,7 @@ export type MyTask = Task & {
   projectColour: Colour
   parentTitle: string | null
 }
-const MINE = `select ${COLUMNS}, p.name as projectName, p.key as projectKey, p.colour as projectColour, parent.title as parentTitle
+const MINE = `select ${TASK_COLUMNS}, p.name as projectName, p.key as projectKey, p.colour as projectColour, parent.title as parentTitle
   from tasks t join projects p on p.id = t.project_id and p.archived_at is null
     join project_statuses s on s.id = t.status_id and s.category <> 'finished'
     left join tasks parent on parent.id = t.parent_id

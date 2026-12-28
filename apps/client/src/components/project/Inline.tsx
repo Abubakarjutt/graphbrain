@@ -52,9 +52,12 @@ export function InlineName({
   value,
   label,
   onSave,
+  wraps = false,
 }: {
   value: string
   label: string
+  /** For a long one, such as a task's title: over as many lines as it needs. */
+  wraps?: boolean
   onSave: (name: string) => Promise<Outcome>
 }) {
   const [draft, setDraft] = useState<{ from: string; text: string; saved: boolean } | null>(null)
@@ -65,6 +68,7 @@ export function InlineName({
   const saving = useRef(false)
   const id = useId()
   if (draft?.saved && draft.from !== value) setDraft(null)
+  const shown = draft?.text ?? value
 
   async function save() {
     asked.current = true
@@ -88,6 +92,31 @@ export function InlineName({
     asked.current = false
     saving.current = false
   }
+  const field = {
+    'aria-label': label,
+    'aria-invalid': problem ? true : undefined,
+    'aria-describedby': problem ? id : undefined,
+    value: shown,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const text = e.target.value.replace(/\s*\n\s*/g, ' ')
+      setProblem(null)
+      typed.current = text
+      setDraft({ from: value, text, saved: false })
+    },
+    onBlur: () => void save(),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.nativeEvent.isComposing) return
+      if (e.key === 'Enter' && wraps) {
+        e.preventDefault()
+        void save()
+      }
+      if (e.key !== 'Escape' || !draft) return
+      e.preventDefault()
+      typed.current = null
+      setDraft(null)
+      setProblem(null)
+    },
+  }
   return (
     <form
       className="inline-name"
@@ -98,26 +127,14 @@ export function InlineName({
         void save()
       }}
     >
-      <input
-        aria-label={label}
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? id : undefined}
-        autoComplete="off"
-        value={draft?.text ?? value}
-        onChange={(e) => {
-          setProblem(null)
-          typed.current = e.target.value
-          setDraft({ from: value, text: e.target.value, saved: false })
-        }}
-        onBlur={() => void save()}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape' || !draft || e.nativeEvent.isComposing) return
-          e.preventDefault()
-          typed.current = null
-          setDraft(null)
-          setProblem(null)
-        }}
-      />
+      {wraps ? (
+        // The text again, unseen, gives the field its height.
+        <span className="wrapping" data-text={shown}>
+          <textarea rows={1} data-heading {...field} />
+        </span>
+      ) : (
+        <input autoComplete="off" {...field} />
+      )}
       {problem && (
         <p id={id} className="ui-error" role="alert">
           {problem}

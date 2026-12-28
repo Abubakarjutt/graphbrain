@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useParams } from 'react-router'
 import { Page } from '../components/Shell'
 import { Swatch } from '../components/project/Marks'
@@ -12,6 +13,13 @@ export function Project() {
   const { project } = useProject()
   const view = useProjectView()
   const { taskId } = useParams()
+  // Up and down in the panel: through what is shown, or through the subtasks beside this one.
+  const order = useMemo(() => {
+    if (!view.ready || !taskId) return []
+    const { columns, tasks } = view.ready
+    const siblings = tasks.subtasks.get(tasks.byId.get(taskId)?.parentId ?? '')
+    return (siblings ?? columns.flatMap((column) => column.tasks)).map(({ id }) => id)
+  }, [view.ready, taskId])
   return (
     <Page
       title={project.name}
@@ -30,7 +38,7 @@ export function Project() {
           <TaskPanel
             ref={view.panel}
             taskId={taskId}
-            order={view.order}
+            order={order}
             onOpen={view.open}
             onClose={view.close}
             returnFocus={() => view.focus(taskId)}

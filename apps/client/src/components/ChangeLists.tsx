@@ -8,7 +8,7 @@ import { companyPath, useCompanies } from '../lib/company'
 import { problemText } from '../lib/problem'
 import { useDb, useRows } from '../lib/rows'
 
-type Named = { id: string; org_id: string; name: string; key?: string | null }
+type Named = { id: string; org_id: string; name: string; key?: string | null; task?: 0 | 1 }
 
 /**
  * Whom or what a change is about, in whichever company. Null until it is read. Departments
@@ -22,9 +22,10 @@ function useSubjects(lists: { changes: Change[] }[]) {
   )
   const departments = useRows<Named>('select id, org_id, name from departments')
   const inProjects = useRows<Named>(
-    `select id, org_id, name, key from projects union all select id, org_id, name, null from project_statuses
-      union all select id, org_id, name, null from project_labels
-      union all select id, org_id, title, null from tasks where id in (select value from json_each(?))`,
+    `select id, org_id, name, key, 0 as task from projects union all select id, org_id, name, null, 0 from project_statuses
+      union all select id, org_id, name, null, 0 from project_labels
+      union all select t.id, t.org_id, t.title, p.key, 1 from tasks t left join projects p on p.id = t.project_id
+        where t.id in (select value from json_each(?))`,
     [taskIds],
   )
   const companies = useCompanies()
@@ -41,13 +42,13 @@ function useSubjects(lists: { changes: Change[] }[]) {
       const row = one ?? place
       const company = companies?.find(({ id }) => id === (row?.org_id ?? thing?.org_id ?? change?.companyId))
       const settings = !row && change?.companyId && company && can(company.role, 'org.editSettings') ? '/settings' : undefined
-      const path = row ? `/${one ? 'people' : 'departments'}/${row.id}` : thing?.key ? `/p/${thing.key}` : settings
+      const path = row ? `/${one ? 'people' : 'departments'}/${row.id}` : thing?.key ? `/p/${thing.key}${thing.task ? `/${thing.id}` : ''}` : settings
       return {
         name: one?.name ?? place?.name ?? thing?.name ?? change?.name ?? (change?.own ? 'Your profile' : row ? undefined : company?.name) ?? 'A change',
         /** Null for those that are the same in all companies, or in one this person left. */
         company: change?.own ? null : (company?.name ?? null),
         page: company && path && companyPath(company, path),
-        open: one ? 'Open person' : place ? 'Open department' : thing?.key ? 'Open project' : 'Open settings',
+        open: one ? 'Open person' : place ? 'Open department' : thing?.key ? (thing.task ? 'Open task' : 'Open project') : 'Open settings',
       }
     }
     return { subjectOf, names }
@@ -236,6 +237,8 @@ function Refused({ mine, all, about }: { mine: Refusal[]; all: Refusal[]; about:
           .
         </b>{' '}
         {reason}
+        <Typed changes={changes.filter(about)} />
+        <CopyTyped changes={changes.filter(about)} />
       </span>
       <Button variant="quiet" onClick={() => dismiss(ids)}>
         Dismiss
