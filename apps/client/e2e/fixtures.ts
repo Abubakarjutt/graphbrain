@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test as base, type BrowserContext, type BrowserType } from '@playwright/test'
+import { freeProfile, homeIn } from './device'
 import { createdIds, sql } from './stack'
 
 export const test = base.extend<{ secondContext: BrowserContext }, { sqlConnection: void }>({
@@ -14,25 +15,26 @@ export const test = base.extend<{ secondContext: BrowserContext }, { sqlConnecti
     { scope: 'worker', auto: true },
   ],
   context: async ({ playwright, browserName, baseURL }, use) => {
-    const device = await openDevice(playwright[browserName], baseURL)
+    const device = await openDevice(playwright[browserName], browserName, baseURL)
     await use(device.context)
     await device.close(createdIds.splice(0))
   },
   /** One more, of another person or the same one. */
   secondContext: async ({ playwright, browserName, baseURL }, use) => {
-    const device = await openDevice(playwright[browserName], baseURL)
+    const device = await openDevice(playwright[browserName], browserName, baseURL)
     await use(device.context)
     await device.close([...createdIds])
   },
 })
 
 /** With a profile on disk: WebKit treats Playwright's usual one as private and gives it no OPFS. */
-async function openDevice(browser: BrowserType, baseURL: string | undefined) {
+async function openDevice(browser: BrowserType, browserName: string, baseURL: string | undefined) {
   const profile = await mkdtemp(join(tmpdir(), 'graphbrain-profile-'))
   const context = await browser.launchPersistentContext(profile, {
     baseURL,
     // They would answer instead of `page.route`. offline.spec.ts is about them.
     serviceWorkers: 'block',
+    ...(browserName === 'firefox' ? { env: await homeIn(profile) } : {}),
   })
   return {
     context,
@@ -52,6 +54,7 @@ async function openDevice(browser: BrowserType, baseURL: string | undefined) {
         }
       }, people)
       await context.close()
+      await freeProfile(browserName, profile)
       await rm(profile, { recursive: true, force: true })
     },
   }

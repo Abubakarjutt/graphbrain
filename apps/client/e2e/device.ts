@@ -10,10 +10,15 @@ import { createdIds, sql, type Person } from './stack'
 const run = promisify(execFile)
 
 /** Playwright's Firefox does not start with some real home folders, see docs/superpowers/notes/stage-1-proofs.md. */
-async function homeIn(profile: string) {
+export async function homeIn(profile: string) {
   const home = join(profile, 'home')
   for (const name of ['Application Support', 'Caches']) await mkdir(join(home, 'Library', name), { recursive: true })
   return { ...process.env, HOME: home, CFFIXED_USER_HOME: home } as Record<string, string>
+}
+
+/** macOS forbids deleting the Documents folder that Firefox made inside the profile's home. */
+export async function freeProfile(browserName: string, profile: string) {
+  if (browserName === 'firefox' && process.platform === 'darwin') await run('chmod', ['-RN', profile])
 }
 
 /** The installed app, from the files that its service worker stored. */
@@ -63,8 +68,7 @@ export const test = base.extend<{ site: Site; device: () => Promise<BrowserConte
         }
       }, ids)
       await context.close()
-      // macOS forbids deleting the Documents folder that it made in a home folder.
-      if (browserName === 'firefox' && process.platform === 'darwin') await run('chmod', ['-RN', profile])
+      await freeProfile(browserName, profile)
       await rm(profile, { recursive: true, force: true })
     }
   },
