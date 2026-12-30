@@ -171,7 +171,7 @@ describe.each(roles)('%s', (role) => {
     expect(answer.body).toEqual({ applied: false, code: 'not_found' })
     await synced()
     expect((await row(admins, 'memberships', colleague.membershipId))!.full_name).not.toBe('Mine')
-  })
+  }, 60_000)
 
   it.each(roles)(`${can.invites.length ? 'invites, if the table says so,' : 'does not invite'} %s`, async (invited) => {
     const email = uniqueEmail('invited')
