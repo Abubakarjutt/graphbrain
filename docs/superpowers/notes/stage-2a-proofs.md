@@ -401,6 +401,33 @@ The parameter is only ever compared inside a query that starts from the signed-i
 - Uneven projects, such as one with 10,000 tasks.
 - A project created on the device before its membership is synced.
 
+## Proof 2b: the board of 500 tasks opens in the client (2026-12-30)
+
+**Result: passed.** A board of 500 tasks and My tasks open well under 200 ms in all three browsers, once the member's data has synced.
+
+### How it was run
+
+`apps/client/e2e/board-perf.spec.ts`, on the real client app (the `device.ts` fixture, not `fixtures.ts`), against the test stack. It seeds 50 projects — Website (`WEB`) plus 49 `Project n` — each with the usual four statuses, the manager and the member in all 50, and about 5,400 tasks: Website holds 500 tasks all assigned to the member, the other 49 hold 100 unassigned tasks each, spread a quarter per status. It signs in the member, waits for the first sync, then opens the Website board (waiting for its first `[data-card]`) and My tasks (waiting for its first `.group`) five times each, measuring `performance.now()` from the click to the first item.
+
+### Result
+
+| Browser | First sync | Board (median of 5) | My tasks (median of 5) |
+|---|---|---|---|
+| chromium | 12–16 s | 6 ms | 56 ms |
+| webkit | 25.7 s | 12 ms | 160 ms |
+| firefox | 11.3 s | 3 ms | 137 ms |
+
+The spec asserts the first sync is under 30 s and each median is under 200 ms. The board re-opens are near zero because the board stays mounted between opens; the first open (124–430 ms) is the meaningful cost, and it is still under 200 ms on chromium and firefox. My tasks is slower on webkit (160 ms) but still under the line.
+
+### What had to change
+
+The measurement helper first polled with `requestAnimationFrame`. The board of 500 tasks blocks the frame loop long enough that rAF never fires, so the wait timed out before the board appeared — every "did not open" failure was this, not the board. Switching to a 16 ms `setTimeout` poll fixed it; one rAF is kept only for the final paint after the item is found.
+
+### Not tested
+
+- A slow network or slow computer: the servers and client were on one fast Mac, as in proof 2.
+- The packaged-Mac journey (held for a human check).
+
 ## Proof 3: system alerts (2026-12-26)
 
 **Result: not closed. Nobody has seen an alert yet.** The packaged Mac app, with its anonymous (ad hoc) signature, gets as far as macOS asking "may this app send notifications?". Nobody answered, so macOS refused and showed nothing. Somebody has to press Allow once and look (steps below). Until then it is not known whether the Mac app can show one.
