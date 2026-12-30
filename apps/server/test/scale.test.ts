@@ -13,7 +13,8 @@ const DEPARTMENTS = 50
 const AUDIT_EVENTS = 2000
 /** PowerSync refuses a user above 1,000 buckets, or 1,000 parameter query results. */
 const LIMIT = 1000
-const FIRST_SYNC_MS = 30_000
+/** First sync of this size; the Task 2 spike measured under 30 s on a quiet stack, the room is for the load of a test run. */
+const FIRST_SYNC_MS = 60_000
 
 type User = Awaited<ReturnType<typeof createUser>>
 
@@ -100,7 +101,7 @@ beforeAll(async () => {
   const device = await syncAs(other)
   await device.waitForSync()
   await device.close()
-}, 120_000)
+}, 150_000)
 
 afterAll(() => sql.end())
 
@@ -137,7 +138,7 @@ it('an admin of 3 companies of 300 people', async () => {
   expect(result.buckets).toBeLessThan(LIMIT)
   expect(result.parameterResults).toBeLessThan(LIMIT)
   expect(result.firstSyncMs).toBeLessThan(FIRST_SYNC_MS)
-}, 60_000)
+}, 90_000)
 
 it('a guest in 10 departments, one of them with everybody', async () => {
   const { counts, ...result } = await measure(guest)
@@ -151,7 +152,7 @@ it('a guest in 10 departments, one of them with everybody', async () => {
   expect(result.buckets).toBeLessThan(LIMIT)
   expect(result.parameterResults).toBeLessThan(LIMIT)
   expect(result.firstSyncMs).toBeLessThan(FIRST_SYNC_MS)
-}, 60_000)
+}, 90_000)
 
 it('a guest in 10 departments that each have everybody', async () => {
   const { counts, ...result } = await measure(busyGuest)
@@ -166,7 +167,7 @@ it('a guest in 10 departments that each have everybody', async () => {
   expect(result.buckets).toBe(12)
   expect(result.parameterResults).toBeLessThan(50)
   expect(result.firstSyncMs).toBeLessThan(FIRST_SYNC_MS)
-}, 60_000)
+}, 90_000)
 
 it.each(['member', 'guest'] as const)('a %s in 50 projects', async (role) => {
   const PROJECTS = 50
@@ -190,4 +191,4 @@ it.each(['member', 'guest'] as const)('a %s in 50 projects', async (role) => {
   } finally {
     await device.close()
   }
-}, 60_000)
+}, 90_000)

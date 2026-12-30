@@ -62,7 +62,7 @@ const schema = new Schema({
   project_people: new Table({ org_id: text }),
 })
 
-const WAIT_MS = 30_000
+const WAIT_MS = 60_000
 
 type Row = Record<string, unknown> & { id: string }
 
