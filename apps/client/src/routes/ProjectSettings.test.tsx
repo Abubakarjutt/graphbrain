@@ -202,6 +202,17 @@ describe('statuses', () => {
     expect(reason(section('Statuses').getByRole('button', { name: 'Move Done up' }))).toContain('first')
   })
 
+  it('keeps the first and the last in place', async () => {
+    await settings()
+    const all = section('Statuses')
+    const up = all.getByRole('button', { name: 'Move To do up' })
+    expect(up.getAttribute('aria-disabled')).toBe('true')
+    expect(reason(up)).toContain('It is the first one.')
+    const down = all.getByRole('button', { name: 'Move Done down' })
+    expect(down.getAttribute('aria-disabled')).toBe('true')
+    expect(reason(down)).toContain('It is the last one.')
+  })
+
   it('adds one before the finished ones', async () => {
     const { user } = await settings()
     await user.type(section('Statuses').getByLabelText('New status'), 'Testing{Enter}')
