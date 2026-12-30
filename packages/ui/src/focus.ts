@@ -10,7 +10,9 @@ export function tabbable(el: Element): HTMLElement[] {
 
 /** For a keydown handler: Cmd-Enter or Ctrl-Enter presses the submit button of a form inside it. */
 export function submitWithModEnter(e: React.KeyboardEvent<HTMLElement>) {
-  if (e.defaultPrevented || e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return
+  if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return
+  // A text editor prevents the Enter key to stop the browser's own newline, even with a modifier, so a
+  // prevented Enter with a modifier is still this form's to submit. A bare Enter is left to the editor.
   const form = (e.target as HTMLElement).closest('form')
   if (!form || !e.currentTarget.contains(form)) return
   e.preventDefault()
