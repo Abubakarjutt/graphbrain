@@ -45,6 +45,9 @@ export function PeopleSection({ people, directory }: { people: readonly ProjectP
       <ul className="set-list">
         {people.map((one) => {
           const { person, role, manages } = one
+          // A manager who is the last one that still counts cannot be removed or demoted, whether or
+          // not they still hold the permission. `manages` is the permission; the others are the rest.
+          const last = role === 'manager' && (manages ? managers - 1 : managers) === 0
           return (
             <li key={person.id}>
               <div className="set-row">
@@ -64,7 +67,7 @@ export function PeopleSection({ people, directory }: { people: readonly ProjectP
                   <>
                     <RoleButton
                       of={one}
-                      only={manages && managers === 1}
+                      only={last}
                       onChange={(next) =>
                         void run(
                           person.id,
@@ -77,7 +80,7 @@ export function PeopleSection({ people, directory }: { people: readonly ProjectP
                       icon="x"
                       label={`Remove ${person.name}`}
                       tip={person.me ? 'Leave this project' : 'Remove from this project'}
-                      unavailable={manages && managers === 1 ? LAST : undefined}
+                      unavailable={last ? LAST : undefined}
                       onClick={() => setRemoving(person)}
                     />
                   </>
@@ -121,7 +124,7 @@ export function PeopleSection({ people, directory }: { people: readonly ProjectP
 }
 
 function RoleButton({
-  of: { person, role, manages },
+  of: { person, role },
   only,
   onChange,
 }: {
@@ -167,7 +170,7 @@ function RoleButton({
         <MenuItem
           checked={role === 'member'}
           detail={only ? 'Is the only manager' : 'Does tasks and discusses them'}
-          unavailable={manages && only ? LAST : undefined}
+          unavailable={only ? LAST : undefined}
           onSelect={() => choose('member')}
         >
           Member

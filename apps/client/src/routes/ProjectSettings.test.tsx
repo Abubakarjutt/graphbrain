@@ -5,6 +5,7 @@ import { setOnline, toast } from '../../test/app'
 import { projectApp, statuses, task, type Row } from '../../test/projectApp'
 
 const manager = { manages: 1, on: 'manager' } as const
+const LAST = 'A project needs at least one manager. Make somebody else a manager first.'
 const label = (id: string, name: string): Row => [
   'project_labels',
   { id, org_id: 'o1', project_id: 'web', name, colour: 'brick' },
@@ -130,6 +131,42 @@ describe('people', () => {
     await sync("update memberships set can_manage_projects = 0 where id = 'boss'")
     expect(await section('People').findByText(/Nobody manages this project/)).toBeTruthy()
     expect(section('People').getByText(/lost the permission/)).toBeTruthy()
+  })
+
+  it('keeps the only manager who still manages', async () => {
+    const { user, sync } = await settings()
+    await sync("update project_members set role = 'member' where id = 'web-boss'")
+    const people = section('People')
+    await waitFor(() =>
+      expect(reason(people.getByRole('button', { name: 'Remove Ann Lee' }))).toContain(LAST),
+    )
+    await user.click(people.getByRole('button', { name: 'Role of Ann Lee: Manager' }))
+    expect(reason(screen.getByRole('menuitemradio', { name: /Member/ }))).toContain(LAST)
+  })
+
+  it('keeps the only manager even once they have lost the permission', async () => {
+    const { user, sync } = await settings({ role: 'admin', on: null })
+    await sync("update memberships set can_manage_projects = 0 where id = 'boss'")
+    const people = section('People')
+    expect(await people.findByText(/lost the permission/)).toBeTruthy()
+    await waitFor(() =>
+      expect(reason(people.getByRole('button', { name: 'Remove Mia Stone' }))).toContain(LAST),
+    )
+    await user.click(people.getByRole('button', { name: 'Role of Mia Stone: Manager' }))
+    expect(reason(screen.getByRole('menuitemradio', { name: /Member/ }))).toContain(LAST)
+  })
+
+  it('lets a manager among others be removed and demoted', async () => {
+    const { user } = await settings()
+    const people = section('People')
+    expect(people.getByRole('button', { name: 'Remove Mia Stone' }).getAttribute('aria-disabled')).toBeNull()
+    await user.click(people.getByRole('button', { name: 'Role of Mia Stone: Manager' }))
+    expect(screen.getByRole('menuitemradio', { name: /Member/ }).getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('lets a plain member be removed', async () => {
+    await settings()
+    expect(section('People').getByRole('button', { name: 'Remove Bob Ray' }).getAttribute('aria-disabled')).toBeNull()
   })
 })
 
