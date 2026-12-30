@@ -30,8 +30,8 @@ export function TaskList({
   /** What the person chose for the subtasks of a task. */
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map())
   const { test } = view
-  // Unfolded by itself when only a subtask matches the filters.
-  const isUnfolded = (task: Task) => tasks.subtasks.has(task.id) && (chosen.get(task.id) ?? Boolean(test && !test(task)))
+  // Unfolded by itself when only a subtask matches the filters, whatever was chosen before.
+  const isUnfolded = (task: Task) => tasks.subtasks.has(task.id) && (Boolean(test && !test(task)) || (chosen.get(task.id) ?? false))
   const unfold = (id: string, on: boolean) => setChosen((now) => new Map(now).set(id, on))
   const fold = (id: string, on: boolean) =>
     setClosed((now) => new Set(on ? [...now, id] : [...now].filter((one) => one !== id)))
