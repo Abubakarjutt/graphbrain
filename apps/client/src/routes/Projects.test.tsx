@@ -139,6 +139,10 @@ describe('a new project', () => {
 
   it('can be started from the palette', async () => {
     const { user } = await projectApp('', { manages: 1 })
+    // The command waits until the projects are read, so start it once it is usable.
+    await waitFor(() =>
+      expect(side().getByRole('button', { name: 'New project' }).getAttribute('aria-disabled')).toBeNull(),
+    )
     await user.keyboard('{Meta>}k{/Meta}')
     await user.keyboard('new project{Enter}')
     expect(await screen.findByRole('dialog', { name: 'New project' })).toBeTruthy()
