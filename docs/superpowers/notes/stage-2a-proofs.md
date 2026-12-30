@@ -1,6 +1,6 @@
 # Stage 2a proofs
 
-What was tested before building, and what came out. Plan: [stage 2a](../plans/2026-12-26-stage-2a-projects.md), Tasks 1 to 3.
+What was tested before building, and what came out. Plan: [stage 2a](../plans/2026-12-26-stage-2a-projects.md), Tasks 1 to 19.
 
 ## Proof 1: co-edited rich text (2026-12-26)
 
@@ -650,3 +650,40 @@ Tested in `packages/description/src/description.test.ts`, 5,000 random runs (`RU
 - Rows of somebody who was offline, on text that is removed by now, give what they would have given.
 
 The time of a deletion is that of the version that first shows it, so usually up to an hour after it reached the server. The job runs daily.
+
+## Acceptance: the stage 2a verification (2026-12-31)
+
+**Result: the safe verification passed. The build and the spike deletion wait for a decision.**
+
+### What ran
+
+Every suite on branch `stage-2a-projects`, HEAD `3c3dfc9`:
+
+| Suite | Result |
+|---|---|
+| client unit | 1122/1122 (50 files) |
+| client typecheck | clean (app + worker tsconfigs) |
+| server | 2379/2379 (earlier segment; no server change since) |
+| editor e2e | 637/637 (earlier segment) |
+| ui unit | 349/349 |
+| ui typecheck | clean |
+| ui browser | 32/32 (chromium + webkit, design-system harness, no backend) |
+| domain | 207/207, typecheck clean |
+| description | 49/49, typecheck clean |
+| desktop unit | 77/77, typecheck clean |
+| workspace lint | clean (`eslint.workspaces.config.mjs`, `--max-warnings 0`) |
+| old app `npm test` | 653/653 (65 files) |
+
+The old-app suite is safe to run: every `src/__tests__` test mocks Supabase via `vi.mock`, and none calls a real `createClient`. Everything ran only against the test stack (ports 553xx); the main local Supabase was never touched.
+
+### What only a person can check
+
+- **Task 3 alerts (proof 3, not closed).** The packaged Mac app, with its anonymous signature, gets as far as macOS asking "may this app send notifications?". Nobody has pressed Allow, so it is not known whether the Mac app can show one.
+- **Task 17 panel hand-test** (~40 min; needs Docker and the test stack, and must not run while the browser tests run — they use the same ports).
+- **The packaged-Mac journey.** `apps/desktop/e2e/journey.spec.ts` covers the Mac app in e2e; packaged-app evidence stays a human check.
+- **Task 18** (inbox and alerts implementation) is blocked on the Task 3 hand-check.
+
+### Waiting on a decision
+
+- **`next build`** (the plan's acceptance line says "and build"): not run. The root `.env.local` points at the hosted Supabase tied to the user's real old-app data, so the build needs the user's explicit go-ahead first.
+- **`spikes/` deletion**: not done. `spikes/alerts` is the Task 3 proof, and that hand-check is still open.
