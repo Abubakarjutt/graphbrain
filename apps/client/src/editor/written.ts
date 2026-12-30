@@ -287,7 +287,8 @@ function read(source: string, people: Person[], outer: Marks): Part[] {
       else text('@')
       i += 1 + (person?.name.length ?? 0)
     } else {
-      const link = char === 'h' && !outer.href && !/[\p{L}\p{N}]$/u.test(source.slice(0, i)) ? bareLink(rest()) : ''
+      const link =
+        (char === 'h' || char === 'm') && !outer.href && !/[\p{L}\p{N}]$/u.test(source.slice(0, i)) ? bareLink(rest()) : ''
       if (link) push(parts, { text: link, ...marks, href: link })
       else text(char)
       i += link.length || 1
@@ -295,8 +296,13 @@ function read(source: string, people: Person[], outer: Marks): Part[] {
   }
   return parts
 }
-const bareLink = (source: string) =>
-  (/^https?:\/\/[^\s\\*`[\]<>]+/.exec(source)?.[0] ?? '').replace(LINK_TAIL, '').replace(/^https?:?\/*$/, '')
+const bareLink = (source: string) => {
+  // A bare link stands on its own: an address either begins with a scheme or it does not. The two schemes
+  // cannot both match the same text, so the first that does is the link.
+  const found =
+    (/^https?:\/\/[^\s\\*`[\]<>]+/.exec(source)?.[0] ?? '') || (/^mailto:[^\s\\*`[\]<>]+/.exec(source)?.[0] ?? '')
+  return found.replace(LINK_TAIL, '').replace(/^https?:?\/*$/, '')
+}
 
 /**
  * What a comment says. `mentioned` are the people its `mentions` name: only for them is "@Name" a mention.

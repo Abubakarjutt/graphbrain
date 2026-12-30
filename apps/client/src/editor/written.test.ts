@@ -75,6 +75,15 @@ describe('text of a comment', () => {
   it('takes a name for a mention only if that person was mentioned', () => {
     expect(fromText('@Ann Lee, @Ann', [ANN])).toEqual([line([at(ANN), ', @Ann'])])
   })
+
+  it('links a bare mailto address, but not one stuck to a word', () => {
+    expect(fromText('mailto:someone@example.com', [])).toEqual([
+      line([{ text: 'mailto:someone@example.com', href: 'mailto:someone@example.com' }]),
+    ])
+    // As with a bare https link, the address must stand on its own: a letter or number before it makes it
+    // part of a word, not a link.
+    expect(fromText('aimailto:someone@example.com', [])).toEqual([line(['aimailto:someone@example.com'])])
+  })
 })
 
 it('reads a line behind the last end, and objects of newer apps', () => {
