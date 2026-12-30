@@ -687,3 +687,13 @@ The old-app suite is safe to run: every `src/__tests__` test mocks Supabase via 
 
 - **`next build`** (the plan's acceptance line says "and build"): not run. The root `.env.local` points at the hosted Supabase tied to the user's real old-app data, so the build needs the user's explicit go-ahead first.
 - **`spikes/` deletion**: not done. `spikes/alerts` is the Task 3 proof, and that hand-check is still open.
+
+## Note: the content security policy for web hosting (2026-12-31)
+
+The review of Task 12a left a note for T17 and T19: the web client has no content security policy in the repo (only the e2e server), and it must be added or documented for web hosting.
+
+**Resolved by documentation.** The repo has no production web server for the client — hosting is external — so the policy cannot be added to the repo; it is a requirement on the host. It is documented in `docs/superpowers/notes/stage-1-proofs.md`, "Hosting the web app": the one-line header, the three server addresses that come from `VITE_SUPABASE_URL`, `VITE_API_URL` and `VITE_POWERSYNC_URL`, and the reason — the session tokens are in `localStorage`, where any script that runs on the page can read them.
+
+The policy is served and tested. The e2e server (`apps/client/e2e/site.ts`) sends it with every response, so the browser tests run under it. `policy.spec.ts` checks that the editor asks the policy for nothing it does not allow, and that pasted emphasis which only a style attribute carries stays bold and italic.
+
+The paste fix (`a490b60`) is written against the policy, and the hosting section now records it: pasted HTML is rebuilt from an allow-list in the parser's own document, the policy is the second layer, and the parser reads the raw `style` attribute for bold and italic because the policy empties `el.style`. A host must not add `'unsafe-inline'` to `script-src` or `style-src`.

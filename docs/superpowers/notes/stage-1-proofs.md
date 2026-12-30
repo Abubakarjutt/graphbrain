@@ -110,7 +110,7 @@ Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval
 - The service worker stores the page with its headers. Browsers that have the app get a changed policy only with the next version, not when the header alone changes.
 - It limits what a script from elsewhere can do. It does not protect against a harmful dependency that is built into the app.
 
-`offline.spec.ts` runs the built app with this policy (and `http:` and `ws:` addresses) in Chromium, WebKit and Firefox. The Mac app has its own, in `apps/desktop/src/protocol.ts`.
+`offline.spec.ts` runs the built app with this policy (and `http:` and `ws:` addresses) in Chromium, WebKit and Firefox. The e2e server (`e2e/site.ts`) serves the policy, so the browser tests run under it, and `policy.spec.ts` checks that the editor asks it for nothing it does not allow. The description editor is written against the policy. Pasted HTML is rebuilt from an allow-list in the parser's own document (`src/editor/paste.ts`), and the policy is the second layer: `script-src` without `'unsafe-inline'` stops handler attributes such as `onerror` on anything that gets through the allow-list, and `style-src 'self'` stops inline styles — a host must not add `'unsafe-inline'` to `style-src` either. The parser reads the raw `style` attribute for bold and italic, because the policy empties `el.style`. The Mac app has its own, in `apps/desktop/src/protocol.ts`.
 
 **Order of a release:** upload `/assets/` first, then the other files, and `sw.js` last. Browsers look at `sw.js` to notice a version, and then need all of its files. Keep the assets of earlier releases for a while.
 
