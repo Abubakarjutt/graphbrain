@@ -43,6 +43,8 @@ const companyPlaces = (company: Company): Place[] => [
 /** What the People page does when it is opened with `state: { asked }`. */
 export type AskedOfPeople = 'invite' | 'filter'
 export const INVITING_NEEDS = "You're offline. Invitations are sent by email, so they need a connection."
+/** Until the projects are read, there is nothing to create one in. */
+export const PROJECTS_LOADING = 'Projects are still loading.'
 
 const MenuContext = createContext<() => void>(() => {})
 
@@ -141,7 +143,9 @@ function Shell({ company }: { company: Company }) {
           },
         ]
       : []),
-    ...(mayCreate ? [{ label: 'New project', icon: 'plus' as const, run: newProject }] : []),
+    ...(mayCreate
+      ? [{ label: 'New project', icon: 'plus' as const, unavailable: projects ? undefined : PROJECTS_LOADING, run: newProject }]
+      : []),
     { label: 'Filter people', icon: 'filter', shortcut: 'F', run: () => goAndAsk('filter') },
     { label: 'Open my profile', icon: 'people', run: () => navigate(me) },
     { label: 'See unsynced changes', icon: 'upload', run: () => navigate(companyPath(company, '/unsynced')) },
@@ -174,7 +178,9 @@ function Shell({ company }: { company: Company }) {
           ))}
           <div className="side-head">
             <h2 id="side-projects">Projects</h2>
-            {mayCreate && <IconButton icon="plus" label="New project" onClick={newProject} />}
+            {mayCreate && (
+              <IconButton icon="plus" label="New project" onClick={newProject} unavailable={projects ? undefined : PROJECTS_LOADING} />
+            )}
           </div>
           {mine && mine.length > 0 && (
             <ul className="side-projects" aria-labelledby="side-projects">
