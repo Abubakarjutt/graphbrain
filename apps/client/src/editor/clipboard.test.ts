@@ -108,16 +108,18 @@ describe('what a page may bring', () => {
     ['any page', `<p>${hostile}</p>`],
     ['one that says it was copied here', marked(hostile)],
   ])('is formatting only: %s', (_, html) => {
-    expect(lines(html)).toEqual(['text|a<b>c</b><span style="font-weight: 700;">e</span>'])
+    expect(lines(html)).toEqual(['text|a<strong>c</strong><strong>e</strong>'])
   })
-  it('keeps bold and italic that other elements have as a style', () => {
+  it('turns bold and italic that other elements have as a style into the tags it parses', () => {
     const styled =
       '<font style="font-weight:bold;color:red" color=red>a</font><u style="font-style:italic">b</u><kbd>c</kbd>' +
       '<a href="javascript:x" style="font-weight:700">d</a>'
-    const want =
-      '<span style="font-weight: bold;">a</span><span style="font-style: italic;">b</span>c' +
-      '<span style="font-weight: 700;">d</span>'
+    const want = '<strong>a</strong><em>b</em>c<strong>d</strong>'
     for (const html of [`<p>${styled}</p>`, marked(styled)]) expect(lines(html)).toEqual([`text|${want}`])
+  })
+  it('handles spans with inline styles', () => {
+    const html = '<p><span style="font-weight:700">fat</span> <span style="font-style:italic">slanted</span></p>'
+    expect(lines(html)).toEqual(['text|<strong>fat</strong> <em>slanted</em>'])
   })
   it('is no structure of its own', () => {
     const slice = (value: string) => flatten(marked('x').replace('1 1 []', value)).match(/data-pm-slice="(.*?)"/)?.[1]
@@ -200,13 +202,15 @@ describe('mentions', () => {
     const mention = (id: string) => `<span data-type="mention" data-id="${id}" data-label="The Boss">@The Boss</span>`
     const div = document.createElement('div')
     div.innerHTML = flatten(`<p>${mention('2')} ${mention('9')}</p>`, people)
-    const [known, unknown] = div.querySelectorAll('span')
+    const [known] = div.querySelectorAll('span')
     expect([known!.dataset.type, known!.dataset.label, known!.textContent]).toEqual([
       'mention',
       'Bob Baker',
       '@Bob Baker',
     ])
-    expect([unknown!.dataset.type, unknown!.textContent]).toEqual([undefined, '@The Boss'])
+    // The other one is only the text it showed.
+    expect(div.querySelectorAll('span')).toHaveLength(1)
+    expect(div.textContent).toBe('@Bob Baker @The Boss')
   })
   it('also where the HTML would mean something else if it were read a second time', () => {
     // Read once, the mention is text in a <style>. Written out and read again, it is an element.

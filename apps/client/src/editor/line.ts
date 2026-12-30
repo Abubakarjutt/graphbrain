@@ -157,6 +157,11 @@ export const Line = Node.create<{ people: () => Person[] }, Storage>({
   parseHTML: () => [{ tag: 'p[data-kind=code]', preserveWhitespace: 'full' }, { tag: 'p' }],
   renderHTML: ({ HTMLAttributes }) => ['p', HTMLAttributes, 0],
   addOptions: () => ({ people: () => [] }),
+  // Pasted HTML: the styles other editors use for bold and italic become the tags this schema parses. Tiptap
+  // composes this into the view's own prop; a plugin prop of the same name would be shadowed by it.
+  transformPastedHTML(html: string) {
+    return flatten(html, this.options.people())
+  },
   addStorage: () => ({ leaving: false }),
   addNodeView: () => (props) => lineView(props.node, props.view, props.getPos),
 
@@ -256,7 +261,6 @@ export const Line = Node.create<{ people: () => Person[] }, Storage>({
   addProseMirrorPlugins() {
     const { schema } = this.editor
     const { storage } = this
-    const { people } = this.options
     return [
       new Plugin({
         view: drawAround,
@@ -299,7 +303,6 @@ export const Line = Node.create<{ people: () => Person[] }, Storage>({
           },
           clipboardSerializer: new Copier(schema),
           clipboardTextSerializer: copiedText,
-          transformPastedHTML: (html) => flatten(html, people()),
           clipboardTextParser: (text, $context) =>
             plainLines(text, $context.doc.type.schema, $context.node(1)?.attrs as LineAttributes | undefined),
           handlePaste(view, event) {

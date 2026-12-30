@@ -20,25 +20,53 @@ const isList = (el: globalThis.Node | null) => /^(UL|OL)$/.test(el?.nodeName ?? 
 const isCell = (el: globalThis.Node) => /^T[DH]$/.test(el.nodeName)
 
 /**
+ * One property's value out of a style attribute. The page's CSP blocks inline styles, so `el.style` is empty
+ * even though the attribute is kept; the attribute is what pasted HTML from other editors carries bold and
+ * italic in. Google Docs writes them here.
+ */
+const cssValue = (style: string, property: string) =>
+  new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'i').exec(style)?.[1]?.replace(/!important/i, '').trim() ?? ''
+
+/**
  * An empty copy of an element inside a line, with only what the editor knows. Null for all others: what is in
  * those counts as if they were not there. Anything new must be named here, or it does not get in.
+ *
+ * The bold and italic that other editors put on a span as a style become the tags this editor parses, so
+ * pasted emphasis stays. The tags it knows stay as they are.
  */
 function inlineCopy(el: globalThis.Node): HTMLElement | null {
   if (!(el instanceof HTMLElement)) return null
-  // Google Docs has its bold and italic here, and a <b> around everything that is not bold.
-  const styles = ['font-weight', 'font-style'].flatMap((name) => {
-    const value = el.style.getPropertyValue(name)
-    return value ? [[name, value] as const] : []
-  })
+  // Google Docs has its bold and italic here, and a <b> around everything that is not bold. The page's CSP
+  // blocks inline styles, so el.style is empty; the attribute itself is what the paste carries.
+  const inline = el.getAttribute('style') ?? ''
+  const weight = cssValue(inline, 'font-weight')
+  const style = cssValue(inline, 'font-style')
+  const bold = /^(bold|bolder)$/i.test(weight) || Number(weight) >= 700
+  const italic = /^(italic|oblique)/i.test(style)
   const target = el.nodeName === 'A' ? linkTarget(el.getAttribute('href') ?? '') : null
-  const isKnown = target !== null || /^(B|STRONG|I|EM|CODE|SPAN)$/.test(el.nodeName)
-  if (!isKnown && !styles.length) return null // of the others only these styles count
-  const copy = el.ownerDocument.createElement(isKnown ? el.localName : 'span')
-  for (const [name, value] of styles) copy.style.setProperty(name, value)
-  if (target !== null) copy.setAttribute('href', target)
+  const mention = el.nodeName === 'SPAN' && el.dataset.type === 'mention'
+  const name = el.nodeName
+  if (!bold && !italic && target === null && !mention && !/^(B|STRONG|I|EM|CODE)$/.test(name)) return null
+
+  const doc = el.ownerDocument
+  // What the editor parses: the styles become tags, and the tags it knows stay.
+  const wrappers: [string, Record<string, string>][] = []
+  if (bold || /^(B|STRONG)$/.test(name)) wrappers.push(['strong', {}])
+  if (italic || /^(I|EM)$/.test(name)) wrappers.push(['em', {}])
+  if (target !== null) wrappers.push(['a', { href: target }])
+  if (name === 'CODE') wrappers.push(['code', {}])
   // Those that are left have been through `checkMentions`.
-  if (el.nodeName === 'SPAN' && el.dataset.type === 'mention') {
-    for (const name of ['data-type', 'data-id', 'data-label']) copy.setAttribute(name, el.getAttribute(name) ?? '')
+  if (mention)
+    wrappers.push([
+      'span',
+      { 'data-type': 'mention', 'data-id': el.getAttribute('data-id') ?? '', 'data-label': el.getAttribute('data-label') ?? '' },
+    ])
+  let copy: HTMLElement | null = null
+  for (const [tag, attrs] of [...wrappers].reverse()) {
+    const wrap = doc.createElement(tag)
+    for (const [key, value] of Object.entries(attrs)) wrap.setAttribute(key, value)
+    if (copy) wrap.append(copy)
+    copy = wrap
   }
   return copy
 }
