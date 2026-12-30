@@ -30,7 +30,7 @@ export default defineConfig({
     // Playwright's WebKit, not Safari. It uses the other storage and no shared workers.
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
     // firefox runs the specs verified to pass on it; the selection grows as specs pass there.
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(offline|journey|perf|board|policy|taskPanel)\.spec/ },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(offline|journey|perf|board|policy|taskPanel|projectJourney)\.spec/ },
   ],
   webServer: [
     {
