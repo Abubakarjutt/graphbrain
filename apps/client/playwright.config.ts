@@ -29,7 +29,9 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     // Playwright's WebKit, not Safari. It uses the other storage and no shared workers.
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(offline|journey|perf|board)\.spec/ },
+    // taskPanel stays off firefox: its fixtures.ts context has no home-folder fix, and firefox times out
+    // setting that context up (device.ts, which policy uses, applies the fix and passes).
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(offline|journey|perf|board|policy)\.spec/ },
   ],
   webServer: [
     {
