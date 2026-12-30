@@ -428,6 +428,42 @@ The measurement helper first polled with `requestAnimationFrame`. The board of 5
 - A slow network or slow computer: the servers and client were on one fast Mac, as in proof 2.
 - The packaged-Mac journey (held for a human check).
 
+## Proof 2c: the project journey through offline work (2026-12-30)
+
+**Result: passed.** A manager makes a project, a member works on it with no network, and once both are online again they have the same board — in chromium, webkit, and firefox.
+
+### How it was run
+
+`apps/client/e2e/projectJourney.spec.ts`, on the real client app (the `device.ts` fixture), against the test stack, with two genuinely separate devices: Ann (manager) and Bob (member). Ann creates the project `Website` (`WEB`), adds Bob in Project settings, and writes the first task. Bob's device opens the project and sees it. Bob loses the network and adds a task anyway; Ann, still online, adds one of her own. Bob reconnects, and the two boards are compared exactly.
+
+### What the journey checks
+
+- **The project reaches the member.** After Ann creates it and adds Bob, the project appears in Bob's sidebar and his board shows the task Ann wrote.
+- **Offline work counts.** Bob's badge goes to `Offline`, his quick-added task puts it at `Offline, 1 to upload`, and the task exists on his board while he is offline.
+- **The boards agree after reconnect.** Both badges return to `Synced`, and every lane of Ann's board equals Bob's, lane for lane: `To do` holds `Plan`, `Offline note`, `Server note` in that order, and the other three lanes match too.
+
+The exact-order comparison is deterministic even though the two offline/online tasks can collide on `position`: Bob's offline task and Ann's online task each compute a position against a lane missing the other's task, but lanes sort by `byPosition`, which tie-breaks by `id` (`apps/client/src/data/access.ts:39-40`), so both boards sort identically once synced.
+
+### What had to change
+
+- **Project settings navigates away.** `ProjectHead.tsx:181` sends "Project settings" to its own `/settings` route, which has no board and no "New task" button. One failed run was Ann stranded there; the spec now clicks the sidebar project link to return to the board.
+- **The first task goes through the dialog.** An empty project renders no lanes, only the empty state with a "New task" button (`ProjectView.tsx:142-145`), so the spec uses the New task dialog. Its default status is the `not_started` one, and `createTask` falls back to the first status when no `statusId` arrives (`apps/client/src/data/tasks.ts:135`), so the task lands in `To do` without waiting for the status options.
+
+### Result
+
+| Browser | Time |
+|---|---|
+| chromium | 5.7 s, 11.5 s |
+| webkit | 14.7 s, 15.9 s |
+| firefox | 15.2 s |
+
+The spec joined the firefox matrix (committed `8d915ff`); the case-sensitive `testMatch` in `playwright.config.ts` now includes `projectJourney`. The `CreateCompany` race (sign-in redirected to company creation before the company synced) did not recur in any run.
+
+### Not tested
+
+- The packaged-Mac journey (`apps/desktop/e2e/journey.spec.ts` covers it; packaged-app evidence stays a human check).
+- A slow network: the devices were on one fast Mac, as in proof 2.
+
 ## Proof 3: system alerts (2026-12-26)
 
 **Result: not closed. Nobody has seen an alert yet.** The packaged Mac app, with its anonymous (ad hoc) signature, gets as far as macOS asking "may this app send notifications?". Nobody answered, so macOS refused and showed nothing. Somebody has to press Allow once and look (steps below). Until then it is not known whether the Mac app can show one.
