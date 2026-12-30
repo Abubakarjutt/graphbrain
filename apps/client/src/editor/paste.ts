@@ -36,23 +36,25 @@ const cssValue = (style: string, property: string) =>
  */
 function inlineCopy(el: globalThis.Node): HTMLElement | null {
   if (!(el instanceof HTMLElement)) return null
+  const name = el.nodeName
   // Google Docs has its bold and italic here, and a <b> around everything that is not bold. The page's CSP
-  // blocks inline styles, so el.style is empty; the attribute itself is what the paste carries.
+  // blocks inline styles, so el.style is empty; the attribute itself is what the paste carries. An explicit
+  // font-weight or font-style decides even on a tag that would be bold or italic by name, so the Google Docs
+  // wrapper <b style="font-weight:normal"> stays plain and does not bold everything nested inside it.
   const inline = el.getAttribute('style') ?? ''
   const weight = cssValue(inline, 'font-weight')
   const style = cssValue(inline, 'font-style')
-  const bold = /^(bold|bolder)$/i.test(weight) || Number(weight) >= 700
-  const italic = /^(italic|oblique)/i.test(style)
+  const bold = weight === '' ? /^(B|STRONG)$/.test(name) : /^(bold|bolder)$/i.test(weight) || Number(weight) >= 700
+  const italic = style === '' ? /^(I|EM)$/.test(name) : /^(italic|oblique)/i.test(style)
   const target = el.nodeName === 'A' ? linkTarget(el.getAttribute('href') ?? '') : null
   const mention = el.nodeName === 'SPAN' && el.dataset.type === 'mention'
-  const name = el.nodeName
   if (!bold && !italic && target === null && !mention && !/^(B|STRONG|I|EM|CODE)$/.test(name)) return null
 
   const doc = el.ownerDocument
   // What the editor parses: the styles become tags, and the tags it knows stay.
   const wrappers: [string, Record<string, string>][] = []
-  if (bold || /^(B|STRONG)$/.test(name)) wrappers.push(['strong', {}])
-  if (italic || /^(I|EM)$/.test(name)) wrappers.push(['em', {}])
+  if (bold) wrappers.push(['strong', {}])
+  if (italic) wrappers.push(['em', {}])
   if (target !== null) wrappers.push(['a', { href: target }])
   if (name === 'CODE') wrappers.push(['code', {}])
   // Those that are left have been through `checkMentions`.
