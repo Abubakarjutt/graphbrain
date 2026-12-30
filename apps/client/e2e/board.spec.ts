@@ -80,7 +80,7 @@ test('cards are dragged and moved with the keyboard, and everybody sees it', asy
 
   // Bob may move his own card, and is told whose the others are.
   await drag(other, card(other, 'One'), lane(other, 'Done'), { x: 40, y: 80 })
-  await expect(other.getByText(/^Only .+ or a project manager can change this\.$/)).toBeVisible()
+  await expect(other.locator('.ui-toast').getByText(/^Only .+ or a project manager can change this\.$/)).toBeVisible()
   await drag(other, card(other, 'Four'), lane(other, 'Done'), { x: 40, y: 80 })
   await expect(titles(page, 'Done')).toHaveText(['Four'])
 })
