@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emailUnread, startEmailUnread } from '../src/jobs/emailUnread'
+import { emailUnread, startEmailUnread, type Backoff } from '../src/jobs/emailUnread'
 import type { Mail } from '../src/mail'
 import { addMember, APP_URL, type Person } from './helpers/app'
 import { createOrg, createUser, sql, uniqueEmail } from './helpers/db'
@@ -58,11 +58,15 @@ const emailedAt = async (id: string) => {
 }
 
 /** Runs the job and returns the mails to these people. Others fail nothing. */
-async function run(people: Person[], onSend: (mail: Mail) => Promise<void> | void = () => {}) {
+async function run(
+  people: Person[],
+  onSend: (mail: Mail) => Promise<void> | void = () => {},
+  query: typeof sql = sql,
+) {
   const addresses = new Set(people.map((p) => p.email))
   const mails: Mail[] = []
   await emailUnread(
-    sql,
+    query,
     async (mail) => {
       if (!addresses.has(mail.to)) return
       await onSend(mail)
@@ -72,6 +76,22 @@ async function run(people: Person[], onSend: (mail: Mail) => Promise<void> | voi
     now,
   )
   return mails
+}
+
+/**
+ * A sql whose query naming `person` fails once, to show that one person's database
+ * trouble ends neither the run nor anyone else's mail.
+ */
+function sqlFailingFor(person: Person) {
+  let failed = false
+  const wrapper = (...args: unknown[]) => {
+    if (!failed && args.some((arg) => arg === person.id)) {
+      failed = true
+      throw new Error('the database is down')
+    }
+    return (sql as (...a: unknown[]) => unknown)(...args)
+  }
+  return wrapper as unknown as typeof sql
 }
 
 /** A new member of the project, who has no notifications from long ago. */
@@ -197,7 +217,7 @@ describe('the mail', () => {
 
     const [mail] = await run([person])
     expect(mail!.text).toContain('== Evil Bcc: x@example.com ==\n')
-    expect(mail!.text).toContain('Web site\n')
+    expect(mail!.text).toContain('Project: Web site\n')
     expect(mail!.text).toContain('WEB-1 Fix [2Jlogin\n')
     expect(mail!.text).toContain('WEB-2 Untitled task\n')
     expect(mail!.text.replaceAll('\n', '')).not.toMatch(/[\p{Cc}\p{Bidi_Control}]/u)
@@ -261,6 +281,41 @@ describe('who gets no mail', () => {
   })
 })
 
+describe('caps', () => {
+  it('mails at most 25 items, says how many more are coming, and mails the rest next run', async () => {
+    const person = await newMember()
+    for (let i = 0; i < 30; i++) await note(person, { task_id: await newTask(`Task ${i}`) })
+
+    const [mail] = await run([person])
+    expect(mail!.subject).toBe('25 unread items on Graphbrain')
+    expect(mail!.text).toContain('... and 5 more items')
+    const [{ mailed }] = await sql`select count(*)::int as mailed from notifications where emailed_at = ${now}`
+    expect(mailed).toBe(25)
+
+    now = new Date(now.getTime() + 5 * MINUTE)
+    const [rest] = await run([person])
+    expect(rest!.subject).toBe('5 unread items on Graphbrain')
+    expect(rest!.text).not.toContain('... and')
+  })
+
+  it('mails at most 500 rows of one person in a run, and the rest in later runs', async () => {
+    const person = await newMember()
+    await sql`
+      insert into notifications (org_id, user_id, type, project_id, task_id, created_at)
+      select ${acme.orgId}, ${person.id}, 'assigned', ${project.id}, ${project.task}, ${ago(31 * MINUTE)}
+      from generate_series(1, 501)`
+
+    const [mail] = await run([person])
+    expect(mail!.subject).toBe('1 unread item on Graphbrain')
+    const [{ mailed }] = await sql`select count(*)::int as mailed from notifications where emailed_at = ${now}`
+    expect(mailed).toBe(500)
+
+    now = new Date(now.getTime() + 5 * MINUTE)
+    const [rest] = await run([person])
+    expect(rest!.subject).toBe('1 unread item on Graphbrain')
+  })
+})
+
 describe('a send that fails', () => {
   it('is tried again, and stops nobody else getting theirs', async () => {
     const [down, up] = [await newMember(), await newMember()]
@@ -281,6 +336,90 @@ describe('a send that fails', () => {
     now = new Date(now.getTime() + 5 * MINUTE)
     expect((await run([down, up])).map((m) => m.to)).toEqual([down.email])
     expect(await emailedAt(failed)).toEqual(now)
+  })
+
+  it('waits longer after each failure, up to six hours, and forgets the wait on success', async () => {
+    const person = await newMember()
+    const id = await note(person)
+    const backoff: Backoff = new Map()
+    let attempts = 0
+    const failing = async () => {
+      attempts++
+      throw new Error('smtp down')
+    }
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      // The first failure is tried again on the next run, five minutes later.
+      await emailUnread(sql, failing, APP_URL, now, backoff)
+      expect(backoff.get(person.id)).toEqual({
+        failures: 1,
+        next: new Date(now.getTime() + 5 * MINUTE),
+      })
+
+      // Within the wait, the person is not even asked for their rows.
+      await emailUnread(sql, failing, APP_URL, now, backoff)
+      expect(attempts).toBe(1)
+
+      // After the wait, the attempt fails again and the wait doubles.
+      now = new Date(now.getTime() + 5 * MINUTE)
+      await emailUnread(sql, failing, APP_URL, now, backoff)
+      expect(attempts).toBe(2)
+      expect(backoff.get(person.id)!.next.getTime() - now.getTime()).toBe(10 * MINUTE)
+
+      // Each failure in a row doubles the wait, up to six hours at most.
+      for (let failures = 3; failures <= 8; failures++) {
+        now = new Date(backoff.get(person.id)!.next.getTime())
+        await emailUnread(sql, failing, APP_URL, now, backoff)
+        expect(backoff.get(person.id)!.failures).toBe(failures)
+        expect(backoff.get(person.id)!.next.getTime() - now.getTime()).toBeLessThanOrEqual(
+          6 * 60 * MINUTE,
+        )
+      }
+      expect(backoff.get(person.id)!.next.getTime() - now.getTime()).toBe(6 * 60 * MINUTE)
+
+      // A send that succeeds forgets the wait and mails the item.
+      now = new Date(backoff.get(person.id)!.next.getTime())
+      await emailUnread(sql, async () => {}, APP_URL, now, backoff)
+      expect(backoff.has(person.id)).toBe(false)
+      expect(await emailedAt(id)).toEqual(now)
+    } finally {
+      log.mockRestore()
+    }
+  })
+})
+
+describe('the claim before sending', () => {
+  it('claims the rows before the mail goes, so a run stopped mid-send mails nothing twice', async () => {
+    const person = await newMember()
+    const id = await note(person)
+    let claimedAtSend: Date | null = null
+    const [mail] = await run([person], async () => {
+      claimedAtSend = await emailedAt(id)
+    })
+    expect(claimedAtSend).toEqual(now)
+    expect(await emailedAt(id)).toEqual(now)
+    expect(mail!.subject).toBe('1 unread item on Graphbrain')
+  })
+})
+
+describe('a database trouble', () => {
+  it('stops nobody else, and the person is tried again next run', async () => {
+    const [trouble, fine] = [await newMember(), await newMember()]
+    const [theirs, ok] = [await note(trouble), await note(fine)]
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const mails = await run([trouble, fine], () => {}, sqlFailingFor(trouble))
+      expect(mails.map((m) => m.to)).toEqual([fine.email])
+      expect(await emailedAt(theirs)).toBeNull()
+      expect(await emailedAt(ok)).toEqual(now)
+      expect(log).toHaveBeenCalled()
+    } finally {
+      log.mockRestore()
+    }
+
+    now = new Date(now.getTime() + 5 * MINUTE)
+    expect((await run([trouble, fine])).map((m) => m.to)).toContain(trouble.email)
+    expect(await emailedAt(theirs)).toEqual(now)
   })
 })
 

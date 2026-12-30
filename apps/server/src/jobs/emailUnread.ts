@@ -6,6 +6,15 @@ const UNREAD_FOR_MS = 30 * MINUTE_MS
 /** Older notifications are not in the inbox any more, so they are not mailed either. */
 const INBOX_MS = 90 * 24 * 60 * MINUTE_MS
 const EVERY_MS = 5 * MINUTE_MS
+/** The most rows one person's mail may cover in a run; the rest waits for later runs. */
+const ROW_CAP = 500
+/** The most items one mail lists; the rest waits for later runs. */
+const ITEM_CAP = 25
+/** How long an address that failed is left alone at most. */
+const MAX_BACKOFF_MS = 6 * 60 * MINUTE_MS
+
+/** How long each person waits after a failed send, so a bad address is not tried every run. */
+export type Backoff = Map<string, { failures: number; next: Date }>
 
 const REASONS = {
   assigned: 'Assigned to you',
@@ -50,8 +59,11 @@ const due = (sql: Sql, now: Date) => sql`
     and private.sees_project(m.id, n.project_id)
     and t.deleted_at is null and c.deleted_at is null`
 
-/** One summary of these rows, with titles and links only: no comment text, nothing of a history. */
-function summary(rows: Row[], appUrl: string): Mail {
+/**
+ * One summary of these rows, with titles and links only: no comment text, nothing of a
+ * history. Also returns the rows the mail covers, so the caller can claim exactly those.
+ */
+function summary(rows: Row[], appUrl: string): { mail: Mail; mailed: Row[] } {
   // One entry for each task, or for the project itself, however much happened there.
   const items = new Map<string, { first: Row; reasons: Set<string> }>()
   for (const row of rows) {
@@ -61,10 +73,18 @@ function summary(rows: Row[], appUrl: string): Mail {
     items.set(id, item)
   }
 
+  // A mail stays small: the items beyond the cap are mailed in later runs.
+  const all = [...items.keys()]
+  const ids = all.slice(0, ITEM_CAP)
+  const shown = new Set(ids)
+  const mailed = rows.filter((row) => shown.has(`${row.orgId} ${row.key} ${row.taskId}`))
+  const more = all.length - ids.length
+
   const lines: string[] = []
   let company = ''
   let project = ''
-  for (const { first, reasons } of items.values()) {
+  for (const id of ids) {
+    const { first, reasons } = items.get(id)!
     const { orgId, key, slug, taskId } = first
     if (orgId !== company) {
       company = orgId
@@ -73,7 +93,7 @@ function summary(rows: Row[], appUrl: string): Mail {
     }
     if (key !== project) {
       project = key
-      lines.push(plainLine(first.projectName, 'Untitled project'), '')
+      lines.push(`Project: ${plainLine(first.projectName, 'Untitled')}`, '')
     }
     const url = `${appUrl}/c/${slug}/p/${key}`
     if (taskId) {
@@ -83,18 +103,22 @@ function summary(rows: Row[], appUrl: string): Mail {
     const why = Object.values(REASONS).filter((reason) => reasons.has(reason))
     lines.push(`  ${why.join(', ')}`, `  ${taskId ? `${url}/${taskId}` : url}`, '')
   }
+  if (more > 0) lines.push(`... and ${more} more ${more === 1 ? 'item' : 'items'}`, '')
 
-  const count = items.size === 1 ? '1 unread item' : `${items.size} unread items`
+  const count = ids.length === 1 ? '1 unread item' : `${ids.length} unread items`
   return {
-    to: rows[0]!.email,
-    subject: `${count} on Graphbrain`,
-    text: [
-      `You have ${count} on Graphbrain.`,
-      '',
-      ...lines,
-      'You can switch these emails off in your Graphbrain settings.',
-      '',
-    ].join('\n'),
+    mail: {
+      to: rows[0]!.email,
+      subject: `${count} on Graphbrain`,
+      text: [
+        `You have ${count} on Graphbrain.`,
+        '',
+        ...lines,
+        'You can switch these emails off in your Graphbrain settings.',
+        '',
+      ].join('\n'),
+    },
+    mailed,
   }
 }
 
@@ -104,24 +128,49 @@ export async function emailUnread(
   sendMail: SendMail,
   appUrl: string,
   now: Date,
+  backoff: Backoff = new Map(),
 ): Promise<void> {
   const people = await sql<{ userId: string }[]>`select distinct n.user_id as "userId" ${due(sql, now)}`
   for (const { userId } of people) {
-    // Asked again for each person, because sending to the others takes time.
-    const rows = await sql<Row[]>`
-      select n.id, n.type, u.email, n.org_id as "orgId", o.name as "orgName", o.slug,
-        p.name as "projectName", p.key, n.task_id as "taskId", t.number, t.title
-      ${due(sql, now)} and n.user_id = ${userId}
-      order by o.name, o.id, p.name, p.id, n.created_at, n.id`
-    if (rows.length === 0) continue
+    // An address that failed recently is not tried until its wait is over.
+    const held = backoff.get(userId)
+    if (held && now < held.next) continue
     try {
-      await sendMail(summary(rows, appUrl))
+      // Asked again for each person, because sending to the others takes time.
+      const rows = await sql<Row[]>`
+        select n.id, n.type, u.email, n.org_id as "orgId", o.name as "orgName", o.slug,
+          p.name as "projectName", p.key, n.task_id as "taskId", t.number, t.title
+        ${due(sql, now)} and n.user_id = ${userId}
+        order by o.name, o.id, p.name, p.id, n.created_at, n.id
+        limit ${ROW_CAP}`
+      if (rows.length === 0) continue
+      const { mail, mailed } = summary(rows, appUrl)
+      const ids = mailed.map((r) => r.id)
+      // The rows are claimed before the mail goes: a run stopped between the two must not
+      // mail the same summary twice. A send that fails gives the claim back.
+      await sql`update notifications set emailed_at = ${now} where id in ${sql(ids)}`
+      try {
+        await sendMail(mail)
+      } catch (error) {
+        console.error(`Cannot mail unread notifications to user ${userId}:`, error)
+        try {
+          await sql`update notifications set emailed_at = null where id in ${sql(ids)}`
+        } catch (releaseError) {
+          console.error(`Cannot release the mail claim for user ${userId}:`, releaseError)
+        }
+        // A bad address does not heal within one run: each failure in a row waits longer.
+        const failures = (backoff.get(userId)?.failures ?? 0) + 1
+        backoff.set(userId, {
+          failures,
+          next: new Date(now.getTime() + Math.min(EVERY_MS * 2 ** (failures - 1), MAX_BACKOFF_MS)),
+        })
+        continue
+      }
+      backoff.delete(userId)
     } catch (error) {
-      // They stay unmailed, so the next run tries again.
+      // One person's database trouble ends neither the run nor anyone else's mail.
       console.error(`Cannot mail unread notifications to user ${userId}:`, error)
-      continue
     }
-    await sql`update notifications set emailed_at = ${now} where id in ${sql(rows.map((r) => r.id))}`
   }
 }
 
@@ -132,13 +181,15 @@ export function startEmailUnread(
   appUrl: string,
   job: typeof emailUnread = emailUnread,
 ): () => void {
+  // The waits between failed sends live across runs, so every run shares one map.
+  const backoff: Backoff = new Map()
   let running = false
   const run = async () => {
     // A slow mail server must not make two runs send the same mail.
     if (running) return
     running = true
     try {
-      await job(sql, sendMail, appUrl, new Date())
+      await job(sql, sendMail, appUrl, new Date(), backoff)
     } catch (error) {
       console.error('Mailing unread notifications failed.', error)
     } finally {
