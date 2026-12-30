@@ -267,20 +267,20 @@ function Head() {
                 ? 'Nobody is assigned yet. You can change the text of a task you made. Pick it up to change the rest.'
                 : why())}
             {!closed && ' You can comment, attach files and mention people.'}
-            {rights.pickUp && (
-              <Button
-                icon="person"
-                tip="Assign this task to yourself"
-                onClick={() => void run(pickUpTask(actor, { id: task.id }), `${name} is yours`)}
-              >
-                Pick up
-              </Button>
-            )}
             {binned && manages && !archived && (
               <Button onClick={() => void run(restoreTask(actor, { id: task.id }), `${name} restored`)}>Restore task</Button>
             )}
           </span>
         </div>
+      )}
+      {rights.pickUp && (
+        <Button
+          icon="person"
+          tip="Assign this task to yourself"
+          onClick={() => void run(pickUpTask(actor, { id: task.id }), `${name} is yours`)}
+        >
+          Pick up
+        </Button>
       )}
     </>
   )

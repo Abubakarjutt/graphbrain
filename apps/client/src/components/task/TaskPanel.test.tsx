@@ -164,6 +164,13 @@ describe('what a person may not change', () => {
     expect(await screen.findByRole('textbox', { name: 'Title' })).toBeTruthy()
   })
 
+  it('can be picked up by a manager too', async () => {
+    const { user, stored } = await panel('t3', asManager)
+    await user.click(await screen.findByRole('button', { name: 'Pick up' }))
+    await stored("select assignee_membership_id as who from tasks where id = 't3'", [{ who: 'me-o1' }])
+    expect(await toast('WEB-3 is yours')).toBeTruthy()
+  })
+
   it('is everything in an archived project, also for a manager', async () => {
     const old = task('o1t', 'Old one', { ...mine, project_id: 'old', status_id: 'old-todo' })
     const status: Row = ['project_statuses', { id: 'old-todo', org_id: 'o1', project_id: 'old', name: 'To do', category: 'not_started', colour: 'stone', position: 'V' }]
