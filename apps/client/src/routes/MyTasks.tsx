@@ -46,6 +46,8 @@ export function MyTasks() {
     () => new Set(directory?.refusals.flatMap(({ changes }) => changes.flatMap(({ aboutId }) => aboutId ?? []))),
     [directory?.refusals],
   )
+  /** The assignee of every task here: the viewer themself. */
+  const viewer = useMemo(() => ({ name: company.fullName, photo: company.photo }), [company.fullName, company.photo])
 
   const open = (id: string) => {
     const task = byId.get(id)
@@ -178,7 +180,7 @@ export function MyTasks() {
           {...{ task, status, today, projectKey: task.projectKey, mine: task, strand: '', open: false }}
           part={partOf(all, status.id)}
           href={`${base}/p/${encodeURIComponent(task.projectKey)}/${task.id}`}
-          assignee={undefined}
+          assignee={viewer}
           refused={refused.has(task.id)}
           current={roving.current === task.id}
         />

@@ -33,6 +33,8 @@ describe('my tasks', () => {
       ],
     })
     await row(/Late/)
+    // Every one of these is assigned to the viewer, so the row's words name them, not "no assignee".
+    expect((await row(/Late/)).getAttribute('aria-label')).toContain('Ann Lee')
     expect(groups()).toEqual([
       ['Overdue', 'Late'],
       ['Today', 'Now'],
