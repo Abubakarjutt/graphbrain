@@ -195,6 +195,9 @@ describe('adding tasks', () => {
     await user.click(dialog.getByRole('button', { name: 'Create task' }))
     expect(await dialog.findByText('Enter a title.')).toBeTruthy()
     await user.type(dialog.getByLabelText('Title'), 'Call the bank')
+    // The choices are read when it opens.
+    await dialog.findByRole('option', { name: 'In progress' })
+    await dialog.findByRole('option', { name: 'Bob Ray' })
     await user.selectOptions(dialog.getByLabelText('Status'), 'In progress')
     await user.selectOptions(dialog.getByLabelText('Assignee'), 'Bob Ray')
     fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2027-02-03' } })
