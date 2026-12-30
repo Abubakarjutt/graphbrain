@@ -59,10 +59,10 @@ test('cards are dragged and moved with the keyboard, and everybody sees it', asy
   await expect(titles(other, 'In progress')).toHaveText(['Four', before[0]!])
   expect(page.url()).toBe(url)
 
-  // Between two that are at the same position.
+  // Between two at the same position there is no room, so it goes after both, everywhere.
   await drag(page, card(page, before[0]!), card(page, before[2]!), { x: 40, y: 0 })
-  await expect(titles(page, 'To do')).toHaveText([before[1]!, before[0]!, before[2]!])
-  await expect(titles(other, 'To do')).toHaveText([before[1]!, before[0]!, before[2]!])
+  await expect(titles(page, 'To do')).toHaveText([before[1]!, before[2]!, before[0]!])
+  await expect(titles(other, 'To do')).toHaveText([before[1]!, before[2]!, before[0]!])
 
   // Escape puts it back.
   await drag(page, card(page, 'Four'), lane(page, 'Done'), { x: 40, y: 80 }, false)

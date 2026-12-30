@@ -89,8 +89,12 @@ export function columnsOf(statuses: readonly Status[], tasks: readonly Task[], m
   return statuses.map((status) => {
     const here = tasks.filter((task) => task !== moved && place(task) === status.id)
     if (moved && move.statusId === status.id) {
-      const [before, after] = [move.before, move.after].map((id) => here.findIndex((task) => task.id === id)) as [number, number]
-      here.splice(before >= 0 ? before + 1 : after >= 0 ? after : here.length, 0, moved)
+      const before = here.findIndex((task) => task.id === move.before)
+      const after = here.findIndex((task) => task.id === move.after)
+      let at = before >= 0 ? before + 1 : after >= 0 ? after : here.length
+      // Where the neighbours share a position there is no room between them: it goes after both, as placeFor stores it.
+      while (at > 0 && at < here.length && here[at].position === here[at - 1].position) at += 1
+      here.splice(at, 0, moved)
     }
     return { status, tasks: here }
   })
